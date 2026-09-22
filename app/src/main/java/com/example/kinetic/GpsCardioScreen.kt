@@ -567,7 +567,8 @@ fun GpsCardioScreen(
                                         caloriesBurned = estimateCalories(gpsState.totalDistance, gpsState.activityType),
                                         startTime = if (gpsState.routePoints.isNotEmpty()) gpsState.routePoints.first().timestamp else System.currentTimeMillis(),
                                         endTime = System.currentTimeMillis(),
-                                        activityType = gpsState.activityType
+                                        activityType = gpsState.activityType,
+                                        updatedAt = System.currentTimeMillis()
                                     )
                                     val upm = UserProfileManager(context)
                                     val prefs = PreferencesManager(context, upm)

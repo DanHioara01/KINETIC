@@ -527,7 +527,8 @@ fun RestDayScreen(
                                                 type = selectedType,
                                                 notes = notes.trim(),
                                                 activities = stretchingExercises.filter { it.category == selectedType || selectedType == "rest" }
-                                                    .joinToString(",") { it.name }
+                                                    .joinToString(",") { it.name },
+                                                updatedAt = System.currentTimeMillis()
                                             )
                                             syncRepo.saveRestDay(restDay)
                                         }

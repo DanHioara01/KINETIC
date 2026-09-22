@@ -61,9 +61,12 @@ interface DeloadWeekDao {
         WeightGoalEntity::class,
         InjuryRiskEntity::class,
         FoodEntity::class,
-        FoodItemEntity::class
+        FoodItemEntity::class,
+        CardioRouteEntity::class,
+        RestDayEntity::class,
+        AiChatHistoryEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 @androidx.room.TypeConverters(FoodUnitTypeConverter::class)
@@ -86,6 +89,9 @@ abstract class KineticDatabase : RoomDatabase() {
     abstract fun injuryRiskDao(): InjuryRiskDao
     abstract fun foodDao(): FoodDao
     abstract fun foodItemDao(): FoodItemDao
+    abstract fun cardioRouteDao(): CardioRouteDao
+    abstract fun restDayDao(): RestDayDao
+    abstract fun aiChatHistoryDao(): AiChatHistoryDao
 }
 
 /** Platform provides the builder (driver + file location differ per OS). */

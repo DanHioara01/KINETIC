@@ -121,7 +121,9 @@ fun AiTrainerScreen(
                     userId = userId,
                     sessionId = sid,
                     role = role,
-                    message = message
+                    message = message,
+                    timestamp = System.currentTimeMillis(),
+                    updatedAt = System.currentTimeMillis()
                 )
             )
         }
