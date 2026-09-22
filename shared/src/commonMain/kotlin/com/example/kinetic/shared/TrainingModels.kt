@@ -33,6 +33,23 @@ data class ExerciseEntry(
     val notes: String = ""
 )
 
+data class ExerciseListItem(
+    val exercise: ExerciseDefinition,
+    val isFavorite: Boolean = false,
+    val isCustom: Boolean = false,
+    val equipment: String = ""
+)
+
+data class TemplateExercise(
+    val grupaMusculara: String,
+    val exercise: ExerciseDefinition
+)
+
+data class WorkoutTemplate(
+    val nume: String,
+    val exercitii: List<TemplateExercise>
+)
+
 data class TrainingSession(
     val grupaMusculara: String,
     val data: Long,

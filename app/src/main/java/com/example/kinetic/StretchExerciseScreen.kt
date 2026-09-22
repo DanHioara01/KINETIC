@@ -43,6 +43,7 @@ import com.example.kinetic.ui.theme.overlay
 import com.example.kinetic.ui.components.GradientNextExerciseButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.example.kinetic.shared.ExerciseDefinition
 
 private enum class TimerState { READY, RUNNING, PAUSED, FINISHED }
 

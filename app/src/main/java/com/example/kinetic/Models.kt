@@ -20,27 +20,10 @@ typealias ProgresLunar = com.example.kinetic.shared.ProgresLunar
 typealias DeloadAdjustedValues = com.example.kinetic.shared.DeloadAdjustedValues
 typealias DeloadExerciseReduction = com.example.kinetic.shared.DeloadExerciseReduction
 typealias DeloadTrigger = com.example.kinetic.shared.DeloadTrigger
-
-/**
- * These stay here until F1 batch 2 moves DataProvider.kt (which owns
- * ExerciseDefinition) to shared.
- */
-data class ExerciseListItem(
-    val exercise: ExerciseDefinition,
-    val isFavorite: Boolean = false,
-    val isCustom: Boolean = false,
-    val equipment: String = ""
-)
-
-data class TemplateExercise(
-    val grupaMusculara: String,
-    val exercise: ExerciseDefinition
-)
-
-data class WorkoutTemplate(
-    val nume: String,
-    val exercitii: List<TemplateExercise>
-)
+typealias ExerciseDefinition = com.example.kinetic.shared.ExerciseDefinition
+typealias ExerciseListItem = com.example.kinetic.shared.ExerciseListItem
+typealias TemplateExercise = com.example.kinetic.shared.TemplateExercise
+typealias WorkoutTemplate = com.example.kinetic.shared.WorkoutTemplate
 
 @Entity(tableName = "deload_weeks")
 data class DeloadWeekEntity(
