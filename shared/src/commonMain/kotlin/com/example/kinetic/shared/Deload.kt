@@ -1,0 +1,59 @@
+package com.example.kinetic.shared
+
+import androidx.room.Dao
+import androidx.room.ConstructedBy
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.RoomDatabase
+import androidx.room.RoomDatabaseConstructor
+
+/**
+ * F2: first Room KMP tables. DeloadWeekEntity moved from app Models.kt;
+ * same table name + columns, so the Android database file stays compatible.
+ * More tables move here batch by batch (entities stay byte-identical so the
+ * app's 30 migrations keep working).
+ */
+
+@Entity(tableName = "deload_weeks")
+data class DeloadWeekEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val userId: String = "",
+    val startDate: Long = 0L,
+    val endDate: Long = 0L,
+    val reason: String = "",
+    val reductionFactor: Double = 0.65,
+    val completed: Boolean = false
+)
+
+@Dao
+interface DeloadWeekDao {
+    @Query("SELECT * FROM deload_weeks WHERE userId = :userId AND completed = 0 AND endDate > :now LIMIT 1")
+    suspend fun getActive(userId: String, now: Long): DeloadWeekEntity?
+
+    @Query("SELECT * FROM deload_weeks WHERE userId = :userId ORDER BY startDate DESC")
+    suspend fun getHistory(userId: String): List<DeloadWeekEntity>
+
+    @Insert
+    suspend fun insert(entity: DeloadWeekEntity): Long
+
+    @Query("UPDATE deload_weeks SET completed = 1 WHERE id = :id")
+    suspend fun markCompleted(id: Long)
+}
+
+@Database(entities = [DeloadWeekEntity::class], version = 1, exportSchema = false)
+@ConstructedBy(KineticDatabaseCtor::class)
+abstract class KineticDatabase : RoomDatabase() {
+    abstract fun deloadWeekDao(): DeloadWeekDao
+}
+
+/** Platform provides the builder (driver + file location differ per OS). */
+expect fun kineticDatabaseBuilder(): RoomDatabase.Builder<KineticDatabase>
+
+fun buildKineticDatabase(): KineticDatabase =
+    kineticDatabaseBuilder().build()
+
+@Suppress("NO_ACTUAL_FOR_EXPECT")
+expect object KineticDatabaseCtor : RoomDatabaseConstructor<KineticDatabase>

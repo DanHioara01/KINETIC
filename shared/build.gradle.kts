@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.library)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.androidx.room)
 }
 
 kotlin {
@@ -25,11 +27,27 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.datetime)
+            // Room KMP (F2): entities + DAOs compile to Android/iOS/JVM
+            implementation(libs.room.runtime)
+            implementation(libs.androidx.sqlite.bundled)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
+}
+
+dependencies {
+    // Room compiler for common code (KSP metadata); each platform compilation
+    // needs it too, otherwise no _Impl is generated for that target.
+    // (String notation: KSP per-target configurations have no type-safe accessors.)
+    kspCommonMainMetadata(libs.room.compiler)
+    add("kspJvm", libs.room.compiler)
+    add("kspAndroid", libs.room.compiler)
+    add("kspIosArm64", libs.room.compiler)
+    add("kspIosX64", libs.room.compiler)
+    add("kspIosSimulatorArm64", libs.room.compiler)
 }
 
 android {
@@ -42,4 +60,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+}
+
+// Room KMP schema export location (required by the androidx.room plugin).
+room {
+    schemaDirectory("$projectDir/schemas")
 }
