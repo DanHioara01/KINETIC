@@ -16,41 +16,7 @@ import com.example.kinetic.shared.exerciseIdFor
 
 // F2 batch A: catalog entities moved to :shared (Catalog.kt); see Models.kt aliases.
 
-@Entity(tableName = "personal_records")
-data class PersonalRecordEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val userId: String,
-    val exerciseName: String,
-    val exerciseId: String = "",
-    val weight: Double,
-    val reps: Int,
-    val volume: Double = 0.0,
-    val date: Long = System.currentTimeMillis(),
-    val syncUuid: String = "",
-    val updatedAt: Long = System.currentTimeMillis()
-)
-
-@Entity(tableName = "muscle_recovery", primaryKeys = ["grupaMusculara", "userId"])
-data class MuscleRecoveryEntity(
-    val grupaMusculara: String,
-    val userId: String,
-    val level: Double = 0.0,
-    val lastUpdated: Long = System.currentTimeMillis(),
-    val syncUuid: String = "",
-    val updatedAt: Long = System.currentTimeMillis()
-)
-
-@Entity(tableName = "exercise_metadata", primaryKeys = ["exerciseName", "userId"])
-data class ExerciseMetadataEntity(
-    val exerciseName: String,
-    val userId: String,
-    val exerciseId: String = "",
-    val grupaMusculara: String,
-    val isFavorite: Boolean = false,
-    val isCustom: Boolean = false,
-    val syncUuid: String = "",
-    val updatedAt: Long = System.currentTimeMillis()
-)
+// F2 batch B: progress entities moved to :shared (Progress.kt); see Models.kt aliases.
 
 @Entity(tableName = "biometric_entries")
 data class BiometricEntity(
@@ -234,56 +200,7 @@ data class AiChatHistoryEntity(
 
 // F2 batch A: catalog DAOs moved to :shared (Catalog.kt); see Models.kt aliases.
 
-@Dao
-interface PersonalRecordDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(pr: PersonalRecordEntity)
-
-    @Query("SELECT * FROM personal_records WHERE syncUuid = :uuid LIMIT 1")
-    suspend fun getByUuid(uuid: String): PersonalRecordEntity?
-
-    @Query("SELECT * FROM personal_records WHERE syncUuid = ''")
-    suspend fun getUnsynced(): List<PersonalRecordEntity>
-
-    @Query("UPDATE personal_records SET syncUuid = ''")
-    suspend fun clearAllSyncUuids()
-
-    @Query("SELECT * FROM personal_records WHERE userId = :userId AND exerciseName = :exerciseName ORDER BY weight DESC LIMIT 1")
-    suspend fun getBest(userId: String, exerciseName: String): PersonalRecordEntity?
-
-    @Query("SELECT * FROM personal_records WHERE userId = :userId ORDER BY date DESC")
-    suspend fun getAllForUser(userId: String): List<PersonalRecordEntity>
-
-    @Query("SELECT * FROM personal_records WHERE userId = :userId ORDER BY weight DESC")
-    suspend fun getAllSortedByWeight(userId: String): List<PersonalRecordEntity>
-
-    @Query("SELECT * FROM personal_records WHERE exerciseId = ''")
-    suspend fun getWithoutExerciseId(): List<PersonalRecordEntity>
-
-    @Query("UPDATE personal_records SET exerciseId = :exerciseId WHERE id = :id")
-    suspend fun updateExerciseId(id: Long, exerciseId: String)
-}
-
-@Dao
-interface MuscleRecoveryDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(recovery: MuscleRecoveryEntity)
-
-    @Query("SELECT * FROM muscle_recovery WHERE syncUuid = :uuid LIMIT 1")
-    suspend fun getByUuid(uuid: String): MuscleRecoveryEntity?
-
-    @Query("SELECT * FROM muscle_recovery WHERE syncUuid = ''")
-    suspend fun getUnsynced(): List<MuscleRecoveryEntity>
-
-    @Query("UPDATE muscle_recovery SET syncUuid = ''")
-    suspend fun clearAllSyncUuids()
-
-    @Query("SELECT * FROM muscle_recovery WHERE grupaMusculara = :grupa AND userId = :userId")
-    suspend fun getByGroup(userId: String, grupa: String): MuscleRecoveryEntity?
-
-    @Query("SELECT * FROM muscle_recovery WHERE userId = :userId")
-    suspend fun getAll(userId: String): List<MuscleRecoveryEntity>
-}
+// F2 batch B: progress DAOs moved to :shared (Progress.kt); see Models.kt aliases.
 
 @Dao
 interface BiometricDao {
@@ -523,41 +440,7 @@ interface AiChatHistoryDao {
     suspend fun deleteSession(userId: String, sessionId: Long)
 }
 
-@Dao
-interface ExerciseMetadataDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(metadata: ExerciseMetadataEntity)
-
-    @Query("SELECT * FROM exercise_metadata WHERE syncUuid = :uuid LIMIT 1")
-    suspend fun getByUuid(uuid: String): ExerciseMetadataEntity?
-
-    @Query("SELECT * FROM exercise_metadata WHERE syncUuid = ''")
-    suspend fun getUnsynced(): List<ExerciseMetadataEntity>
-
-    @Query("UPDATE exercise_metadata SET syncUuid = ''")
-    suspend fun clearAllSyncUuids()
-
-    @Query("SELECT * FROM exercise_metadata WHERE exerciseName = :name AND userId = :userId LIMIT 1")
-    suspend fun getByName(userId: String, name: String): ExerciseMetadataEntity?
-
-    @Query("SELECT * FROM exercise_metadata WHERE grupaMusculara = :grupa AND userId = :userId")
-    suspend fun getByGroup(userId: String, grupa: String): List<ExerciseMetadataEntity>
-
-    @Query("SELECT * FROM exercise_metadata WHERE userId = :userId")
-    suspend fun getAll(userId: String): List<ExerciseMetadataEntity>
-
-    @Query("SELECT * FROM exercise_metadata WHERE userId = :userId AND isFavorite = 1 ORDER BY grupaMusculara, exerciseName")
-    suspend fun getFavorites(userId: String): List<ExerciseMetadataEntity>
-
-    @Query("UPDATE exercise_metadata SET isFavorite = :isFavorite WHERE exerciseName = :name AND userId = :userId")
-    suspend fun setFavorite(userId: String, name: String, isFavorite: Boolean)
-
-    @Query("SELECT * FROM exercise_metadata WHERE exerciseId = ''")
-    suspend fun getWithoutExerciseId(): List<ExerciseMetadataEntity>
-
-    @Query("UPDATE exercise_metadata SET exerciseId = :exerciseId WHERE exerciseName = :name AND userId = :userId")
-    suspend fun updateExerciseId(name: String, userId: String, exerciseId: String)
-}
+// F2 batch B: ExerciseMetadataDao moved to :shared (Progress.kt).
 
 @Dao
 interface DeloadWeekDao {

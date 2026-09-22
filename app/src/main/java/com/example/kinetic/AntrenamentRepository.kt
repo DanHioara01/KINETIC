@@ -57,7 +57,8 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
                         weight = bestSet.greutateKg,
                         reps = bestSet.repetari,
                         volume = volume,
-                        date = System.currentTimeMillis()
+                        date = System.currentTimeMillis(),
+                        updatedAt = System.currentTimeMillis()
                     )
                     if (syncRepo != null) {
                         syncRepo.savePersonalRecord(pr)
@@ -145,7 +146,7 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
             val metadata = if (existing != null) {
                 existing.copy(isFavorite = isFav)
             } else {
-                ExerciseMetadataEntity(exerciseName = name, userId = userId, exerciseId = exerciseIdFor(name), grupaMusculara = group, isFavorite = isFav)
+                ExerciseMetadataEntity(exerciseName = name, userId = userId, exerciseId = exerciseIdFor(name), grupaMusculara = group, isFavorite = isFav, updatedAt = System.currentTimeMillis())
             }
             db.exerciseMetadataDao().upsert(metadata)
         } else {
@@ -214,7 +215,7 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
     suspend fun adaugaExercitiuCustom(userId: String, grupa: String, nume: String) {
         val existing = db.exerciseMetadataDao().getByName(userId, nume)
         val metadata = if (existing == null) {
-            ExerciseMetadataEntity(exerciseName = nume, userId = userId, exerciseId = exerciseIdFor(nume), grupaMusculara = grupa, isFavorite = false, isCustom = true)
+            ExerciseMetadataEntity(exerciseName = nume, userId = userId, exerciseId = exerciseIdFor(nume), grupaMusculara = grupa, isFavorite = false, isCustom = true, updatedAt = System.currentTimeMillis())
         } else {
             existing
         }
@@ -230,7 +231,7 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
         val metadata = if (existing != null) {
             existing.copy(isFavorite = isFavorite)
         } else {
-            ExerciseMetadataEntity(exerciseName = numeExercitiu, userId = userId, exerciseId = exerciseIdFor(numeExercitiu), grupaMusculara = grupa, isFavorite = isFavorite)
+            ExerciseMetadataEntity(exerciseName = numeExercitiu, userId = userId, exerciseId = exerciseIdFor(numeExercitiu), grupaMusculara = grupa, isFavorite = isFavorite, updatedAt = System.currentTimeMillis())
         }
         if (syncRepo != null) {
             syncRepo.saveExerciseMetadata(metadata)
@@ -280,7 +281,7 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
             val volume = seturi.sumOf { it.greutateKg * it.repetari }
             val existingPr = db.personalRecordDao().getBest(userId, numeExercitiu)
             if (existingPr == null || bestSet.greutateKg > existingPr.weight) {
-                val pr = PersonalRecordEntity(userId = userId, exerciseName = numeExercitiu, weight = bestSet.greutateKg, reps = bestSet.repetari, volume = volume, date = System.currentTimeMillis())
+                val pr = PersonalRecordEntity(userId = userId, exerciseName = numeExercitiu, weight = bestSet.greutateKg, reps = bestSet.repetari, volume = volume, date = System.currentTimeMillis(), updatedAt = System.currentTimeMillis())
                 if (syncRepo != null) {
                     syncRepo.savePersonalRecord(pr)
                 } else {
@@ -380,7 +381,7 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
         val currentLevel = getRecuperareMusculara(userId, grupa)
         val fatiguePerSet = 0.12
         val newLevel = (currentLevel + numSets * fatiguePerSet).coerceAtMost(1.0)
-        val recovery = MuscleRecoveryEntity(grupaMusculara = grupa, userId = userId, level = newLevel, lastUpdated = System.currentTimeMillis())
+        val recovery = MuscleRecoveryEntity(grupaMusculara = grupa, userId = userId, level = newLevel, lastUpdated = System.currentTimeMillis(), updatedAt = System.currentTimeMillis())
         if (syncRepo != null) {
             syncRepo.saveMuscleRecovery(recovery)
         } else {

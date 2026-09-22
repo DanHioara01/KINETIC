@@ -207,7 +207,8 @@ object BackupExporter {
                                 weight = prObj.getDouble("weight"),
                                 reps = prObj.getInt("reps"),
                                 volume = prObj.optDouble("volume", 0.0),
-                                date = prObj.optLong("date", System.currentTimeMillis())
+                                date = prObj.optLong("date", System.currentTimeMillis()),
+                                updatedAt = System.currentTimeMillis()
                             )
                         )
                         prsImported++
