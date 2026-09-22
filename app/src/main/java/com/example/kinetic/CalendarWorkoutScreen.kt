@@ -442,7 +442,7 @@ fun CalendarWorkoutScreen(
                                 set(currentYear, currentMonth, 1)
                             }.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
                             Text(
-                                text = "${workoutDays.size} / $daysInMonth ${strings.days.toLowerCase(java.util.Locale.getDefault())}",
+                                text = "${workoutDays.size} / $daysInMonth ${strings.days.lowercase()}",
                                 color = p.ts,
                                 fontSize = 13.sp
                             )

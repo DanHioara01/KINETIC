@@ -30,13 +30,18 @@ kotlin {
             // Room KMP (F2): entities + DAOs compile to Android/iOS/JVM
             implementation(libs.room.runtime)
             implementation(libs.androidx.sqlite.bundled)
-            // Ktor (F2.K): shared HTTP client; engines are per-platform below
+            // Ktor (F3.1): shared HTTP client; engines are per-platform below
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
+            // Firebase Auth (F3.1): ID tokens for the shared Ktor client.
+            // (BOM platform() doesn't propagate into KMP source sets, so the
+            // version is pinned to match the app's BOM-resolved 24.1.0.)
+            implementation(libs.firebase.auth.ktx)
+            implementation(libs.kotlinx.coroutines.play.services)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
@@ -53,10 +58,10 @@ kotlin {
 }
 
 dependencies {
-    // Room compiler for common code (KSP metadata); each platform compilation
-    // needs it too, otherwise no _Impl is generated for that target.
+    // Room compiler runs on each PLATFORM compilation (jvm/android/ios),
+    // generating the _Impl + Ctor actuals there. It must NOT run on common
+    // metadata (it would emit a duplicate Ctor actual in the same module).
     // (String notation: KSP per-target configurations have no type-safe accessors.)
-    kspCommonMainMetadata(libs.room.compiler)
     add("kspJvm", libs.room.compiler)
     add("kspAndroid", libs.room.compiler)
     add("kspIosArm64", libs.room.compiler)
