@@ -59,6 +59,7 @@ firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.r
 
 # Google Sign-In
 play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
+play-services-location = { group = "com.google.android.gms", name = "play-services-location", version = "21.3.0" }
 
 # Facebook SDK
 facebook-login = { group = "com.facebook.android", name = "facebook-login", version.ref = "facebookLogin" }

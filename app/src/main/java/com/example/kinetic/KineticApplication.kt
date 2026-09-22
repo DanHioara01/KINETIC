@@ -34,9 +34,10 @@ class KineticApplication : Application(), ImageLoaderFactory {
         org.osmdroid.config.Configuration.getInstance().load(this, getSharedPreferences("osmdroid", MODE_PRIVATE))
         org.osmdroid.config.Configuration.getInstance().userAgentValue = "KineticGPS/1.0 (Android; $packageName; fitness-app)"
 
-        // KMP shared: SQLite driver context + Firebase token bridge
+        // KMP shared: SQLite driver context + Firebase token bridge + GPS tracker
         com.example.kinetic.shared.initKineticShared(this)
         com.example.kinetic.shared.initFirebaseBridge()
+        com.example.kinetic.shared.initLocationTracker()
 
         // Monetization: RevenueCat (billing) + AdMob (rewarded ads)
         revenueCatManager.initialize(REVENUECAT_API_KEY)

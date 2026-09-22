@@ -42,6 +42,8 @@ kotlin {
             // version is pinned to match the app's BOM-resolved 24.1.0.)
             implementation(libs.firebase.auth.ktx)
             implementation(libs.kotlinx.coroutines.play.services)
+            // Fused Location (F3.2)
+            implementation(libs.play.services.location)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
