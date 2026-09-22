@@ -33,7 +33,9 @@ class FoodManager(private val db: AppDatabase, private val syncRepo: SyncReposit
             proteinG = proteinG,
             carbsG = carbsG,
             fatG = fatG,
-            fiberG = fiberG
+            fiberG = fiberG,
+            timestamp = System.currentTimeMillis(),
+            updatedAt = System.currentTimeMillis()
         )
         if (syncRepo != null) {
             syncRepo.saveFoodEntry(entry)
