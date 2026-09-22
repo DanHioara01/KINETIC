@@ -101,6 +101,9 @@ android {
 }
 
 dependencies {
+    // KMP shared module (F1+ moves pure logic here; F0 proves wiring)
+    implementation(project(":shared"))
+
     // Compose
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

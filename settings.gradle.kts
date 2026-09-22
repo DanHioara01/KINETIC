@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Kinetic"
 include(":app")
+include(":shared")
