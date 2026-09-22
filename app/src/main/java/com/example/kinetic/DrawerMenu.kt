@@ -91,7 +91,7 @@ data class LanguageOption(
     val flag: String
 )
 
-fun getLanguageOptions(strings: LanguageManager.Strings) = listOf(
+fun getLanguageOptions(strings: Strings) = listOf(
     LanguageOption("en", strings.englishUS, "\uD83C\uDDEC\uD83C\uDDE7"),
     LanguageOption("ro", strings.romana, "\uD83C\uDDF7\uD83C\uDDF4"),
     LanguageOption("ru", strings.russkiy, "\uD83C\uDDF7\uD83C\uDDFA"),
@@ -127,7 +127,7 @@ fun DrawerMenu(
     onLanguageSelected: (String) -> Unit,
     onOpenLanguageDialog: () -> Unit,
     onOpenUnitsDialog: () -> Unit,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onClose: () -> Unit,
     onToggleTheme: () -> Unit = {},
     onOpenServerSettings: () -> Unit = {},
@@ -552,7 +552,7 @@ fun DrawerMenu(
 fun LanguageSelectionDialog(
     isDark: Boolean,
     currentLanguage: String,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -616,7 +616,7 @@ fun LanguageSelectionDialog(
 fun ThemeSelectionDialog(
     isDark: Boolean,
     currentThemeMode: ThemeMode,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onSelect: (ThemeMode) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -692,7 +692,7 @@ fun ThemeSelectionDialog(
 fun UnitsSelectionDialog(
     isDark: Boolean,
     isLbs: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onSelect: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1158,7 +1158,7 @@ private fun DrawerSettingItem(
 @Composable
 fun ServerUrlDialog(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     currentUrl: String,
     currentApiKey: String,
     onSave: (String, String) -> Unit,

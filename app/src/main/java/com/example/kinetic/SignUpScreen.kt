@@ -41,7 +41,7 @@ enum class SignUpMethod { NONE, EMAIL, GOOGLE, FACEBOOK }
 
 @Composable
 fun SignUpScreen(
-    strings: LanguageManager.Strings,
+    strings: Strings,
     isDark: Boolean,
     onSignUp: (name: String, email: String, password: String, weight: Double?, height: Double?) -> Unit,
     onGoogleSignUp: () -> Unit,

@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 fun LeaderboardScreen(
     isDark: Boolean,
     isLbs: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onBackClick: () -> Unit
 ) {
     val p = appPalette(isDark)

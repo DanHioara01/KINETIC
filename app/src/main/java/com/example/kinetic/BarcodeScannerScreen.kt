@@ -40,7 +40,7 @@ private fun Context.findActivity(): Activity? {
 @Composable
 fun BarcodeScannerScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onBarcodeScanned: (String) -> Unit,
     onBack: () -> Unit
 ) {

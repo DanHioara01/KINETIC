@@ -44,7 +44,7 @@ fun WeeklySummaryCard(
     cardBg: Color,
     accent: Color,
     iconBg: Color,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     weightLabel: (Double) -> String
 ) {
     val borderColor = if (isDark) Color(0x0FFFFFFF) else Color(0x14000000)

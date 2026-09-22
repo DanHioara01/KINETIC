@@ -69,7 +69,7 @@ fun calculatePlates(targetWeightKg: Double, barWeightKg: Double = 20.0): List<Pl
 @Composable
 fun PlateCalculatorScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onBack: () -> Unit
 ) {
     val p = appPalette(isDark)

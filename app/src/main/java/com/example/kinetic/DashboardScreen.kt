@@ -90,7 +90,7 @@ data class DashboardUiState(
 fun DashboardScreen(
     state: DashboardUiState,
     todayWorkout: TodayWorkout?,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     isDark: Boolean,
     isLbs: Boolean,
     onboardingProfile: UserOnboardingProfile,
@@ -765,7 +765,7 @@ private fun StreakCard(
     textSecondary: Color,
     cardBg: Color,
     isDark: Boolean,
-    strings: LanguageManager.Strings
+    strings: Strings
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "flame")
     val pulse by infiniteTransition.animateFloat(
@@ -836,7 +836,7 @@ private fun StreakCard(
 private fun MoodSelector(
     selected: Int,
     onMoodSelected: (Int) -> Unit,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     accent: Color,
     textPrimary: Color,
     textSecondary: Color,
@@ -914,7 +914,7 @@ private fun MoodSelector(
 private fun WorkoutHeroCard(
     todayWorkout: TodayWorkout?,
     onboardingProfile: UserOnboardingProfile,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     accent: Color,
     textPrimary: Color,
     textSecondary: Color,
@@ -1152,7 +1152,7 @@ private fun StartWorkoutButton(label: String, accent: Color, onClick: () -> Unit
 @Composable
 private fun RestDayCard(
     todayWorkout: TodayWorkout,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     p: AppPalette,
     isDark: Boolean
 ) {
@@ -1240,7 +1240,7 @@ private fun RestDayCard(
 
 @Composable
 private fun DeloadDueBanner(
-    strings: LanguageManager.Strings,
+    strings: Strings,
     p: AppPalette,
     onClick: () -> Unit
 ) {

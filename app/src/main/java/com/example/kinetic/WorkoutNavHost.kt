@@ -32,7 +32,7 @@ fun WorkoutNavHost(
     navController: NavHostController,
     isLbs: Boolean,
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onWorkoutSaved: () -> Unit,
     modifier: Modifier = Modifier
 ) {

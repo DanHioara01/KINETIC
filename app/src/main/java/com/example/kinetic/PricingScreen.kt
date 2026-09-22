@@ -29,7 +29,7 @@ fun PricingScreen(
     isDark: Boolean,
     currentTier: SubscriptionTier,
     pricingOptions: List<PricingOption>,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onSelectPlan: (SubscriptionTier) -> Unit,
     onRestore: () -> Unit,
     onBack: () -> Unit,

@@ -61,7 +61,7 @@ private fun makeChatTitle(text: String, newChatLabel: String): String {
 @Composable
 fun AiTrainerScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     aiManager: AiTrainerManager,
     userId: String,
     preferencesManager: PreferencesManager,

@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun WeightGoalScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     db: AppDatabase,
     userId: String,
     latestWeight: Double,
@@ -449,7 +449,7 @@ fun WeightGoalScreen(
 @Composable
 fun SetGoalDialog(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     currentWeight: Double,
     heightCm: Float,
     bmi: Double,

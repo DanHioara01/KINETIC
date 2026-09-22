@@ -43,7 +43,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 fun FriendsScreen(
     isDark: Boolean,
     isLbs: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onBackClick: () -> Unit,
     onOpenLeaderboard: () -> Unit,
     onRequestsChanged: (Int) -> Unit = {}
@@ -429,7 +429,7 @@ private fun SearchResultCard(
     userProfileManager: UserProfileManager,
     socialRepository: SocialRepository,
     isLbs: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onSent: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -499,7 +499,7 @@ private fun IncomingRequestCard(
     socialRepository: SocialRepository,
     onAccepted: () -> Unit,
     onRejected: () -> Unit,
-    strings: LanguageManager.Strings
+    strings: Strings
 ) {
     val scope = rememberCoroutineScope()
     val shortId = userProfileManager.getShortId(request.userId)

@@ -43,7 +43,7 @@ import kotlin.math.roundToInt
 @Composable
 fun ReadinessScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current

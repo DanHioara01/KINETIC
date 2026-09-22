@@ -47,7 +47,7 @@ typealias OneRMResult = com.example.kinetic.shared.OneRMResult
 @Composable
 fun OneRMCalculatorScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onBack: () -> Unit
 ) {
     val p = appPalette(isDark)

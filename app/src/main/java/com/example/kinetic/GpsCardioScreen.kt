@@ -129,7 +129,7 @@ data class GpsPoint(val lat: Double, val lng: Double, val timestamp: Long)
 @Composable
 fun GpsCardioScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     userId: String,
     onBack: () -> Unit
 ) {
@@ -1317,7 +1317,7 @@ private fun RouteDetailContent(
     textPrimary: Color,
     textSecondary: Color,
     isDark: Boolean,
-    strings: LanguageManager.Strings
+    strings: Strings
 ) {
     val routePoints = remember(route) {
         route.routePoints.split(";").filter { it.contains(",") }.mapNotNull { pair ->
@@ -1509,7 +1509,7 @@ private fun SavedRoutesSection(
     cardBg: Color,
     textPrimary: Color,
     textSecondary: Color,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onRouteClick: (CardioRouteEntity) -> Unit,
     onDelete: (CardioRouteEntity) -> Unit
 ) {

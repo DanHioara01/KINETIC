@@ -68,7 +68,7 @@ import kotlin.random.Random
 fun WaterTrackingScreen(
     isDark: Boolean = isSystemInDarkTheme(),
     preferencesManager: PreferencesManager,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     paddingValues: PaddingValues
 ) {
     val p = appPalette(isDark)
@@ -538,7 +538,7 @@ fun WaterTrackingScreen(
 }
 
 @Composable
-private fun QuickAddRow(strings: LanguageManager.Strings, p: AppPalette, onAdd: (Int) -> Unit, onReset: () -> Unit) {
+private fun QuickAddRow(strings: Strings, p: AppPalette, onAdd: (Int) -> Unit, onReset: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(250, 500).forEach { ml ->
             Box(
@@ -590,7 +590,7 @@ private fun CustomAddRow(
     onTextChange: (String) -> Unit,
     onAdd: () -> Unit,
     p: AppPalette,
-    strings: LanguageManager.Strings
+    strings: Strings
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -638,7 +638,7 @@ private fun HistoryCard(
     waterHistory: List<Pair<String, Int>>,
     waterGoal: Int,
     p: AppPalette,
-    strings: LanguageManager.Strings
+    strings: Strings
 ) {
     AppGlassCard(p = p) {
         Column {
@@ -713,7 +713,7 @@ private fun HistoryCard(
 }
 
 @Composable
-private fun TipsRow(p: AppPalette, strings: LanguageManager.Strings) {
+private fun TipsRow(p: AppPalette, strings: Strings) {
     val tipTexts = listOf(strings.waterTip1, strings.waterTip2)
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

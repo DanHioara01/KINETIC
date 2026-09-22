@@ -26,7 +26,7 @@ import com.example.kinetic.ui.theme.*
 @Composable
 fun BiometricInputScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     latestEntry: BiometricEntity?,
     onSave: (
         Double, Double, Double, Double, Double, Double, Double
@@ -158,7 +158,7 @@ private fun BiometricInputCard(
     onValueChange: (String) -> Unit,
     unit: String,
     keyboardType: KeyboardType,
-    strings: LanguageManager.Strings
+    strings: Strings
 ) {
     AppGlassCard(
         modifier = Modifier.fillMaxWidth(),

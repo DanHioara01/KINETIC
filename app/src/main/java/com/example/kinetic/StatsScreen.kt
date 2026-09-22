@@ -82,7 +82,7 @@ private data class WeeklyGoalUi(
 fun StatsScreen(
     isDark: Boolean,
     isLbs: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     weeklyTopExercise: String?,
     weekVolume: Double = 0.0,
     weekWorkoutCount: Int = 0,
@@ -332,7 +332,7 @@ fun StatsScreen(
 @Composable
 private fun StatsScreenContent(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     palette: AppPalette,
     surfaceBg: Color,
     textPrimary: Color,
@@ -657,7 +657,7 @@ private fun StatsScreenContent(
     }
 }
 
-private fun periodSubtitle(period: Int, strings: LanguageManager.Strings): String = when (period) {
+private fun periodSubtitle(period: Int, strings: Strings): String = when (period) {
     0 -> "7 ${strings.days}"
     1 -> "30 ${strings.days}"
     else -> strings.thisMonth
@@ -729,7 +729,7 @@ private fun HeroVolumeCard(
     cardBg: Color,
     cardBorder: Color,
     accent: Color,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     p: AppPalette
 ) {
     AppGlassCard(p = p, cornerRadius = 18.dp) {
@@ -930,7 +930,7 @@ private fun RingTrioRow(
     currentStreak: Int,
     bestStreak: Int,
     badgeCount: Int,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     textPrimary: Color,
     textSecondary: Color,
     cardBg: Color,
@@ -1039,7 +1039,7 @@ private fun RingItem(
 @Composable
 private fun HeatmapCard(
     data: List<Int>,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     cardBg: Color,
     cardBorder: Color,
     accent: Color,
@@ -1127,7 +1127,7 @@ private fun RadarCard(
     cardBg: Color,
     cardBorder: Color,
     textSecondary: Color,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     p: AppPalette
 ) {
     if (groups.isEmpty()) return
@@ -1287,7 +1287,7 @@ private fun VolumeByMuscleCard(
 private fun TopExerciseCard(
     exercise: String?,
     onHistory: (String) -> Unit,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     cardBg: Color,
     cardBorder: Color,
     textPrimary: Color,

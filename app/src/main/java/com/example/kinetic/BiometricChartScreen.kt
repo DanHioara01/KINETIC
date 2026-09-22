@@ -25,7 +25,7 @@ import java.util.*
 @Composable
 fun BiometricChartScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     entries: List<BiometricEntity>,
     onDelete: (BiometricEntity) -> Unit,
     onBack: () -> Unit
@@ -169,7 +169,7 @@ private fun ChartCard(
     p: AppPalette,
     title: String,
     data: List<Pair<String, Double>>,
-    strings: LanguageManager.Strings
+    strings: Strings
 ) {
     AppGlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -202,7 +202,7 @@ private fun BiometricHistoryCard(
     p: AppPalette,
     entry: BiometricEntity,
     dateFormat: SimpleDateFormat,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onDelete: () -> Unit
 ) {
     AppGlassCard(

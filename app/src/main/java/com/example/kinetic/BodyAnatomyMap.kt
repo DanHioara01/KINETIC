@@ -152,7 +152,7 @@ fun BodyAnatomyMapSimple(
     recoveryMap: Map<String, Double>,
     onGroupClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
-    strings: LanguageManager.Strings = LanguageManager.getStrings(LocalContext.current)
+    strings: Strings = LanguageManager.getStrings(LocalContext.current)
 ) {
     Box(
         modifier = modifier,

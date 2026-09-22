@@ -39,7 +39,7 @@ fun SavedExercisesScreen(
     onMenuClick: () -> Unit = {},
     onOpenProgress: (String) -> Unit = {},
     onWorkoutSaved: () -> Unit = {},
-    strings: LanguageManager.Strings
+    strings: Strings
 ) {
     val context = LocalContext.current
     val viewModel: MainViewModel = viewModel()

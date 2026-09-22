@@ -25,7 +25,7 @@ import com.example.kinetic.ui.theme.JetBrainsMono
 @Composable
 fun WorkoutSummaryScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     workout: AntrenamentEntity,
     exercises: List<ExercitiuEntity>,
     prs: List<PersonalRecordEntity>,

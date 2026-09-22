@@ -74,7 +74,7 @@ fun StretchExerciseScreen(
     onFinishExercise: () -> Unit = {},
     onOpenProgress: (String) -> Unit = {},
     onWorkoutSaved: () -> Unit = {},
-    strings: LanguageManager.Strings,
+    strings: Strings,
     currentIndex: Int = 0,
     totalExercises: Int = 0,
         nextExerciseName: String? = null,
@@ -351,7 +351,7 @@ private fun GifCard(
     gifUrl: String?,
     exerciseName: String,
     muscleGroup: String,
-    strings: LanguageManager.Strings
+    strings: Strings
 ) {
     Box(
         modifier = Modifier
@@ -429,7 +429,7 @@ private fun NextExerciseHint(
     p: AppPalette,
     name: String,
     sets: String,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     cardBg: Color = p.cr,
     border: Color = p.bd
 ) {

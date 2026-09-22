@@ -47,7 +47,7 @@ private data class CalculatedMacros(
 @Composable
 fun AddFoodScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     prefilledProduct: FoodProduct?,
     onSave: (
         name: String,
@@ -509,7 +509,7 @@ private fun ModeToggleButton(
 @Composable
 private fun CalculatedMacroRow(
     calculated: CalculatedMacros?,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     p: AppPalette
 ) {
     val items = if (calculated != null) listOf(

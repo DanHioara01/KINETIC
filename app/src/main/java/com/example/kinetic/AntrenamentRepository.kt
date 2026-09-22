@@ -583,7 +583,7 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
 }
 
 /** Localized label for a stored deload reason (keys "auto"/"general", legacy English text falls back to raw). */
-fun translateDeloadReason(reason: String, strings: LanguageManager.Strings): String {
+fun translateDeloadReason(reason: String, strings: Strings): String {
     return when (reason) {
         "auto" -> strings.deloadReasonAuto
         "general", "" -> strings.deloadReasonGeneral

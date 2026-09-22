@@ -19,7 +19,7 @@ import coil.compose.AsyncImage
 
 @Composable
 fun ProfileSetupScreen(
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onSave: (name: String, photoUri: String) -> Unit
 ) {
     val context = LocalContext.current

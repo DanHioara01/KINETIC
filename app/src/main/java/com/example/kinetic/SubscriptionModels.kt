@@ -49,7 +49,7 @@ enum class SubscriptionTier(val id: String) {
 
 /**
  * Every gated feature in the app. `isFree = true` means it is always accessible.
- * `titleKey` maps to a string key in LanguageManager.Strings for localized labels.
+ * `titleKey` maps to a string key in Strings for localized labels.
  */
 enum class PremiumFeature(
     val id: String,

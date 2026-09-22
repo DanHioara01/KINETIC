@@ -34,7 +34,7 @@ import com.example.kinetic.ui.theme.appPalette
 fun LockedFeatureScreen(
     feature: PremiumFeature,
     featureLabel: String,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     isAdReady: Boolean,
     onWatchAd: () -> Unit,
     onUpgrade: () -> Unit,
@@ -100,7 +100,7 @@ fun LockedFeatureScreen(
 fun PremiumGate(
     feature: PremiumFeature,
     hasAccess: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onUnlockClick: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit

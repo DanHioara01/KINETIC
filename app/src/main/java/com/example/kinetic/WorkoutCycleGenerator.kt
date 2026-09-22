@@ -252,7 +252,7 @@ object WorkoutCycleGenerator {
         return (single * factor).toInt().coerceAtLeast(5).toString()
     }
 
-    fun formatGroupName(group: String, strings: LanguageManager.Strings? = null): String {
+    fun formatGroupName(group: String, strings: Strings? = null): String {
         val romanian = when (group) {
             "chest" -> "Piept"
             "back" -> "Spate"

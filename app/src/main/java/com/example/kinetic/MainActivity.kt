@@ -326,7 +326,7 @@ internal fun cardioCalPerKm(type: String): Double = when (type) {
 private fun WorkoutSubTabs(
     subTab: Int,
     onSubTabChange: (Int) -> Unit,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     accent: Color,
     textSecondary: Color,
     surfaceBg: Color,
@@ -4096,7 +4096,7 @@ fun getRecoveryColor(level: Double): Color {
     }
 }
 
-internal fun getRecoveryLabel(level: Double, strings: LanguageManager.Strings): String {
+internal fun getRecoveryLabel(level: Double, strings: Strings): String {
     return when {
         level < 0.05 -> strings.recovered
         level < 0.3 -> strings.almostRecovered
@@ -4106,7 +4106,7 @@ internal fun getRecoveryLabel(level: Double, strings: LanguageManager.Strings): 
     }
 }
 
-internal fun formatTimpRamas(ms: Long, strings: LanguageManager.Strings): String {
+internal fun formatTimpRamas(ms: Long, strings: Strings): String {
     if (ms <= 0) return strings.recovered
     val ore = (ms / 3_600_000).toInt()
     val minute = ((ms % 3_600_000) / 60_000).toInt()
@@ -4989,7 +4989,7 @@ fun ProfileScreen(
     isDark: Boolean,
     preferencesManager: PreferencesManager,
     userProfileManager: UserProfileManager,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onLanguageClick: () -> Unit,
     onUnitsClick: () -> Unit,
     onLogout: () -> Unit,
@@ -5753,7 +5753,7 @@ private fun ProfileGlassCard(
 
 @Composable
 private fun ProfileHero(
-    strings: LanguageManager.Strings,
+    strings: Strings,
     p: ProfilePalette,
     profileName: String,
     initials: String,
@@ -5991,7 +5991,7 @@ private fun BadgesRow(
 @Composable
 private fun BodyMetricsCard(
     p: ProfilePalette,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     weightValue: String,
     weightUnit: String,
     heightValue: String,
@@ -6082,7 +6082,7 @@ private fun InfoRow(
 @Composable
 private fun TrainingCard(
     p: ProfilePalette,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     goalLabels: List<String>,
     goalSel: Int,
     expLabels: List<String>,
@@ -6171,7 +6171,7 @@ private fun PillSection(
 @Composable
 private fun BiometricCard(
     p: ProfilePalette,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     deltaIcon: ImageVector,
     deltaText: String,
     deltaTint: Color,
@@ -6291,7 +6291,7 @@ private fun BiometricCard(
 @Composable
 private fun SettingsCard(
     p: ProfilePalette,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     languageValue: String,
     unitsValue: String,
     notifOn: Boolean,
@@ -6398,7 +6398,7 @@ private fun SettingRowToggle(
 @Composable
 private fun DangerZone(
     p: ProfilePalette,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onDelete: () -> Unit,
     onLogout: () -> Unit
 ) {

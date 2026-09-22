@@ -31,7 +31,7 @@ import com.example.kinetic.R
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingScreen(
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onProfileComplete: (UserOnboardingProfile) -> Unit
 ) {
     var step by remember { mutableIntStateOf(0) }
@@ -331,7 +331,7 @@ fun OnboardingScreen(
 private fun GoalStep(
     selectedGoal: String,
     onSelect: (String) -> Unit,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     accent: Color,
     cardBg: Color,
     textPrimary: Color,
@@ -402,7 +402,7 @@ private fun BodyStep(
     onWeightChange: (Float) -> Unit,
     height: Float,
     onHeightChange: (Float) -> Unit,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     accent: Color,
     cardBg: Color,
     textPrimary: Color,
@@ -531,7 +531,7 @@ private fun BodyStep(
 private fun ActivityStep(
     selected: String,
     onSelect: (String) -> Unit,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     accent: Color,
     cardBg: Color,
     textPrimary: Color,
@@ -584,7 +584,7 @@ private fun ActivityStep(
 private fun ExperienceStep(
     selected: String,
     onSelect: (String) -> Unit,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     accent: Color,
     cardBg: Color,
     textPrimary: Color,
@@ -640,7 +640,7 @@ private fun ExperienceStep(
 private fun EquipmentStep(
     selected: String,
     onSelect: (String) -> Unit,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     accent: Color,
     cardBg: Color,
     textPrimary: Color,
@@ -702,7 +702,7 @@ private fun FrequencyStep(
     onDaysChange: (Set<String>) -> Unit,
     limitations: String,
     onLimitationsChange: (String) -> Unit,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     accent: Color,
     cardBg: Color,
     textPrimary: Color,
@@ -831,7 +831,7 @@ private fun FrequencyStep(
 private fun MuscleGroupStep(
     selectedGroups: Set<String>,
     onToggle: (String) -> Unit,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     accent: Color,
     cardBg: Color,
     textPrimary: Color,

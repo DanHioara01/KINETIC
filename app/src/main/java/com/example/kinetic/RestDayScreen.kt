@@ -56,7 +56,7 @@ private fun utcToLocalMillis(utc: Long): Long = utc + TimeZone.getDefault().getO
 @Composable
 fun RestDayScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     userId: String,
     recoveryMap: Map<String, Double>,
     onBack: () -> Unit
@@ -1197,7 +1197,7 @@ fun RestDayScreen(
 }
 
 /** "Day X of Y" label for the active deload, capped to its total duration. */
-private fun deloadDayLabel(strings: LanguageManager.Strings, deload: DeloadWeekEntity): String {
+private fun deloadDayLabel(strings: Strings, deload: DeloadWeekEntity): String {
     val totalDays = ((deload.endDate - deload.startDate) / (24L * 60 * 60 * 1000)).toInt().coerceAtLeast(1)
     val elapsed = System.currentTimeMillis() - deload.startDate
     val day = (elapsed / (24L * 60 * 60 * 1000)).toInt().coerceIn(0, totalDays - 1) + 1

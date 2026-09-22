@@ -26,7 +26,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun PremiumUnlockSheet(
     feature: PremiumFeature,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     isAdReady: Boolean,
     onWatchAd: () -> Unit,
     onUpgrade: () -> Unit,
@@ -89,7 +89,7 @@ fun PremiumUnlockSheet(
 @Composable
 fun UnlockCountdown(
     unlockedUntil: Long,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     modifier: Modifier = Modifier
 ) {
     var remaining by remember(unlockedUntil) { mutableLongStateOf(unlockedUntil - System.currentTimeMillis()) }

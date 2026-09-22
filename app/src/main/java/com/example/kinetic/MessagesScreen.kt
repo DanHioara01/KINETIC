@@ -45,7 +45,7 @@ fun MessagesScreen(
     textSecondary: Color,
     cardBg: Color,
     isDark: Boolean,
-    strings: LanguageManager.Strings = LanguageManager.getStrings(androidx.compose.ui.platform.LocalContext.current)
+    strings: Strings = LanguageManager.getStrings(androidx.compose.ui.platform.LocalContext.current)
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }

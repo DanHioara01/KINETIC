@@ -40,7 +40,7 @@ import kotlin.math.sin
 @Composable
 fun WelcomeScreen(
     userName: String,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     isDark: Boolean,
     onFinished: () -> Unit
 ) {

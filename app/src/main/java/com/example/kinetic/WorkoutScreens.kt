@@ -537,7 +537,7 @@ fun ExerciseInputScreen(
     onWorkoutSaved: () -> Unit = {},
     workoutStartTimeMs: Long = System.currentTimeMillis(),
     showFinishButton: Boolean = true,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     currentIndex: Int = 0,
     totalExercises: Int = 0,
     nextExerciseName: String? = null,
@@ -1580,7 +1580,7 @@ fun EditSetDialog(
 
 @Composable
 fun DailyActivityCard(
-    strings: LanguageManager.Strings,
+    strings: Strings,
     isDark: Boolean,
     cardBg: Color,
     textPrimary: Color,

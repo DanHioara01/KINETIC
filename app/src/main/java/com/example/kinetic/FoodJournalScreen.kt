@@ -40,7 +40,7 @@ data class DailyMacros(
 @Composable
 fun FoodJournalScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     entries: List<FoodEntity>,
     onDelete: (FoodEntity) -> Unit,
     onScanBarcode: () -> Unit,
@@ -182,7 +182,7 @@ fun FoodJournalScreen(
 @Composable
 private fun MacrosOverviewCard(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     macros: DailyMacros,
     targets: NutritionTargets,
     p: AppPalette
@@ -388,7 +388,7 @@ private fun MacroRow(
 @Composable
 private fun MealSection(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     mealType: String,
     entries: List<FoodEntity>,
     dateFormat: SimpleDateFormat,

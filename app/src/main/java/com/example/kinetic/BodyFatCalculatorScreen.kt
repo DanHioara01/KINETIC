@@ -84,7 +84,7 @@ fun getBodyFatCategory(gender: String, percent: Double): String {
 @Composable
 fun BodyFatCalculatorScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     latestWeight: Double = 0.0,
     heightCm: Float = 0f,
     onBack: () -> Unit,

@@ -40,7 +40,7 @@ import androidx.compose.ui.res.painterResource
 @Composable
 fun PlaylistSelectionScreen(
     isDark: Boolean,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onBack: () -> Unit,
     onPlaylistSelected: (SpotifyPlaylist) -> Unit
 ) {
@@ -333,7 +333,7 @@ fun PlaylistSelectionScreen(
 }
 
 @Composable
-private fun PlaylistItem(strings: LanguageManager.Strings, 
+private fun PlaylistItem(strings: Strings, 
     playlist: SpotifyPlaylist,
     isSelected: Boolean,
     cardBg: Color,

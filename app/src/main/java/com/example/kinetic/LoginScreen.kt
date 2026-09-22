@@ -41,7 +41,7 @@ enum class LoginMethod { NONE, EMAIL, GOOGLE, FACEBOOK, GUEST }
 
 @Composable
 fun LoginScreen(
-    strings: LanguageManager.Strings,
+    strings: Strings,
     isDark: Boolean,
     onEmailLogin: (String, String) -> Unit,
     onGoogleLogin: () -> Unit,

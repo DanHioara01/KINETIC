@@ -56,7 +56,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun TodayWorkoutScreen(
     todayWorkout: TodayWorkout?,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     isDark: Boolean,
     onStartExercise: (String, String) -> Unit,
     onSaveExercise: (String, String) -> Unit,
@@ -117,7 +117,7 @@ fun TodayWorkoutScreen(
 
 @Composable
 private fun RestDayContent(
-    strings: LanguageManager.Strings,
+    strings: Strings,
     p: AppPalette,
     cycleLabel: String = "",
     dayName: String = "",
@@ -216,7 +216,7 @@ private fun RestDayContent(
 private fun CycleWorkoutContent(
     todayWorkout: TodayWorkout,
     dayName: String,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     isDark: Boolean,
     p: AppPalette,
     onStartExercise: (String, String) -> Unit,
@@ -490,7 +490,7 @@ private fun StretchExerciseCard(
     isDark: Boolean,
     p: AppPalette,
     color: Color,
-    strings: LanguageManager.Strings,
+    strings: Strings,
     onStartExercise: (String, String) -> Unit,
     onSaveExercise: (String, String) -> Unit
 ) {
@@ -584,7 +584,7 @@ private fun StretchExerciseCard(
 }
 
 @Composable
-private fun SpotifyWorkoutCard(onOpenSpotify: () -> Unit, strings: LanguageManager.Strings) {
+private fun SpotifyWorkoutCard(onOpenSpotify: () -> Unit, strings: Strings) {
     val SpotifyGreen = Color(0xFF1DB954)
     val context = LocalContext.current
     var isTriggered by remember { mutableStateOf(false) }
