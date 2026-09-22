@@ -5,6 +5,9 @@ plugins {
     alias(libs.plugins.androidx.room)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.compose)
+    // NOTE: no CocoaPods plugin here on purpose — it refuses to even
+    // configure on Windows. The Mac flow uses linkReleaseFramework* +
+    // xcodebuild -create-xcframework manually (see iosApp/README.md).
 }
 
 kotlin {
