@@ -172,7 +172,8 @@ object BackupExporter {
                                 data = wObj.getLong("data"),
                                 notes = wObj.optString("notes", ""),
                                 totalWeight = wObj.optDouble("totalWeight", 0.0),
-                                durationMs = wObj.optLong("durationMs", 0L)
+                                durationMs = wObj.optLong("durationMs", 0L),
+                                updatedAt = System.currentTimeMillis()
                             )
                         )
                         val exercises = wObj.getJSONArray("exercises")
@@ -186,7 +187,8 @@ object BackupExporter {
                                     setIndex = exObj.optInt("setIndex", 0),
                                     greutateKg = exObj.optDouble("greutateKg", 0.0),
                                     repetari = exObj.optInt("repetari", 0),
-                                    notes = exObj.optString("notes", "")
+                                    notes = exObj.optString("notes", ""),
+                                    updatedAt = System.currentTimeMillis()
                                 )
                             )
                         }

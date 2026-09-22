@@ -17,4 +17,7 @@ actual fun kineticDatabaseBuilder(): RoomDatabase.Builder<KineticDatabase> {
     val path = ctx.getDatabasePath("kinetic-shared.db").absolutePath
     return Room.databaseBuilder<KineticDatabase>(context = ctx, name = path)
         .setDriver(BundledSQLiteDriver())
+        // Pre-release: shared DB has no production users yet; destructive
+        // fallback avoids writing migrations for every F2 batch.
+        .fallbackToDestructiveMigration(dropAllTables = true)
 }

@@ -25,7 +25,8 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
                     repetari = set.repetari,
                     setType = set.setType,
                     rpe = set.rpe,
-                    notes = ex.notes
+                    notes = ex.notes,
+                    updatedAt = System.currentTimeMillis()
                 )
             }
             Triple(ex, setEntities, bestSet)
@@ -34,12 +35,12 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
         val antrenamentId: Long
         if (syncRepo != null) {
             antrenamentId = syncRepo.saveAntrenament(
-                AntrenamentEntity(userId = userId, grupaMusculara = session.grupaMusculara, data = session.data, totalWeight = totalWeight, notes = notes, durationMs = durationMs),
+                AntrenamentEntity(userId = userId, grupaMusculara = session.grupaMusculara, data = session.data, totalWeight = totalWeight, notes = notes, durationMs = durationMs, updatedAt = System.currentTimeMillis()),
                 exercises.flatMap { it.second }
             )
         } else {
             antrenamentId = db.antrenamentDao().insert(
-                AntrenamentEntity(userId = userId, grupaMusculara = session.grupaMusculara, data = session.data, totalWeight = totalWeight, notes = notes, durationMs = durationMs)
+                AntrenamentEntity(userId = userId, grupaMusculara = session.grupaMusculara, data = session.data, totalWeight = totalWeight, notes = notes, durationMs = durationMs, updatedAt = System.currentTimeMillis())
             )
             db.exercitiuDao().insertAll(exercises.flatMap { it.second })
         }
@@ -258,17 +259,17 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
     suspend fun salveazaAntrenamentSimple(userId: String, grupaMusculara: String, numeExercitiu: String, seturi: List<SetEntry>, note: String, durationMs: Long = 0L): Boolean {
         val totalWeight = seturi.sumOf { it.greutateKg * it.repetari }
         val entries = seturi.mapIndexed { idx, set ->
-            ExercitiuEntity(antrenamentId = 0, numeExercitiu = numeExercitiu, exerciseId = exerciseIdFor(numeExercitiu), setIndex = idx, greutateKg = set.greutateKg, repetari = set.repetari, setType = set.setType, rpe = set.rpe, notes = note)
+            ExercitiuEntity(antrenamentId = 0, numeExercitiu = numeExercitiu, exerciseId = exerciseIdFor(numeExercitiu), setIndex = idx, greutateKg = set.greutateKg, repetari = set.repetari, setType = set.setType, rpe = set.rpe, notes = note, updatedAt = System.currentTimeMillis())
         }
         val antrenamentId: Long
         if (syncRepo != null) {
             antrenamentId = syncRepo.saveAntrenament(
-                AntrenamentEntity(userId = userId, grupaMusculara = grupaMusculara, data = System.currentTimeMillis(), totalWeight = totalWeight, notes = note, durationMs = durationMs),
+                AntrenamentEntity(userId = userId, grupaMusculara = grupaMusculara, data = System.currentTimeMillis(), totalWeight = totalWeight, notes = note, durationMs = durationMs, updatedAt = System.currentTimeMillis()),
                 entries
             )
         } else {
             antrenamentId = db.antrenamentDao().insert(
-                AntrenamentEntity(userId = userId, grupaMusculara = grupaMusculara, data = System.currentTimeMillis(), totalWeight = totalWeight, notes = note, durationMs = durationMs)
+                AntrenamentEntity(userId = userId, grupaMusculara = grupaMusculara, data = System.currentTimeMillis(), totalWeight = totalWeight, notes = note, durationMs = durationMs, updatedAt = System.currentTimeMillis())
             )
             db.exercitiuDao().insertAll(entries)
         }

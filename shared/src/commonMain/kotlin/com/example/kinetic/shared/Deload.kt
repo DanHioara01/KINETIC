@@ -43,10 +43,16 @@ interface DeloadWeekDao {
     suspend fun markCompleted(id: Long)
 }
 
-@Database(entities = [DeloadWeekEntity::class], version = 1, exportSchema = false)
+@Database(
+    entities = [DeloadWeekEntity::class, AntrenamentEntity::class, ExercitiuEntity::class],
+    version = 2,
+    exportSchema = false
+)
 @ConstructedBy(KineticDatabaseCtor::class)
 abstract class KineticDatabase : RoomDatabase() {
     abstract fun deloadWeekDao(): DeloadWeekDao
+    abstract fun antrenamentDao(): AntrenamentDao
+    abstract fun exercitiuDao(): ExercitiuDao
 }
 
 /** Platform provides the builder (driver + file location differ per OS). */

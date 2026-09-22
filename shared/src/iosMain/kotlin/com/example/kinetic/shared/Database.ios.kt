@@ -20,4 +20,6 @@ actual fun kineticDatabaseBuilder(): RoomDatabase.Builder<KineticDatabase> {
     val path = documentDirectory() + "/kinetic-shared.db"
     return Room.databaseBuilder<KineticDatabase>(name = path)
         .setDriver(BundledSQLiteDriver())
+        // Pre-release: see androidMain note.
+        .fallbackToDestructiveMigration(dropAllTables = true)
 }
