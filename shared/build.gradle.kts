@@ -30,10 +30,24 @@ kotlin {
             // Room KMP (F2): entities + DAOs compile to Android/iOS/JVM
             implementation(libs.room.runtime)
             implementation(libs.androidx.sqlite.bundled)
+            // Ktor (F2.K): shared HTTP client; engines are per-platform below
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.serialization.kotlinx.json)
+        }
+        androidMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
+        }
+        jvmMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
         }
     }
 }
