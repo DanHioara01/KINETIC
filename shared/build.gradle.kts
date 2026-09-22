@@ -44,6 +44,8 @@ kotlin {
             implementation(libs.kotlinx.coroutines.play.services)
             // Fused Location (F3.2)
             implementation(libs.play.services.location)
+            // RevenueCat billing (F3.4, same version as the app module)
+            implementation(libs.revenuecat.purchases)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

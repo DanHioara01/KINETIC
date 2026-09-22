@@ -75,6 +75,7 @@ retrofit-gson = { group = "com.squareup.retrofit2", name = "converter-gson", ver
 # RevenueCat (billing) + AdMob (rewarded ads)
 revenuecat-purchases = { group = "com.revenuecat.purchases", name = "purchases", version.ref = "revenuecat" }
 revenuecat-purchases-ui = { group = "com.revenuecat.purchases", name = "purchases-ui", version.ref = "revenuecat" }
+# (shared androidMain uses revenuecat-purchases directly, same version)
 play-services-ads = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "playServicesAds" }
 
 # Jetpack Glance (Compose app widgets)

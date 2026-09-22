@@ -80,6 +80,9 @@ class RevenueCatManager(private val appContext: Context) {
         )
         configured = true
 
+        // KMP shared billing uses the same configured SDK instance.
+        com.example.kinetic.shared.initSharedBilling(apiKey, configureSdk = false)
+
         // Listen for real-time customer info updates (e.g. renewal, cancellation)
         Purchases.sharedInstance.updatedCustomerInfoListener =
             UpdatedCustomerInfoListener { info -> _customerInfo.value = info }
