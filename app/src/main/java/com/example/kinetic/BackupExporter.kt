@@ -253,7 +253,8 @@ object BackupExporter {
                                 thighsCm = bObj.optDouble("thighsCm", 0.0),
                                 chestCm = bObj.optDouble("chestCm", 0.0),
                                 armsCm = bObj.optDouble("armsCm", 0.0),
-                                notes = bObj.optString("notes", "")
+                                notes = bObj.optString("notes", ""),
+                                updatedAt = System.currentTimeMillis()
                             )
                         )
                         bioImported++

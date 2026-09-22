@@ -434,7 +434,9 @@ fun WeightGoalScreen(
                             targetWeightKg = target,
                             startWeightKg = latestWeight,
                             deadlineTimestamp = System.currentTimeMillis() + (days * 24 * 60 * 60 * 1000L),
-                            isActive = true
+                            isActive = true,
+                            createdAt = System.currentTimeMillis(),
+                            updatedAt = System.currentTimeMillis()
                         )
                     )
                     activeGoal = db.weightGoalDao().getActiveGoal(userId)

@@ -19,6 +19,7 @@ class BiometricManager(private val db: AppDatabase, private val syncRepo: SyncRe
     ): Long = withContext(Dispatchers.IO) {
         val entry = BiometricEntity(
             userId = userId,
+            timestamp = System.currentTimeMillis(),
             weightKg = weightKg,
             bodyFatPercent = bodyFatPercent,
             waistCm = waistCm,
@@ -26,7 +27,8 @@ class BiometricManager(private val db: AppDatabase, private val syncRepo: SyncRe
             thighsCm = thighsCm,
             chestCm = chestCm,
             armsCm = armsCm,
-            notes = notes
+            notes = notes,
+            updatedAt = System.currentTimeMillis()
         )
         if (syncRepo != null) {
             syncRepo.saveBiometricEntry(entry)

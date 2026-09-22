@@ -56,9 +56,12 @@ interface DeloadWeekDao {
         TemplateExerciseEntity::class,
         PersonalRecordEntity::class,
         MuscleRecoveryEntity::class,
-        ExerciseMetadataEntity::class
+        ExerciseMetadataEntity::class,
+        BiometricEntity::class,
+        WeightGoalEntity::class,
+        InjuryRiskEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @ConstructedBy(KineticDatabaseCtor::class)
@@ -75,6 +78,9 @@ abstract class KineticDatabase : RoomDatabase() {
     abstract fun personalRecordDao(): PersonalRecordDao
     abstract fun muscleRecoveryDao(): MuscleRecoveryDao
     abstract fun exerciseMetadataDao(): ExerciseMetadataDao
+    abstract fun biometricDao(): BiometricDao
+    abstract fun weightGoalDao(): WeightGoalDao
+    abstract fun injuryRiskDao(): InjuryRiskDao
 }
 
 /** Platform provides the builder (driver + file location differ per OS). */
