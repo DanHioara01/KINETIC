@@ -1,35 +1,15 @@
 package com.example.kinetic
 
-import androidx.room.Entity
-import androidx.room.ForeignKey
-import androidx.room.Index
-import androidx.room.PrimaryKey
+// F2 batch F: Room entities moved to :shared (Monetization.kt).
 
 // ============================================================
 // Room Entities (local cache, offline-first)
+// F2 batch F: UserSubscriptionEntity + AdUnlockEntity moved to :shared
+// (Monetization.kt). Aliases below keep app code unchanged.
 // ============================================================
 
-@Entity(tableName = "user_subscriptions")
-data class UserSubscriptionEntity(
-    @PrimaryKey val userId: String,
-    val subscriptionType: String = "FREE",       // FREE / PREMIUM_MONTHLY / PREMIUM_ANNUAL / PRO_LIFETIME
-    val subscriptionStatus: String = "ACTIVE",   // ACTIVE / EXPIRED / CANCELLED / PENDING
-    val expiryDate: Long? = null,
-    val isLifetime: Boolean = false,
-    val revenueCatId: String = "",
-    val lastSyncedAt: Long = System.currentTimeMillis()
-)
-
-@Entity(
-    tableName = "ad_unlocks",
-    indices = [Index("userId"), Index(value = ["userId", "featureId"])]
-)
-data class AdUnlockEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val userId: String,
-    val featureId: String,
-    val unlockedUntil: Long
-)
+typealias UserSubscriptionEntity = com.example.kinetic.shared.UserSubscriptionEntity
+typealias AdUnlockEntity = com.example.kinetic.shared.AdUnlockEntity
 
 // ============================================================
 // Domain models & enums

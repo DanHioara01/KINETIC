@@ -19,7 +19,7 @@ class SocialRepository(private val db: AppDatabase) {
             if (existing != null) db.friendshipDao().deleteById(existing.id)
             if (reverse != null) db.friendshipDao().deleteById(reverse.id)
 
-            val local = FriendshipEntity(userId = fromUserId, friendId = toUserId, status = "pending")
+            val local = FriendshipEntity(userId = fromUserId, friendId = toUserId, status = "pending", createdAt = System.currentTimeMillis())
             db.friendshipDao().upsert(local)
 
             try {
@@ -37,7 +37,7 @@ class SocialRepository(private val db: AppDatabase) {
             if (reverse != null) {
                 db.friendshipDao().accept(reverse.id)
             } else {
-                db.friendshipDao().upsert(FriendshipEntity(userId = f.friendId, friendId = f.userId, status = "accepted"))
+                db.friendshipDao().upsert(FriendshipEntity(userId = f.friendId, friendId = f.userId, status = "accepted", createdAt = System.currentTimeMillis()))
             }
 
             // Backend-ul cere userId = utilizatorul autentificat (acceptorul). Cererea
@@ -140,7 +140,7 @@ class SocialRepository(private val db: AppDatabase) {
                     val existing = db.friendshipDao().getBetween(userId, actualFriendId)
                     if (existing == null) {
                         db.friendshipDao().upsert(
-                            FriendshipEntity(userId = userId, friendId = actualFriendId, status = "accepted")
+                            FriendshipEntity(userId = userId, friendId = actualFriendId, status = "accepted", createdAt = System.currentTimeMillis())
                         )
                     } else if (existing.status != "accepted") {
                         db.friendshipDao().accept(existing.id)
@@ -174,7 +174,7 @@ class SocialRepository(private val db: AppDatabase) {
                 if (f.userId == userId) {
                     result.add(f)
                 } else {
-                    val canonical = FriendshipEntity(userId = userId, friendId = friendId, status = "accepted")
+                    val canonical = FriendshipEntity(userId = userId, friendId = friendId, status = "accepted", createdAt = System.currentTimeMillis())
                     db.friendshipDao().upsert(canonical)
                     db.friendshipDao().deleteById(f.id)
                     result.add(canonical)

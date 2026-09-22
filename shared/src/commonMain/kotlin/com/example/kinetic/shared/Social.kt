@@ -1,6 +1,17 @@
-package com.example.kinetic
+package com.example.kinetic.shared
 
-import androidx.room.*
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+
+/**
+ * F2 batch F: social tables.
+ * Moved from app SocialEntitiesAndDaos.kt. Same table names + columns.
+ * Timestamp defaults removed (no clock in common code).
+ */
 
 @Entity(tableName = "friendships")
 data class FriendshipEntity(
@@ -8,7 +19,7 @@ data class FriendshipEntity(
     val userId: String,
     val friendId: String,
     val status: String = "accepted",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long
 )
 
 @Entity(tableName = "feed_posts")
@@ -17,7 +28,7 @@ data class FeedPostEntity(
     val authorId: String,
     val content: String,
     val activityType: String = "post",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long
 )
 
 @Entity(tableName = "comments")
@@ -26,7 +37,7 @@ data class CommentEntity(
     val postId: Long,
     val authorId: String,
     val content: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long
 )
 
 @Entity(tableName = "likes")
@@ -34,7 +45,7 @@ data class LikeEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val postId: Long,
     val userId: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long
 )
 
 @Entity(tableName = "leaderboard_entries")
@@ -61,7 +72,7 @@ data class UserBadgeEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,
     val badgeKey: String,
-    val awardedAt: Long = System.currentTimeMillis()
+    val awardedAt: Long
 )
 
 @Entity(tableName = "streaks")

@@ -39,7 +39,7 @@ class SubscriptionRepository(
     fun observeSubscription(userId: String): Flow<UserSubscription> {
         return combine(
             subscriptionDao.observeForUser(userId),
-            adUnlockDao.observeActiveUnlocks(userId)
+            adUnlockDao.observeActiveUnlocks(userId, System.currentTimeMillis())
         ) { entity, unlocks ->
             if (entity == null) {
                 UserSubscription.free(userId).copy(activeAdUnlocks = unlocks)
@@ -90,7 +90,7 @@ class SubscriptionRepository(
             } else {
                 // No remote record yet: ensure a local FREE row exists
                 if (subscriptionDao.getForUser(userId) == null) {
-                    subscriptionDao.upsert(UserSubscriptionEntity(userId = userId))
+                    subscriptionDao.upsert(UserSubscriptionEntity(userId = userId, lastSyncedAt = System.currentTimeMillis()))
                 }
             }
             // Pull ad unlocks too
@@ -98,7 +98,7 @@ class SubscriptionRepository(
             for (doc in unlocks.documents) {
                 val until = (doc.getTimestamp("unlockedUntil"))?.toDate()?.time ?: continue
                 if (until > System.currentTimeMillis()) {
-                    if (adUnlockDao.getActiveUnlock(userId, doc.id) == null) {
+                    if (adUnlockDao.getActiveUnlock(userId, doc.id, System.currentTimeMillis()) == null) {
                         adUnlockDao.insert(AdUnlockEntity(userId = userId, featureId = doc.id, unlockedUntil = until))
                     }
                 }
@@ -131,7 +131,7 @@ class SubscriptionRepository(
      * source of truth.
      */
     suspend fun resetToFree(userId: String) {
-        subscriptionDao.upsert(UserSubscriptionEntity(userId = userId))
+        subscriptionDao.upsert(UserSubscriptionEntity(userId = userId, lastSyncedAt = System.currentTimeMillis()))
     }
 
     // ---------------- Ad unlocks ----------------
@@ -157,7 +157,7 @@ class SubscriptionRepository(
         return adUnlockDao.getTodayUnlockCount(userId, cal.timeInMillis, BillingProducts.AD_UNLOCK_DURATION_MS)
     }
 
-    suspend fun cleanupExpiredUnlocks() = adUnlockDao.cleanupExpired()
+    suspend fun cleanupExpiredUnlocks() = adUnlockDao.cleanupExpired(System.currentTimeMillis())
 
     suspend fun getCurrentTier(userId: String): SubscriptionTier {
         val entity = subscriptionDao.getForUser(userId)

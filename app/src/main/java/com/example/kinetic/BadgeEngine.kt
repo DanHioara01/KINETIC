@@ -37,7 +37,7 @@ class BadgeEngine(private val db: AppDatabase) {
     suspend fun awardIfAbsent(userId: String, badgeKey: String): Boolean {
         val existing = db.userBadgeDao().getForUser(userId)
         if (existing.none { it.badgeKey == badgeKey }) {
-            db.userBadgeDao().award(UserBadgeEntity(userId = userId, badgeKey = badgeKey))
+            db.userBadgeDao().award(UserBadgeEntity(userId = userId, badgeKey = badgeKey, awardedAt = System.currentTimeMillis()))
             return true
         }
         return false

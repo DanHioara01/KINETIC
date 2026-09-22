@@ -259,7 +259,8 @@ fun WorkoutPlansScreen(
                         MessageEntity(
                             title = "Plan Shared",
                             body = "You shared \"${plan.name}\" with $toUserName",
-                            type = "INFO"
+                            type = "INFO",
+                            timestamp = System.currentTimeMillis()
                         )
                     )
                     showShareDialog = null

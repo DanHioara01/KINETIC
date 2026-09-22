@@ -64,9 +64,23 @@ interface DeloadWeekDao {
         FoodItemEntity::class,
         CardioRouteEntity::class,
         RestDayEntity::class,
-        AiChatHistoryEntity::class
+        AiChatHistoryEntity::class,
+        FriendshipEntity::class,
+        FeedPostEntity::class,
+        CommentEntity::class,
+        LikeEntity::class,
+        LeaderboardEntryEntity::class,
+        BadgeEntity::class,
+        UserBadgeEntity::class,
+        StreakEntity::class,
+        SubscriptionEntity::class,
+        FeatureFlagEntity::class,
+        UserProfileEntity::class,
+        UserSubscriptionEntity::class,
+        AdUnlockEntity::class,
+        MessageEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 @androidx.room.TypeConverters(FoodUnitTypeConverter::class)
@@ -92,6 +106,20 @@ abstract class KineticDatabase : RoomDatabase() {
     abstract fun cardioRouteDao(): CardioRouteDao
     abstract fun restDayDao(): RestDayDao
     abstract fun aiChatHistoryDao(): AiChatHistoryDao
+    abstract fun friendshipDao(): FriendshipDao
+    abstract fun feedDao(): FeedDao
+    abstract fun commentDao(): CommentDao
+    abstract fun likeDao(): LikeDao
+    abstract fun leaderboardDao(): LeaderboardDao
+    abstract fun badgeDao(): BadgeDao
+    abstract fun userBadgeDao(): UserBadgeDao
+    abstract fun streakDao(): StreakDao
+    abstract fun subscriptionDao(): SubscriptionDao
+    abstract fun featureFlagDao(): FeatureFlagDao
+    abstract fun userProfileDao(): UserProfileDao
+    abstract fun userSubscriptionDao(): UserSubscriptionDao
+    abstract fun adUnlockDao(): AdUnlockDao
+    abstract fun messageDao(): MessageDao
 }
 
 /** Platform provides the builder (driver + file location differ per OS). */
