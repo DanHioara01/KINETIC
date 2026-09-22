@@ -1155,7 +1155,9 @@ fun MuscleGroupList(
                                     userId = userId,
                                     name = planName,
                                     description = planMap["description"] as? String ?: "",
-                                    daysPerWeek = (planMap["days"] as? Number)?.toInt() ?: 3
+                                    daysPerWeek = (planMap["days"] as? Number)?.toInt() ?: 3,
+                                    createdAt = System.currentTimeMillis(),
+                                    updatedAt = System.currentTimeMillis()
                                 )
                             )
 
@@ -1170,7 +1172,8 @@ fun MuscleGroupList(
                                     sets = (ex["sets"] as? Number)?.toInt() ?: 3,
                                     targetReps = (ex["reps"] as? Number)?.toInt() ?: 10,
                                     targetWeight = (ex["weight"] as? Number)?.toDouble() ?: 0.0,
-                                    orderIndex = idx
+                                    orderIndex = idx,
+                                    updatedAt = System.currentTimeMillis()
                                 )
                             }
                             if (exerciseEntities.isNotEmpty()) {

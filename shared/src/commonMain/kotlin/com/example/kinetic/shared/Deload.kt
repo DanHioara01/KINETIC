@@ -44,8 +44,18 @@ interface DeloadWeekDao {
 }
 
 @Database(
-    entities = [DeloadWeekEntity::class, AntrenamentEntity::class, ExercitiuEntity::class],
-    version = 2,
+    entities = [
+        DeloadWeekEntity::class,
+        AntrenamentEntity::class,
+        ExercitiuEntity::class,
+        WorkoutPlanEntity::class,
+        WorkoutPlanExerciseEntity::class,
+        SharedPlanEntity::class,
+        ExerciseDefinitionEntity::class,
+        TemplateEntity::class,
+        TemplateExerciseEntity::class
+    ],
+    version = 3,
     exportSchema = false
 )
 @ConstructedBy(KineticDatabaseCtor::class)
@@ -53,6 +63,12 @@ abstract class KineticDatabase : RoomDatabase() {
     abstract fun deloadWeekDao(): DeloadWeekDao
     abstract fun antrenamentDao(): AntrenamentDao
     abstract fun exercitiuDao(): ExercitiuDao
+    abstract fun workoutPlanDao(): WorkoutPlanDao
+    abstract fun workoutPlanExerciseDao(): WorkoutPlanExerciseDao
+    abstract fun sharedPlanDao(): SharedPlanDao
+    abstract fun exerciseDefinitionDao(): ExerciseDefinitionDao
+    abstract fun templateDao(): TemplateDao
+    abstract fun templateExerciseDao(): TemplateExerciseDao
 }
 
 /** Platform provides the builder (driver + file location differ per OS). */

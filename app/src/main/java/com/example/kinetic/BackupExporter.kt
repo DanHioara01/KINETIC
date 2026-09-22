@@ -219,7 +219,7 @@ object BackupExporter {
                     for (i in 0 until tArr.length()) {
                         val tObj = tArr.getJSONObject(i)
                         val templateId = db.templateDao().insert(
-                            TemplateEntity(userId = userId, name = tObj.getString("name"))
+                            TemplateEntity(userId = userId, name = tObj.getString("name"), updatedAt = System.currentTimeMillis())
                         )
                         val exArr = tObj.getJSONArray("exercises")
                         for (j in 0 until exArr.length()) {
@@ -228,7 +228,8 @@ object BackupExporter {
                                 TemplateExerciseEntity(
                                     templateId = templateId,
                                     exerciseName = exObj.getString("exerciseName"),
-                                    group = exObj.getString("group")
+                                    group = exObj.getString("group"),
+                                    updatedAt = System.currentTimeMillis()
                                 )
                             )
                         }

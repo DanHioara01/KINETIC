@@ -175,7 +175,9 @@ fun WorkoutPlansScreen(
                             userId = userId,
                             name = name,
                             description = desc,
-                            daysPerWeek = days
+                            daysPerWeek = days,
+                            createdAt = System.currentTimeMillis(),
+                            updatedAt = System.currentTimeMillis()
                         )
                     )
                     val rawPlans = db.workoutPlanDao().getAllForUser(userId)
@@ -210,7 +212,8 @@ fun WorkoutPlansScreen(
                             sets = sets,
                             targetReps = reps,
                             targetWeight = weight,
-                            orderIndex = order
+                            orderIndex = order,
+                            updatedAt = System.currentTimeMillis()
                         )
                     )
                     val exercises = db.workoutPlanExerciseDao().getForPlan(selectedPlan!!.id).map { ex ->
@@ -248,7 +251,8 @@ fun WorkoutPlansScreen(
                             fromUserId = userId,
                             fromUserName = "User",
                             toUserId = toUserId,
-                            status = "pending"
+                            status = "pending",
+                            sharedAt = System.currentTimeMillis()
                         )
                     )
                     db.messageDao().insert(

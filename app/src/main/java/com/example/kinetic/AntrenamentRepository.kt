@@ -134,7 +134,7 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
 
     suspend fun addCustomExercise(name: String, group: String) {
         db.exerciseDefinitionDao().upsert(
-            ExerciseDefinitionEntity(name = name, group = group, isDefault = false)
+            ExerciseDefinitionEntity(name = name, group = group, isDefault = false, updatedAt = System.currentTimeMillis())
         )
     }
 
