@@ -38,6 +38,7 @@ class KineticApplication : Application(), ImageLoaderFactory {
         com.example.kinetic.shared.initKineticShared(this)
         com.example.kinetic.shared.initFirebaseBridge()
         com.example.kinetic.shared.initLocationTracker()
+        com.example.kinetic.shared.initNotifiers()
 
         // Monetization: RevenueCat (billing) + AdMob (rewarded ads)
         revenueCatManager.initialize(REVENUECAT_API_KEY)

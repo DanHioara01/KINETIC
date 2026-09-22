@@ -135,6 +135,11 @@
             android:name=".AchievementReceiver"
             android:exported="false" />
 
+        <!-- KMP shared alarm receiver (F3.3 SharedNotify.scheduleDaily) -->
+        <receiver
+            android:name="com.example.kinetic.shared.ReminderReceiver"
+            android:exported="false" />
+
         <service
             android:name=".MyFirebaseMessagingService"
             android:exported="false">
