@@ -1,6 +1,8 @@
 package com.example.kinetic
 
 import java.util.Calendar
+import com.example.kinetic.shared.epleyOneRm
+import com.example.kinetic.shared.exerciseIdFor
 
 class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: SyncRepository? = null) {
 
@@ -32,12 +34,12 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
         val antrenamentId: Long
         if (syncRepo != null) {
             antrenamentId = syncRepo.saveAntrenament(
-                AntrenamentEntity(userId = userId, grupaMusculara = session.grupaMusculara, data = session.data.time, totalWeight = totalWeight, notes = notes, durationMs = durationMs),
+                AntrenamentEntity(userId = userId, grupaMusculara = session.grupaMusculara, data = session.data, totalWeight = totalWeight, notes = notes, durationMs = durationMs),
                 exercises.flatMap { it.second }
             )
         } else {
             antrenamentId = db.antrenamentDao().insert(
-                AntrenamentEntity(userId = userId, grupaMusculara = session.grupaMusculara, data = session.data.time, totalWeight = totalWeight, notes = notes, durationMs = durationMs)
+                AntrenamentEntity(userId = userId, grupaMusculara = session.grupaMusculara, data = session.data, totalWeight = totalWeight, notes = notes, durationMs = durationMs)
             )
             db.exercitiuDao().insertAll(exercises.flatMap { it.second })
         }
@@ -447,13 +449,13 @@ class AntrenamentRepository(private val db: AppDatabase, private val syncRepo: S
             val startDate = prefs.getWorkoutStartDate()
             val weeksSinceStart = java.time.temporal.ChronoUnit.WEEKS.between(startDate, java.time.LocalDate.now()).toInt()
             if (weeksSinceStart >= intervalWeeks) {
-                return DeloadTrigger("auto")
+                return DeloadTrigger("auto", System.currentTimeMillis())
             }
             return null
         }
         val weeksSince = weeksSinceLastDeload(userId)
         if (weeksSince >= intervalWeeks) {
-            return DeloadTrigger("auto")
+            return DeloadTrigger("auto", System.currentTimeMillis())
         }
         return null
     }

@@ -34,42 +34,14 @@ import com.example.kinetic.ui.components.KineticAppBar
 import com.example.kinetic.ui.theme.*
 import com.example.kinetic.ui.theme.JetBrainsMono
 import java.util.Locale
+import com.example.kinetic.shared.calculate1RM
+import com.example.kinetic.shared.getRepsForPercent
 
-data class OneRMResult(
-    val formula: String,
-    val weight: Double
-)
-
-fun calculate1RM(weightKg: Double, reps: Int): List<OneRMResult> {
-    if (reps <= 0 || weightKg <= 0) return emptyList()
-    if (reps == 1) return listOf(OneRMResult("Actual 1RM", weightKg))
-
-    return listOf(
-        OneRMResult("Epley", weightKg * (1 + reps / 30.0)),
-        OneRMResult("Brzycki", weightKg * (36.0 / (37.0 - reps))),
-        OneRMResult("Lombardi", weightKg * Math.pow(reps.toDouble(), 0.10)),
-        OneRMResult("O'Conner", weightKg * (1 + reps * 0.025)),
-        OneRMResult("Mayhew", weightKg * (100.0 / (52.2 + 41.9 * Math.exp(-0.055 * reps)))),
-        OneRMResult("Wathen", weightKg * (100.0 / (48.8 + 53.8 * Math.exp(-0.075 * reps)))),
-        OneRMResult("Lander", weightKg * (100.0 / (101.3 - 2.67123 * reps)))
-    )
-}
-
-fun getRepsForPercent(oneRm: Double, percent: Double): Int {
-    val targetWeight = oneRm * percent
-    return when {
-        percent >= 0.95 -> 1
-        percent >= 0.90 -> 2
-        percent >= 0.85 -> 3
-        percent >= 0.80 -> 4
-        percent >= 0.75 -> 6
-        percent >= 0.70 -> 8
-        percent >= 0.65 -> 10
-        percent >= 0.60 -> 12
-        percent >= 0.55 -> 15
-        else -> 20
-    }
-}
+/**
+ * F1 batch 1: pure math (OneRMResult, calculate1RM, getRepsForPercent) moved to
+ * :shared (StrengthCalculators.kt). UI below unchanged thanks to the aliases.
+ */
+typealias OneRMResult = com.example.kinetic.shared.OneRMResult
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

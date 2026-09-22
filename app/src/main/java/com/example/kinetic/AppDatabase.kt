@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.example.kinetic.shared.exerciseIdFor
 
 @Entity(tableName = "workout_plans")
 data class WorkoutPlanEntity(

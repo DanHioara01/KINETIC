@@ -35,40 +35,34 @@ import com.example.kinetic.ui.components.KineticAppBar
 import com.example.kinetic.ui.theme.*
 import com.example.kinetic.ui.theme.JetBrainsMono
 import java.util.Locale
+import com.example.kinetic.shared.calculatePlates as calculatePlateSpecs
 
+/**
+ * F1 batch 1: greedy plate math moved to :shared (StrengthCalculators.kt).
+ * UI colors stay here; this adapter maps shared PlateSpec → UI PlateWeight.
+ */
 data class PlateWeight(
     val weightKg: Double,
     val color: Color,
     val count: Int
 )
 
+private fun plateColorFor(weightKg: Double): Color = when (weightKg) {
+    25.0 -> Color(0xFFD32F2F)
+    20.0 -> Color(0xFF1565C0)
+    15.0 -> Color(0xFFFFCA28)
+    10.0 -> Color(0xFF2E7D32)
+    5.0 -> Color(0xFF616161)
+    2.5 -> Color(0xFF9E9E9E)
+    1.25 -> Color(0xFFBDBDBD)
+    0.5 -> Color(0xFFE0E0E0)
+    else -> Color(0xFFF5F5F5)
+}
+
 fun calculatePlates(targetWeightKg: Double, barWeightKg: Double = 20.0): List<PlateWeight> {
-    val plateWeights = listOf(
-        25.0 to Color(0xFFD32F2F),
-        20.0 to Color(0xFF1565C0),
-        15.0 to Color(0xFFFFCA28),
-        10.0 to Color(0xFF2E7D32),
-        5.0 to Color(0xFF616161),
-        2.5 to Color(0xFF9E9E9E),
-        1.25 to Color(0xFFBDBDBD),
-        0.5 to Color(0xFFE0E0E0),
-        0.25 to Color(0xFFF5F5F5)
-    )
-
-    var remaining = (targetWeightKg - barWeightKg) / 2.0
-    if (remaining < 0) return emptyList()
-
-    val plates = mutableListOf<PlateWeight>()
-    for ((weight, color) in plateWeights) {
-        if (remaining >= weight - 0.001) {
-            val count = (remaining / weight).toInt()
-            if (count > 0) {
-                plates.add(PlateWeight(weight, color, count))
-                remaining -= count * weight
-            }
-        }
+    return calculatePlateSpecs(targetWeightKg, barWeightKg).map { spec ->
+        PlateWeight(spec.weightKg, plateColorFor(spec.weightKg), spec.count)
     }
-    return plates
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

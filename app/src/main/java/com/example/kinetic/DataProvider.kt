@@ -1,5 +1,7 @@
 package com.example.kinetic
 
+import com.example.kinetic.shared.exerciseIdFor
+
 object DataProvider {
     data class ExerciseDef(val name: String, val group: String, val equipment: String = "")
 

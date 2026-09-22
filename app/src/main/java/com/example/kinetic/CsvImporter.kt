@@ -2,6 +2,7 @@ package com.example.kinetic
 
 import android.content.Context
 import android.net.Uri
+import com.example.kinetic.shared.exerciseIdFor
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
@@ -30,7 +31,7 @@ class CsvImporter(private val context: Context) {
         for ((name, _) in grouped) {
             val exList = exercisesByName[name] ?: emptyList()
             val group = exList.firstOrNull()?.let { "Mixed" } ?: "Unknown"
-            sessions.add(TrainingSession(grupaMusculara = group, exercitii = listOf(
+            sessions.add(TrainingSession(grupaMusculara = group, data = System.currentTimeMillis(), exercitii = listOf(
                 ExerciseEntry(numeExercitiu = name, seturi = exList.map { SetEntry(it.greutateKg, it.repetari) })
             )))
         }
