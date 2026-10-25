@@ -1,0 +1,252 @@
+/*
+ * Laborator 5 — Pasul 3: stilizarea de bază (margini, culori, alinieri, tipografie).
+ * Token-uri preluate din sursa de adevăr a proiectului:
+ * docs/design-state.md și mockups/home_acasa.html (ui/theme/Tokens.kt în aplicația KMP).
+ */
+
+/* ── fonturi extrase din mockup-ul KINETIC, servite local (funcționează offline) ── */
+@font-face{font-family:'Encode Sans Semi Expanded';font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/EncodeSansSemiExpanded-500.ttf) format('truetype')}
+@font-face{font-family:'General Sans';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/GeneralSans-400.ttf) format('truetype')}
+@font-face{font-family:'General Sans';font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/GeneralSans-500.ttf) format('truetype')}
+@font-face{font-family:'General Sans';font-style:normal;font-weight:600;font-display:swap;src:url(../fonts/GeneralSans-600.ttf) format('truetype')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/JetBrainsMono-500.ttf) format('truetype')}
+
+:root{
+  --bg:#121212;
+  --s1:#1B1B1B;              /* alb 4%  */
+  --s2:#232323;              /* alb 8%  */
+  --s3:#2C2C2C;              /* alb 12% */
+  --hair:rgba(255,255,255,.10);
+  --hair-2:rgba(255,255,255,.16);
+
+  --t1:#F2F1EF;              /* 100% — alb cald, nu #FFF */
+  --t2:rgba(242,241,239,.62);
+  --t3:rgba(242,241,239,.34);
+  --t4:rgba(242,241,239,.18);
+
+  --accent:#EC0123;
+  --live:#2DD4A0;
+
+  --r-chip:4px;              /* 3 raze, nu 6 */
+  --r-card:10px;
+
+  --sidebar-w:264px;
+  --pad:32px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  background:var(--bg);
+  color:var(--t1);
+  font-family:'General Sans',system-ui,sans-serif;
+  font-size:15px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+
+a{color:inherit;text-decoration:none}
+button{font-family:inherit}
+
+/* ── fonturi de titlu / cifre ── */
+.wordmark,.page-title,.big,.stat b{
+  font-family:'Encode Sans Semi Expanded','General Sans',sans-serif;
+  font-weight:500;
+  font-variant-numeric:tabular-nums;
+}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-weight:500}
+
+.eyebrow{
+  font-family:'General Sans';font-weight:500;font-size:10px;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--t3);line-height:1;
+}
+
+/* ══════════ Sidebar (Pasul 1 — modul separat) ══════════ */
+#sidebar-root{
+  position:fixed;inset:0 auto 0 0;width:var(--sidebar-w);z-index:40;
+  background:var(--s1);border-right:1px solid var(--hair);
+  display:flex;flex-direction:column;padding:22px 0 20px;
+  transition:transform .18s ease;
+}
+.sidebar-head{display:flex;align-items:center;justify-content:space-between;padding:0 20px 22px;border-bottom:1px solid var(--hair)}
+.sidebar-head .mark{font-family:'Encode Sans Semi Expanded';font-weight:500;font-size:13px;letter-spacing:.42em;color:var(--t1)}
+.sidebar-close{background:none;border:0;color:var(--t2);cursor:pointer;padding:4px;display:flex}
+.sidebar-close:hover{color:var(--t1)}
+
+.nav{display:flex;flex-direction:column;padding:16px 12px;gap:2px}
+.nav a{
+  display:flex;align-items:center;gap:12px;height:42px;padding:0 12px;
+  border-radius:var(--r-chip);color:var(--t2);font-size:14px;
+  transition:background .12s linear,color .12s linear;
+}
+.nav a svg{width:18px;height:18px;flex:0 0 18px}
+.nav a:hover{background:var(--s2);color:var(--t1)}
+.nav a.on{color:var(--t1);background:var(--s2);box-shadow:inset 2px 0 0 var(--accent)}
+.nav a[aria-disabled="true"]{color:var(--t3);cursor:default}
+.nav a[aria-disabled="true"]:hover{background:transparent;color:var(--t3)}
+
+.sidebar-foot{margin-top:auto;padding:16px 20px 0;border-top:1px solid var(--hair);color:var(--t3);font-size:12px}
+.sidebar-foot .k{font-family:'JetBrains Mono';font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--t4);display:block;margin-bottom:6px}
+.sidebar-foot b{font-family:'JetBrains Mono';font-weight:500;color:var(--t2);font-size:12px}
+
+/* voalul meniului pe ecrane mici */
+#scrim{
+  position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:35;
+  opacity:0;pointer-events:none;transition:opacity .18s linear;
+}
+body.sidebar-open #scrim{opacity:1;pointer-events:auto}
+body:not(.sidebar-open) #sidebar-root{transform:translateX(-100%)}
+
+/* ══════════ Shell: header + conținut + footer ══════════ */
+.shell{min-height:100vh;display:flex;flex-direction:column}
+/* spațiul din stânga rezervat doar când meniul e deschis și ecranul e suficient de lat */
+@media (min-width:961px){
+  body.sidebar-open .shell{margin-left:var(--sidebar-w)}
+  #scrim{display:none}
+}
+
+.appbar{
+  position:sticky;top:0;z-index:20;height:64px;flex:0 0 64px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 var(--pad);background:rgba(18,18,18,.92);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--hair);
+}
+.appbar .left{display:flex;align-items:center;gap:18px}
+.menu-btn{
+  background:none;border:1px solid var(--hair);border-radius:var(--r-chip);
+  width:34px;height:34px;display:flex;align-items:center;justify-content:center;
+  color:var(--t2);cursor:pointer;transition:border-color .12s linear,color .12s linear;
+}
+.menu-btn:hover{border-color:var(--hair-2);color:var(--t1)}
+.appbar .wordmark{font-size:13px;letter-spacing:.46em;color:var(--t1)}
+.avatar{
+  width:30px;height:30px;border-radius:50%;background:var(--s2);border:1px solid var(--hair);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'JetBrains Mono';font-size:11px;color:var(--t2);
+}
+
+.content{flex:1;width:100%;max-width:1120px;padding:36px var(--pad) 72px;margin:0 auto}
+
+.page-head{margin-bottom:26px}
+.page-title{font-size:34px;letter-spacing:-.01em;line-height:1.12;color:var(--t1);margin-top:12px}
+.page-sub{color:var(--t2);margin-top:10px;max-width:62ch}
+
+.back{
+  display:inline-flex;align-items:center;gap:8px;margin-bottom:22px;
+  font-family:'JetBrains Mono';font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--t3);transition:color .12s linear;
+}
+.back:hover{color:var(--t1)}
+
+/* ══════════ Filtre (Pasul 4 — interactivitate) ══════════ */
+.filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.filter-btn{
+  font-family:'JetBrains Mono';font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--t2);background:transparent;border:1px solid var(--hair);border-radius:var(--r-chip);
+  padding:9px 13px;cursor:pointer;transition:border-color .12s linear,color .12s linear;
+}
+.filter-btn:hover{border-color:var(--hair-2);color:var(--t1)}
+.filter-btn[aria-pressed="true"]{border-color:var(--accent);color:var(--t1)}
+.count{margin-left:auto;font-family:'JetBrains Mono';font-size:11px;color:var(--t3)}
+
+/* ══════════ Lista de antrenamente (Pasul 3 — .map()) ══════════ */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px}
+.grid .empty{grid-column:1/-1}
+
+.card{
+  position:relative;border:1px solid var(--hair);border-radius:var(--r-card);
+  background:var(--s1);padding:20px 20px 8px;overflow:hidden;
+  display:flex;flex-direction:column;
+}
+.card::before{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.022),rgba(255,255,255,.006) 42%,transparent 72%);
+}
+.card>*{position:relative}
+.card .date{font-family:'JetBrains Mono';font-size:11px;letter-spacing:.06em;color:var(--t3);margin-top:12px}
+.card .value{display:flex;align-items:baseline;gap:6px;margin-top:14px}
+.card .big{font-size:40px;letter-spacing:-.02em;line-height:1;color:var(--t1)}
+.card .unit{font-family:'JetBrains Mono';font-size:13px;color:var(--t3)}
+.card .notes{font-size:14px;color:var(--t2);margin-top:12px;min-height:42px}
+.card .row{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-top:14px;padding:12px 0 12px;border-top:1px solid var(--hair);
+}
+.card .meta{font-family:'JetBrains Mono';font-size:11px;color:var(--t3)}
+.card .go{
+  font-family:'JetBrains Mono';font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--t1);display:inline-flex;align-items:center;gap:7px;
+}
+.card .go svg{width:14px;height:14px;transition:transform .12s linear}
+.card:hover{border-color:var(--hair-2)}
+.card:hover .go svg{transform:translateX(3px)}
+
+.empty{
+  border:1px dashed var(--hair);border-radius:var(--r-card);
+  padding:40px 24px;text-align:center;color:var(--t2);
+}
+.empty button{
+  margin-top:14px;background:none;border:0;color:var(--t1);cursor:pointer;
+  font-family:'JetBrains Mono';font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  border-bottom:1px solid var(--accent);padding-bottom:3px;
+}
+
+/* ══════════ Pagina de detaliu ══════════ */
+.stats{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);
+  margin:26px 0 8px;
+}
+.stat{padding:18px 0;text-align:left}
+.stat+.stat{border-left:1px solid var(--hair);padding-left:20px}
+.stat b{display:block;font-size:30px;letter-spacing:-.02em;line-height:1.1;margin-top:10px;color:var(--t1)}
+.stat b small{font-family:'JetBrains Mono';font-size:12px;color:var(--t3);letter-spacing:0;margin-left:4px}
+
+.notes-block{
+  margin-top:24px;border:1px solid var(--hair);border-radius:var(--r-card);
+  background:var(--s1);padding:18px 20px;
+}
+.notes-block p{color:var(--t2);font-size:14px;margin-top:10px}
+
+.exercise{margin-top:30px}
+.exercise .name{
+  display:flex;align-items:baseline;justify-content:space-between;gap:16px;
+  padding-bottom:10px;border-bottom:1px solid var(--hair);
+}
+.exercise .name h3{font-size:15px;font-weight:600;color:var(--t1)}
+.exercise .name span{font-family:'JetBrains Mono';font-size:11px;color:var(--t3)}
+
+.sets{width:100%;border-collapse:collapse}
+.sets th,.sets td{
+  text-align:right;padding:12px 0;border-bottom:1px solid var(--hair);
+  font-family:'JetBrains Mono';font-size:12px;color:var(--t2);font-weight:500;
+}
+.sets th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--t3);padding-top:12px}
+.sets th:first-child,.sets td:first-child{text-align:left}
+.sets td:first-child{color:var(--t3)}
+.sets tr:last-child td{border-bottom:0}
+.sets td.hl{color:var(--t1)}
+
+/* ══════════ Footer (Pasul 1 — modul separat) ══════════ */
+#footer-root{border-top:1px solid var(--hair);margin-top:auto}
+.footer{
+  max-width:1120px;margin:0 auto;padding:26px var(--pad);
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  font-family:'JetBrains Mono';font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--t3);
+}
+.footer .live{display:flex;align-items:center;gap:7px;color:var(--live)}
+.footer .live i{width:4px;height:4px;border-radius:50%;background:var(--live);display:block}
+
+/* ══════════ Responsive: meniu off-canvas ══════════ */
+@media (max-width:960px){
+  #sidebar-root{box-shadow:0 0 60px rgba(0,0,0,.6)}
+  :root{--pad:20px}
+  .page-title{font-size:28px}
+  .card .big{font-size:34px}
+}
+@media (max-width:560px){
+  .stats{grid-template-columns:1fr}
+  .stat+.stat{border-left:0;border-top:1px solid var(--hair);padding-left:0}
+}

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jurnal de antrenamente · KINETIC</title>
+  <meta name="description" content="Laborator 5 — pagina principală cu layout modular și date mock.">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="scrim"></div>
+
+  <!-- Pasul 1: Header, Sidebar și Footer sunt module separate, încărcate de layout.js -->
+  <aside id="sidebar-root"></aside>
+
+  <div class="shell">
+    <div id="header-root"></div>
+
+    <main class="content">
+      <div class="page-head">
+        <div class="eyebrow">Laborator 5 · pagină principală</div>
+        <h1 class="page-title">Jurnal de antrenamente</h1>
+        <p class="page-sub">
+          Lista de mai jos este generată din array-ul de date mock din
+          <span class="mono">js/data.js</span>, cu aceleași atribute ca tabelul
+          <span class="mono">sync_antrenamente</span> din baza de date.
+        </p>
+      </div>
+
+      <div class="filters">
+        <div id="filtre" class="chips" role="group" aria-label="Filtrează după grupa musculară"></div>
+        <span id="numar" class="count" aria-live="polite"></span>
+      </div>
+
+      <div class="grid" id="lista"></div>
+    </main>
+
+    <div id="footer-root"></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/components/header.js"></script>
+  <script src="js/components/sidebar.js"></script>
+  <script src="js/components/footer.js"></script>
+  <script src="js/components/layout.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
