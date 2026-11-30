@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const crypto = require('crypto');
 const { Pool } = require('pg');
 const admin = require('firebase-admin');
 const rateLimit = require('express-rate-limit');
@@ -12,7 +13,27 @@ require('pg').types.setTypeParser(20, (v) => (v == null ? null : parseInt(v, 10)
 require('pg').types.setTypeParser(1700, (v) => (v == null ? null : parseFloat(v)));
 
 const app = express();
+// Render termină TLS-ul în proxy-ul lui: fără asta toate cererile par din aceeași
+// adresă, iar rate-limit-ul pe IP ar limita împreună toți utilizatorii (429 global).
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 4242;
+
+// =============================================
+// HEADERE DE SECURITATE
+// =============================================
+app.disable('x-powered-by');
+
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Permissions-Policy', 'geolocation=(), camera=(), microphone=()');
+  // API-ul nu servește conținut cache-abil, iar răspunsurile pot conține date
+  // personale: nici un proxy/browser nu are voie să le păstreze.
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 
 // =============================================
 // CORS
@@ -33,6 +54,8 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
+// Scanarea foto trimite imaginea base64 (~0.5 MB); restul rutelor rămân la 512kb.
+app.use('/vision', express.json({ limit: '6mb' }));
 app.use(express.json({ limit: '512kb' }));
 
 // Map PostgreSQL lowercase column names back to camelCase for every response.
@@ -78,12 +101,11 @@ const MAX_ID_LEN = 64;
 
 function sanitizeString(str) {
   if (typeof str !== 'string') return '';
-  return str.trim().substring(0, MAX_STRING_LEN)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#x27;');
+  // Doar normalizare + limită de lungime. Escaparea HTML se face la AFIȘARE, nu
+  // la intrare: altfel datele se corup în bază ("O'Brien" → "O&#x27;Brien") și
+  // ajung escapiate dublu în UI. Protecția reală anti-injection e parametrizarea
+  // interogărilor (vezi requireOwnership + placeholderele $n).
+  return str.trim().substring(0, MAX_STRING_LEN);
 }
 
 function sanitizeId(str) {
@@ -101,6 +123,38 @@ function sanitizeFloat(val, fallback = 0, min = 0, max = 1e12) {
   const n = parseFloat(val);
   if (isNaN(n)) return fallback;
   return Math.max(min, Math.min(max, n));
+}
+
+// =============================================
+// CHEIE DE ADMIN (fără valoare implicită)
+// =============================================
+// O cheie hardcodată ajunge în repository și în .env.example, deci nu mai există
+// fallback: dacă ADMIN_KEY lipsește, rutele de admin răspund 503 în loc să accepte
+// o cheie publică.
+const ADMIN_KEY = String(process.env.ADMIN_KEY || '').trim();
+if (!ADMIN_KEY) {
+  console.warn('ADMIN_KEY is not set — admin endpoints are disabled.');
+}
+
+// Comparație cu timp constant: nu se scurge prefixul cheii prin durata răspunsului.
+function safeEquals(a, b) {
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function requireAdminKey(req, res) {
+  if (!ADMIN_KEY) {
+    res.status(503).json({ error: 'admin endpoints disabled: ADMIN_KEY is not set' });
+    return false;
+  }
+  const provided = req.headers['x-admin-key'];
+  if (typeof provided !== 'string' || !safeEquals(provided, ADMIN_KEY)) {
+    res.status(401).json({ error: 'Invalid admin key' });
+    return false;
+  }
+  return true;
 }
 
 // =============================================
@@ -261,6 +315,35 @@ function requireOwnership(req, res, userId) {
 
 app.use(verifyToken);
 
+// Limită per cont autentificat. Limiter-ul global e doar per IP, deci un atacator
+// cu mai multe conturi l-ar ocoli; aici fiecare uid are propriul buget.
+// In-memory: suficient pentru o singură instanță (Render). La scalare pe mai multe
+// instanțe, mută starea într-un store partajat (Redis).
+const USER_RATE_WINDOW_MS = 60 * 1000;
+const USER_RATE_MAX = 240;
+const userRateBuckets = new Map();
+
+app.use((req, res, next) => {
+  const uid = req.authUserId;
+  if (!uid) return next();
+  const now = Date.now();
+  const bucket = userRateBuckets.get(uid);
+  if (!bucket || now >= bucket.resetAt) {
+    userRateBuckets.set(uid, { count: 1, resetAt: now + USER_RATE_WINDOW_MS });
+    if (userRateBuckets.size > 10000) {
+      for (const [key, value] of userRateBuckets) {
+        if (now >= value.resetAt) userRateBuckets.delete(key);
+      }
+    }
+    return next();
+  }
+  bucket.count += 1;
+  if (bucket.count > USER_RATE_MAX) {
+    return res.status(429).json({ error: 'Too many requests for this account, slow down' });
+  }
+  next();
+});
+
 // =============================================
 // SCHEMA
 // =============================================
@@ -350,6 +433,26 @@ const SCHEMA_SQL = `
     bestStreak BIGINT NOT NULL DEFAULT 0,
     lastDate BIGINT NOT NULL DEFAULT 0
   );
+
+  CREATE TABLE IF NOT EXISTS challenges (
+    id TEXT PRIMARY KEY,
+    slug TEXT NOT NULL DEFAULT '',
+    exerciseId TEXT NOT NULL DEFAULT '',
+    exerciseName TEXT NOT NULL DEFAULT '',
+    targetReps INTEGER NOT NULL DEFAULT 100,
+    weekStartMs BIGINT NOT NULL DEFAULT 0,
+    weekEndMs BIGINT NOT NULL DEFAULT 0,
+    createdAt BIGINT NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS challenge_entries (
+    userId TEXT NOT NULL,
+    challengeId TEXT NOT NULL,
+    totalReps BIGINT NOT NULL DEFAULT 0,
+    updatedAt BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (userId, challengeId)
+  );
+  CREATE INDEX IF NOT EXISTS idx_ch_entry ON challenge_entries(challengeId, totalReps DESC);
 
   CREATE TABLE IF NOT EXISTS sync_antrenamente (
     uuid TEXT PRIMARY KEY,
@@ -554,7 +657,15 @@ async function migrateSchema() {
 
 // Adaugă coloane noi pe tabele existente, idempotent (fără a goli datele).
 // NU schimbă SCHEMA_VERSION — acea versiune e păstrată pentru a nu declanșa DROP-urile.
+const SAFE_SQL_IDENTIFIER = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+
 async function ensureColumn(table, column, definition) {
+  // Defense in depth: numele de tabelă/coloană ajung în SQL prin interpolare.
+  // Sunt constante în cod, dar refuzăm orice identificator neobișnuit.
+  if (!SAFE_SQL_IDENTIFIER.test(table) || !SAFE_SQL_IDENTIFIER.test(column)) {
+    console.error(`ensureColumn: refused unsafe identifier ${table}.${column}`);
+    return;
+  }
   try {
     await pool.query(`ALTER TABLE \"${table}\" ADD COLUMN IF NOT EXISTS ${column} ${definition}`);
   } catch (e) {
@@ -577,6 +688,7 @@ const SEED_BADGES = [
   { key: 'social_butterfly', title: 'Social Butterfly', description: 'Added 10 friends', icon: '🦋' },
   { key: 'helping_hand', title: 'Helping Hand', description: 'Commented on 10 posts', icon: '🤝' },
   { key: '1000kg_club', title: '1000kg Club', description: 'Lifted 1000kg total in one session', icon: '💪' },
+  { key: 'challenge_winner', title: 'Challenge Winner', description: 'Won the weekly challenge', icon: '🏆' },
 ];
 
 // Columns that store numbers — used to coerce missing sync values to 0 instead of ''.
@@ -613,6 +725,421 @@ app.get('/health', asyncRoute(async (_req, res) => {
 }));
 
 // =============================================
+// FOOD VISION — cheile Gemini/Groq rămân pe server
+// =============================================
+// Clientul trimite doar poza (base64) + token Firebase; nicio cheie de provider
+// nu mai ajunge în APK. Se încearcă Groq (free, multimodal), apoi Gemini.
+// Limitele sunt pe CONT, nu pe IP: cheile Gemini/Groq sunt ale noastre, deci un
+// utilizator autentificat nu trebuie să poată arde bugetul de pe o rețea partajată
+// (sau invers, doi utilizatori pe același IP nu trebuie să împartă cota).
+const VISION_FREE_DAILY_SCANS = sanitizeInt(process.env.VISION_FREE_DAILY_SCANS, 10, 1, 500);
+const VISION_PREMIUM_DAILY_SCANS = sanitizeInt(process.env.VISION_PREMIUM_DAILY_SCANS, 50, 1, 2000);
+// Circuit breaker global: protejează factura/providerul chiar dacă apar conturi noi în buclă.
+const VISION_GLOBAL_DAILY_SCANS = sanitizeInt(process.env.VISION_GLOBAL_DAILY_SCANS, 5000, 1, 100000);
+const VISION_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+// Se incrementează când se schimbă foodPrompt(), ca estimările vechi să nu fie refolosite.
+const VISION_PROMPT_VERSION = 'v1';
+
+const ipKeyGenerator = typeof rateLimit.ipKeyGenerator === 'function'
+  ? rateLimit.ipKeyGenerator
+  : (ip) => ip;
+
+const visionLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  // Rulează după enforceAuth, deci cheia principală e contul; IP-ul rămâne fallback.
+  keyGenerator: (req) => req.authUserId || ipKeyGenerator(req.ip),
+  message: { error: 'Too many scans, try again later' },
+});
+
+// Tabelele de cost NU intră în SCHEMA_SQL: migrateSchema() face DROP la orice
+// schimbare de SCHEMA_VERSION, iar cota/cache-ul nu trebuie pierdute la deploy.
+async function ensureVisionTables() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS vision_quota (
+      userId TEXT NOT NULL,
+      day TEXT NOT NULL,
+      scans INTEGER NOT NULL DEFAULT 0,
+      updatedAt BIGINT NOT NULL DEFAULT 0,
+      PRIMARY KEY (userId, day)
+    );
+    CREATE TABLE IF NOT EXISTS vision_cache (
+      imageHash TEXT NOT NULL,
+      userId TEXT NOT NULL,
+      lang TEXT NOT NULL DEFAULT 'ro',
+      payload TEXT NOT NULL,
+      createdAt BIGINT NOT NULL DEFAULT 0,
+      lastHitAt BIGINT NOT NULL DEFAULT 0,
+      hits INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (imageHash, userId, lang)
+    );
+    CREATE INDEX IF NOT EXISTS idx_vision_cache_user ON vision_cache(userId);
+    CREATE INDEX IF NOT EXISTS idx_vision_quota_day ON vision_quota(day);
+  `);
+}
+
+// „Ziua" de cotă e UTC (serverul nu cunoaște fusul clientului); resetAt e miezul nopții UTC.
+function visionDayKey(date = new Date()) {
+  return date.toISOString().slice(0, 10);
+}
+
+function visionResetAt() {
+  const d = new Date();
+  d.setUTCHours(24, 0, 0, 0);
+  return d.getTime();
+}
+
+async function isVisionPremium(userId) {
+  const row = await getRow(
+    `SELECT 1 AS ok FROM sync_subscriptions
+     WHERE userId = $1 AND LOWER(status) = 'active' AND currentPeriodEnd > $2 LIMIT 1`,
+    [userId, Date.now()]
+  );
+  return !!row;
+}
+
+async function getVisionQuota(userId) {
+  const day = visionDayKey();
+  const [own, global] = await Promise.all([
+    getRow('SELECT scans FROM vision_quota WHERE userId = $1 AND day = $2', [userId, day]),
+    getRow('SELECT COALESCE(SUM(scans), 0)::int AS scans FROM vision_quota WHERE day = $1', [day]),
+  ]);
+  const premium = await isVisionPremium(userId);
+  const limit = premium ? VISION_PREMIUM_DAILY_SCANS : VISION_FREE_DAILY_SCANS;
+  const used = own ? own.scans : 0;
+  return {
+    day,
+    used,
+    limit,
+    remaining: Math.max(0, limit - used),
+    globalUsed: global ? global.scans : 0,
+    premium,
+  };
+}
+
+async function enforceVisionQuota(req, res, next) {
+  try {
+    const userId = req.authUserId;
+    if (!userId) return res.status(401).json({ error: 'Authentication required' });
+    const quota = await getVisionQuota(userId);
+    if (quota.used >= quota.limit) {
+      return res.status(429).json({
+        error: 'quota_exceeded',
+        limit: quota.limit,
+        used: quota.used,
+        remaining: 0,
+        resetAt: visionResetAt(),
+      });
+    }
+    if (quota.globalUsed >= VISION_GLOBAL_DAILY_SCANS) {
+      return res.status(429).json({
+        error: 'vision_budget_exhausted',
+        remaining: 0,
+        resetAt: visionResetAt(),
+      });
+    }
+    req.visionQuota = quota;
+    res.set('X-Scan-Remaining', String(quota.remaining));
+    next();
+  } catch (e) {
+    next(e);
+  }
+}
+
+// Hash pe octeții imaginii (deja comprimată de client) + limbă + versiune prompt.
+// Aceeași farfurie fotografiată din aceeași poză => zero apeluri la provider.
+function visionImageHash(imageBase64, lang) {
+  return crypto.createHash('sha256')
+    .update(VISION_PROMPT_VERSION).update('|')
+    .update(lang || 'ro').update('|')
+    .update(imageBase64)
+    .digest('hex');
+}
+
+async function readVisionCache(hash, userId, lang) {
+  const row = await getRow(
+    'SELECT payload FROM vision_cache WHERE imageHash = $1 AND userId = $2 AND lang = $3 AND createdAt > $4',
+    [hash, userId, lang, Date.now() - VISION_CACHE_TTL_MS]
+  );
+  if (!row) return null;
+  try {
+    const parsed = JSON.parse(row.payload);
+    runQuery(
+      'UPDATE vision_cache SET hits = hits + 1, lastHitAt = $1 WHERE imageHash = $2 AND userId = $3 AND lang = $4',
+      [Date.now(), hash, userId, lang]
+    ).catch(() => {});
+    return parsed;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function saveVisionCache(hash, userId, lang, result) {
+  try {
+    await runQuery(
+      `INSERT INTO vision_cache (imageHash, userId, lang, payload, createdAt, lastHitAt, hits)
+       VALUES ($1, $2, $3, $4, $5, 0, 0)
+       ON CONFLICT (imageHash, userId, lang) DO UPDATE SET
+         payload = EXCLUDED.payload, createdAt = EXCLUDED.createdAt`,
+      [hash, userId, lang, JSON.stringify(result), Date.now()]
+    );
+  } catch (e) {
+    // Cache-ul e o optimizare: un eșec de scriere nu trebuie să strice răspunsul.
+    console.log('vision cache write failed:', e.message);
+  }
+}
+
+async function bumpVisionQuota(userId, day) {
+  await runQuery(
+    `INSERT INTO vision_quota (userId, day, scans, updatedAt) VALUES ($1, $2, 1, $3)
+     ON CONFLICT (userId, day) DO UPDATE SET
+       scans = vision_quota.scans + 1, updatedAt = EXCLUDED.updatedAt`,
+    [userId, day, Date.now()]
+  );
+  const row = await getRow('SELECT scans FROM vision_quota WHERE userId = $1 AND day = $2', [userId, day]);
+  return row ? row.scans : 0;
+}
+
+const VISION_GROQ_MODEL = process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b';
+const VISION_GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3.8-flash'];
+const VISION_FALLBACK_CODES = [404, 429, 500, 502, 503, 504];
+
+function foodPrompt(lang) {
+  return 'You are a nutritionist. Analyze this food photo and estimate nutrition for the visible portion. ' +
+    'Reply with STRICT JSON only, no markdown, no extra text: ' +
+    '{"name":"<short dish name in ' + lang + '>","serving_g":<grams number>,"calories":<kcal number>,' +
+    '"protein_g":<number>,"carbs_g":<number>,"fat_g":<number>,"fiber_g":<number>,"confidence":<0-1 number>}. ' +
+    'Be realistic, prefer slightly conservative portions.';
+}
+
+function clampNum(value, min, max) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, n));
+}
+
+function parseVisionText(raw) {
+  const text = String(raw || '');
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error('bad_json');
+  const json = text.slice(start, end + 1);
+  const str = (key) => {
+    const m = new RegExp('"' + key + '"\\s*:\\s*"([^"]*)"').exec(json);
+    return m ? m[1] : '';
+  };
+  const num = (key) => {
+    const m = new RegExp('"' + key + '"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)').exec(json);
+    return m ? parseFloat(m[1]) : 0;
+  };
+  return {
+    name: str('name') || 'Masă scanată',
+    servingG: clampNum(num('serving_g'), 0, 5000),
+    calories: clampNum(num('calories'), 0, 10000),
+    proteinG: clampNum(num('protein_g'), 0, 1000),
+    carbsG: clampNum(num('carbs_g'), 0, 1000),
+    fatG: clampNum(num('fat_g'), 0, 1000),
+    fiberG: clampNum(num('fiber_g'), 0, 500),
+    confidence: clampNum(num('confidence'), 0, 1),
+  };
+}
+
+async function fetchWithTimeout(url, options, timeoutMs = 60000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function analyzeFoodWithGroq(imageB64, lang) {
+  const body = {
+    model: VISION_GROQ_MODEL,
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'text', text: foodPrompt(lang) },
+        { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + imageB64 } },
+      ],
+    }],
+    temperature: 0.2,
+    max_completion_tokens: 1024,
+    response_format: { type: 'json_object' },
+    stream: false,
+  };
+  const resp = await fetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + process.env.GROQ_API_KEY,
+    },
+    body: JSON.stringify(body),
+  });
+  const text = await resp.text();
+  if (!resp.ok) throw new Error('groq_http_' + resp.status);
+  const parsed = JSON.parse(text);
+  const content = parsed?.choices?.[0]?.message?.content || text;
+  return { ...parseVisionText(content), source: 'groq' };
+}
+
+async function analyzeFoodWithGemini(imageB64, lang) {
+  const body = {
+    contents: [{
+      parts: [
+        { text: foodPrompt(lang) },
+        { inline_data: { mime_type: 'image/jpeg', data: imageB64 } },
+      ],
+    }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: 512 },
+  };
+  let lastCode = 0;
+  for (const model of VISION_GEMINI_MODELS) {
+    const resp = await fetchWithTimeout(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + model +
+        ':generateContent?key=' + process.env.GEMINI_API_KEY,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }
+    );
+    if (VISION_FALLBACK_CODES.includes(resp.status)) {
+      lastCode = resp.status;
+      continue;
+    }
+    const text = await resp.text();
+    if (!resp.ok) throw new Error('gemini_http_' + resp.status);
+    const parsed = JSON.parse(text);
+    const content = parsed?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    return { ...parseVisionText(content), source: 'gemini' };
+  }
+  throw new Error('gemini_http_' + lastCode);
+}
+
+app.post('/vision/food', enforceAuth, visionLimiter, enforceVisionQuota, asyncRoute(async (req, res) => {
+  const rawImage = typeof req.body?.image === 'string' ? req.body.image : '';
+  const image = rawImage.replace(/^data:image\/[a-z]+;base64,/, '');
+  if (!image) return res.status(400).json({ error: 'image required' });
+  if (image.length > 6000000) return res.status(413).json({ error: 'image too large' });
+
+  const lang = (sanitizeString(req.body?.lang || 'ro').slice(0, 5) || 'ro');
+  const quota = req.visionQuota;
+  const hash = visionImageHash(image, lang);
+
+  // Aceeași poză + aceeași limbă: răspuns din cache, fără cost și fără consum de cotă.
+  const cached = await readVisionCache(hash, req.authUserId, lang);
+  if (cached) {
+    return res.json({
+      ...cached,
+      cached: true,
+      imageHash: hash,
+      remaining: quota.remaining,
+    });
+  }
+
+  const hasGroq = !!process.env.GROQ_API_KEY;
+  const hasGemini = !!process.env.GEMINI_API_KEY;
+  if (!hasGroq && !hasGemini) {
+    return res.status(503).json({ error: 'vision_not_configured' });
+  }
+
+  const failures = [];
+  let result = null;
+  if (hasGroq) {
+    try {
+      result = await analyzeFoodWithGroq(image, lang);
+    } catch (e) {
+      failures.push('groq: ' + e.message);
+    }
+  }
+  if (!result && hasGemini) {
+    try {
+      result = await analyzeFoodWithGemini(image, lang);
+    } catch (e) {
+      failures.push('gemini: ' + e.message);
+    }
+  }
+  if (!result) {
+    console.log('Vision analysis failed:', failures.join(' | '));
+    return res.status(502).json({ error: 'vision_failed' });
+  }
+
+  // Costul se înregistrează doar după un răspuns valid al providerului.
+  await saveVisionCache(hash, req.authUserId, lang, result);
+  const usedAfter = await bumpVisionQuota(req.authUserId, quota.day);
+  const remaining = Math.max(0, quota.limit - usedAfter);
+  res.set('X-Scan-Remaining', String(remaining));
+  return res.json({
+    ...result,
+    cached: false,
+    imageHash: hash,
+    remaining,
+    dailyLimit: quota.limit,
+  });
+}));
+
+// Corecțiile utilizatorului intră în cache: următoarea scanare a aceleiași poze
+// întoarce valorile corectate, nu estimarea inițială a providerului.
+app.post('/vision/feedback', enforceAuth, asyncRoute(async (req, res) => {
+  const hash = sanitizeId(req.body?.imageHash || '');
+  const lang = (sanitizeString(req.body?.lang || 'ro').slice(0, 5) || 'ro');
+  if (!hash) return res.status(400).json({ error: 'imageHash required' });
+  const num = (value, min, max) => {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(min, Math.min(max, n));
+  };
+  const corrected = {
+    name: sanitizeString(req.body?.name || ''),
+    servingG: num(req.body?.servingG, 0, 5000),
+    calories: num(req.body?.calories, 0, 10000),
+    proteinG: num(req.body?.proteinG, 0, 1000),
+    carbsG: num(req.body?.carbsG, 0, 1000),
+    fatG: num(req.body?.fatG, 0, 1000),
+    confidence: 1,
+    corrected: true,
+  };
+  const row = await getRow(
+    'SELECT payload FROM vision_cache WHERE imageHash = $1 AND userId = $2 AND lang = $3',
+    [hash, req.authUserId, lang]
+  );
+  if (!row) return res.status(404).json({ error: 'not_found' });
+  let merged = {};
+  try { merged = JSON.parse(row.payload || '{}'); } catch (_) { merged = {}; }
+  merged = { ...merged, ...corrected };
+  await runQuery(
+    'UPDATE vision_cache SET payload = $1, lastHitAt = $2 WHERE imageHash = $3 AND userId = $4 AND lang = $5',
+    [JSON.stringify(merged), Date.now(), hash, req.authUserId, lang]
+  );
+  res.json({ success: true, corrected: merged });
+}));
+
+// Vizibilitate operațională: câte scanări/cache hit-uri pe zi (protejat cu X-Admin-Key).
+app.get('/vision/stats', asyncRoute(async (req, res) => {
+  if (requireAdminKey(req, res) !== true) return;
+  const day = visionDayKey();
+  const [quota, cache] = await Promise.all([
+    getRow('SELECT COALESCE(SUM(scans), 0)::int AS scans, COUNT(*)::int AS users FROM vision_quota WHERE day = $1', [day]),
+    getRow('SELECT COUNT(*)::int AS entries, COALESCE(SUM(hits), 0)::int AS hits FROM vision_cache WHERE createdAt > $1', [Date.now() - VISION_CACHE_TTL_MS]),
+  ]);
+  res.json({
+    day,
+    scans: quota ? quota.scans : 0,
+    users: quota ? quota.users : 0,
+    globalLimit: VISION_GLOBAL_DAILY_SCANS,
+    freeLimit: VISION_FREE_DAILY_SCANS,
+    premiumLimit: VISION_PREMIUM_DAILY_SCANS,
+    cacheEntries: cache ? cache.entries : 0,
+    cacheHits: cache ? cache.hits : 0,
+    resetAt: visionResetAt(),
+  });
+}));
+
+// =============================================
 // USERS
 // =============================================
 
@@ -638,7 +1165,7 @@ app.post('/users', enforceAuth, asyncRoute(async (req, res) => {
   res.json({ id: userId, name: sanitizeString(name), photoUri: sanitizeString(photoUri), isActive: 1 });
 }));
 
-app.get('/users/search', asyncRoute(async (req, res) => {
+app.get('/users/search', enforceAuth, asyncRoute(async (req, res) => {
   const q = sanitizeString(req.query.q || '');
   if (!q) return res.json([]);
 
@@ -658,11 +1185,23 @@ app.get('/users/search', asyncRoute(async (req, res) => {
   res.json(rows);
 }));
 
-app.get('/users/:id', asyncRoute(async (req, res) => {
+app.get('/users/:id', enforceAuth, asyncRoute(async (req, res) => {
   const userId = sanitizeId(req.params.id);
   if (!userId) return res.status(400).json({ error: 'invalid id' });
   const user = await getRow('SELECT * FROM users WHERE id = $1', [userId]);
   if (!user) return res.status(404).json({ error: 'not found' });
+  // fcmToken e un secret de push: nu iese niciodată din server, pentru nimeni.
+  delete user.fcmtoken;
+  delete user.fcmToken;
+  if (req.authUserId !== userId) {
+    // Profilul altui utilizator: doar câmpurile publice afișate în social.
+    delete user.lastseen;
+    delete user.lastSeen;
+    delete user.createdat;
+    delete user.createdAt;
+    delete user.isactive;
+    delete user.isActive;
+  }
   res.json(user);
 }));
 
@@ -672,8 +1211,90 @@ app.delete('/users/:id', enforceAuth, asyncRoute(async (req, res) => {
   if (req.authUserId !== targetId) {
     return res.status(403).json({ error: 'can only delete your own account' });
   }
-  await runQuery('DELETE FROM users WHERE id = $1', [targetId]);
+
+  // Ștergere completă (GDPR): tot ce ține de utilizator în Postgres, nu doar
+  // rândul din `users`. Altfel rămân antrenamente, postări și mesaje orfane.
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Exercițiile atârnă de antrenamente printr-un uuid, nu de userId.
+    const workoutUuids = (await client.query(
+      'SELECT uuid FROM sync_antrenamente WHERE userId = $1', [targetId]
+    )).rows.map(r => r.uuid);
+    if (workoutUuids.length > 0) {
+      await client.query('DELETE FROM sync_exercitii WHERE antrenamentUuid = ANY($1)', [workoutUuids]);
+    }
+    const templateUuids = (await client.query(
+      'SELECT uuid FROM sync_templates WHERE userId = $1', [targetId]
+    )).rows.map(r => r.uuid);
+    if (templateUuids.length > 0) {
+      await client.query('DELETE FROM sync_template_exercises WHERE templateUuid = ANY($1)', [templateUuids]);
+    }
+    const postIds = (await client.query(
+      'SELECT id FROM feed_posts WHERE authorId = $1', [targetId]
+    )).rows.map(r => r.id);
+    if (postIds.length > 0) {
+      await client.query('DELETE FROM comments WHERE postId = ANY($1)', [postIds]);
+      await client.query('DELETE FROM likes WHERE postId = ANY($1)', [postIds]);
+    }
+    await client.query('DELETE FROM comments WHERE authorId = $1', [targetId]);
+    await client.query('DELETE FROM likes WHERE userId = $1', [targetId]);
+    await client.query('DELETE FROM feed_posts WHERE authorId = $1', [targetId]);
+    await client.query('DELETE FROM friendships WHERE userId = $1 OR friendId = $1', [targetId]);
+    await client.query('DELETE FROM leaderboard_entries WHERE userId = $1', [targetId]);
+    await client.query('DELETE FROM user_badges WHERE userId = $1', [targetId]);
+    await client.query('DELETE FROM streaks WHERE userId = $1', [targetId]);
+    await client.query('DELETE FROM challenge_entries WHERE userId = $1', [targetId]);
+    for (const table of [
+      'sync_antrenamente', 'sync_templates', 'sync_personal_records',
+      'sync_muscle_recovery', 'sync_exercise_metadata', 'sync_biometric_entries',
+      'sync_food_entries', 'sync_cardio_routes', 'sync_rest_days',
+      'sync_ai_chat_history', 'sync_subscriptions',
+    ]) {
+      await client.query(`DELETE FROM ${table} WHERE userId = $1`, [targetId]);
+    }
+    await client.query('DELETE FROM vision_quota WHERE userId = $1', [targetId]);
+    await client.query('DELETE FROM vision_cache WHERE userId = $1', [targetId]);
+    await client.query('DELETE FROM users WHERE id = $1', [targetId]);
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
   res.json({ success: true });
+}));
+
+// Export complet al datelor din Postgres (GDPR / portabilitate). Clientul
+// îl combină cu exportul local din Room.
+app.get('/users/:id/export', enforceAuth, asyncRoute(async (req, res) => {
+  const targetId = sanitizeId(req.params.id);
+  if (!targetId) return res.status(400).json({ error: 'invalid id' });
+  if (req.authUserId !== targetId) {
+    return res.status(403).json({ error: 'can only export your own data' });
+  }
+  const tables = [
+    'users', 'friendships', 'feed_posts', 'comments', 'likes',
+    'leaderboard_entries', 'user_badges', 'streaks', 'challenge_entries',
+    'sync_antrenamente', 'sync_templates', 'sync_personal_records',
+    'sync_muscle_recovery', 'sync_exercise_metadata', 'sync_biometric_entries',
+    'sync_food_entries', 'sync_cardio_routes', 'sync_rest_days',
+    'sync_ai_chat_history', 'sync_subscriptions',
+  ];
+  const out = {
+    exportedAt: Date.now(),
+    userId: targetId,
+    source: 'kinetic-backend',
+  };
+  for (const table of tables) {
+    const column = table === 'users' ? 'id'
+      : (table === 'feed_posts' || table === 'comments') ? 'authorId'
+      : 'userId';
+    const rows = await allRows(`SELECT * FROM ${table} WHERE ${column} = $1`, [targetId]);
+    out[table] = rows;
+  }
+  res.json(camelizeJson(out));
 }));
 
 // =============================================
@@ -696,23 +1317,21 @@ app.post('/friends/request', enforceAuth, asyncRoute(async (req, res) => {
   const sender = await getRow('SELECT name FROM users WHERE id = $1', [from]);
   const recipient = await getRow('SELECT fcmToken FROM users WHERE id = $1', [to]);
   if (recipient && recipient.fcmtoken && admin.apps.length > 0) {
+    // Data-only: aplicația construiește notificarea localizată (MyFirebaseMessagingService).
     admin.messaging().send({
       token: recipient.fcmtoken,
-      notification: {
-        title: 'Friend Request',
-        body: `${sender?.name || 'Someone'} sent you a friend request!`,
-      },
       data: { type: 'friend_request', fromUserId: from, fromUserName: sender?.name || '' },
-      android: { priority: 'high', notification: { channelId: 'friend_requests', priority: 'max' } },
+      android: { priority: 'high' },
     }).catch(e => console.log('FCM error:', e.message));
   }
 
   res.json({ success: true });
 }));
 
-app.get('/friends/incoming/:userId', asyncRoute(async (req, res) => {
+app.get('/friends/incoming/:userId', enforceAuth, asyncRoute(async (req, res) => {
   const userId = sanitizeId(req.params.userId);
   if (!userId) return res.status(400).json({ error: 'invalid userId' });
+  if (requireOwnership(req, res, userId) !== true) return;
   const rows = await allRows(
     "SELECT * FROM friendships WHERE friendId = $1 AND status = 'pending' ORDER BY createdAt DESC",
     [userId]
@@ -737,11 +1356,11 @@ app.post('/friends/accept', enforceAuth, asyncRoute(async (req, res) => {
   const acceptor = await getRow('SELECT name FROM users WHERE id = $1', [uid]);
   const recipient = await getRow('SELECT fcmToken FROM users WHERE id = $1', [fid]);
   if (recipient && recipient.fcmtoken && admin.apps.length > 0) {
+    // Data-only: aplicația construiește notificarea localizată (MyFirebaseMessagingService).
     admin.messaging().send({
       token: recipient.fcmtoken,
-      notification: { title: 'Friend Request Accepted', body: `${acceptor?.name || 'Someone'} accepted your friend request!` },
       data: { type: 'friend_accepted', fromUserName: acceptor?.name || '' },
-      android: { priority: 'high', notification: { channelId: 'kinetic_notifications', priority: 'max' } },
+      android: { priority: 'high' },
     }).catch(e => console.log('FCM error:', e.message));
   }
 
@@ -778,6 +1397,27 @@ app.get('/friends/:userId', asyncRoute(async (req, res) => {
     [userId]
   );
   res.json(rows);
+}));
+
+app.post('/chat/notify', enforceAuth, asyncRoute(async (req, res) => {
+  const { fromUserId, toUserId, text } = req.body;
+  const from = sanitizeId(fromUserId);
+  const to = sanitizeId(toUserId);
+  if (!from || !to) return res.status(400).json({ error: 'fromUserId and toUserId required' });
+  if (from === to) return res.status(400).json({ error: 'cannot notify yourself' });
+  if (requireOwnership(req, res, from) !== true) return;
+
+  const sender = await getRow('SELECT name FROM users WHERE id = $1', [from]);
+  const recipient = await getRow('SELECT fcmToken FROM users WHERE id = $1', [to]);
+  if (recipient && recipient.fcmtoken && admin.apps.length > 0) {
+    // Data-only: aplicația construiește notificarea localizată (MyFirebaseMessagingService).
+    admin.messaging().send({
+      token: recipient.fcmtoken,
+      data: { type: 'chat_message', fromUserId: from, fromUserName: sender?.name || '', text: sanitizeString(text) || '' },
+      android: { priority: 'high' },
+    }).catch(e => console.log('FCM error:', e.message));
+  }
+  res.json({ success: true });
 }));
 
 // =============================================
@@ -925,6 +1565,122 @@ app.get('/leaderboard', asyncRoute(async (req, res) => {
     const total = totalRow.c;
     res.json({ entries: rows, total, hasMore: offset + limit < total });
   }
+}));
+
+// =============================================
+// WEEKLY CHALLENGES
+// =============================================
+
+// Rotation must mirror the app (ChallengeRepository): index = floor(mondayUtc / 604800000) % len.
+const CHALLENGE_ROTATION = [
+  { slug: 'pushups-100', exerciseId: 'push_up', exerciseName: 'Push-Ups', targetReps: 100 },
+  { slug: 'squats-150', exerciseId: 'bodyweight_squat', exerciseName: 'Bodyweight Squats', targetReps: 150 },
+  { slug: 'pullups-50', exerciseId: 'pull_up', exerciseName: 'Pull-Ups', targetReps: 50 },
+];
+
+function mondayUtc(ts) {
+  const d = new Date(ts);
+  const day = (d.getUTCDay() + 6) % 7;
+  d.setUTCHours(0, 0, 0, 0);
+  return d.getTime() - day * 86400000;
+}
+
+async function ensureCurrentChallenge() {
+  const now = Date.now();
+  const ws = mondayUtc(now);
+  const id = 'w' + ws;
+  let ch = await getRow('SELECT * FROM challenges WHERE id = $1', [id]);
+  if (!ch) {
+    // Rollover: award last week's winner before opening the new week.
+    const prev = await getRow('SELECT * FROM challenges WHERE id < $1 ORDER BY weekstartms DESC LIMIT 1', [id]);
+    if (prev) {
+      const top = await getRow(
+        'SELECT userId FROM challenge_entries WHERE challengeId = $1 AND totalReps > 0 ORDER BY totalReps DESC LIMIT 1',
+        [prev.id]
+      );
+      if (top) {
+        await runQuery(
+          'INSERT INTO user_badges (userId, badgeKey, awardedAt) VALUES ($1, $2, $3) ON CONFLICT (userId, badgeKey) DO NOTHING',
+          [top.userid, 'challenge_winner', now]
+        );
+        const winner = await getRow('SELECT fcmtoken, name FROM users WHERE id = $1', [top.userid]);
+        if (winner && winner.fcmtoken && admin.apps.length > 0) {
+          // Data-only: aplicația construiește notificarea localizată (MyFirebaseMessagingService).
+          admin.messaging().send({
+            token: winner.fcmtoken,
+            data: { type: 'challenge_won', challengeId: prev.id, exerciseName: prev.exercisename || '' },
+            android: { priority: 'high' },
+          }).catch(e => console.log('FCM error:', e.message));
+        }
+      }
+    }
+    const idx = Math.floor(ws / 604800000) % CHALLENGE_ROTATION.length;
+    const r = CHALLENGE_ROTATION[idx];
+    await runQuery(
+      'INSERT INTO challenges (id, slug, exerciseId, exerciseName, targetReps, weekStartMs, weekEndMs, createdAt) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING',
+      [id, r.slug, r.exerciseId, r.exerciseName, r.targetReps, ws, ws + 604800000, now]
+    );
+    ch = await getRow('SELECT * FROM challenges WHERE id = $1', [id]);
+  }
+  return ch;
+}
+
+app.get('/challenges/current', asyncRoute(async (req, res) => {
+  const ch = await ensureCurrentChallenge();
+  const userId = sanitizeId(req.query.userId);
+  let myReps = 0;
+  if (userId) {
+    const e = await getRow('SELECT totalReps FROM challenge_entries WHERE userId = $1 AND challengeId = $2', [userId, ch.id]);
+    myReps = e ? e.totalreps : 0;
+  }
+  // Chei camelCase pentru client (pg întoarce coloanele lowercase).
+  res.json({
+    challenge: {
+      id: ch.id,
+      slug: ch.slug,
+      exerciseId: ch.exerciseid,
+      exerciseName: ch.exercisename,
+      targetReps: ch.targetreps,
+      weekStartMs: ch.weekstartms,
+      weekEndMs: ch.weekendms,
+    },
+    myReps,
+  });
+}));
+
+app.post('/challenges/log', enforceAuth, asyncRoute(async (req, res) => {
+  const { userId, challengeId, reps } = req.body;
+  const uid = sanitizeId(userId);
+  const cid = sanitizeString(challengeId);
+  const n = sanitizeInt(reps, 0, 1, 100000);
+  if (!uid || !cid || !n) return res.status(400).json({ error: 'userId, challengeId and reps required' });
+  if (requireOwnership(req, res, uid) !== true) return;
+  await runQuery(
+    'INSERT INTO challenge_entries (userId, challengeId, totalReps, updatedAt) VALUES ($1, $2, $3, $4) ON CONFLICT (userId, challengeId) DO UPDATE SET totalReps = challenge_entries.totalReps + excluded.totalReps, updatedAt = excluded.updatedAt',
+    [uid, cid, n, Date.now()]
+  );
+  const e = await getRow('SELECT totalReps FROM challenge_entries WHERE userId = $1 AND challengeId = $2', [uid, cid]);
+  res.json({ success: true, totalReps: e.totalreps });
+}));
+
+app.post('/challenges/reset', enforceAuth, asyncRoute(async (req, res) => {
+  const { userId, challengeId } = req.body;
+  const uid = sanitizeId(userId);
+  const cid = sanitizeString(challengeId);
+  if (!uid || !cid) return res.status(400).json({ error: 'userId and challengeId required' });
+  if (requireOwnership(req, res, uid) !== true) return;
+  await runQuery('DELETE FROM challenge_entries WHERE userId = $1 AND challengeId = $2', [uid, cid]);
+  res.json({ success: true });
+}));
+
+app.get('/challenges/:id/leaderboard', asyncRoute(async (req, res) => {
+  const cid = sanitizeString(req.params.id);
+  const limit = sanitizeInt(req.query.limit, 50, 1, 200);
+  const rows = await allRows(
+    'SELECT ce.userId as "userId", ce.totalReps as "totalReps", u.name as "name", u.photouri as "photoUri" FROM challenge_entries ce LEFT JOIN users u ON u.id = ce.userId WHERE ce.challengeId = $1 AND ce.totalReps > 0 ORDER BY ce.totalReps DESC LIMIT $2',
+    [cid, limit]
+  );
+  res.json({ entries: rows, total: rows.length, hasMore: false });
 }));
 
 // =============================================
@@ -1121,11 +1877,17 @@ Object.entries(SYNC_TABLES).forEach(([table, config]) => {
   const tableName = `sync_${table}`;
   const placeholders = config.upsertCols.map((_, i) => `$${i + 1}`).join(',');
   const updateClauses = config.upsertCols.filter((c) => c !== 'uuid').map((c) => `${c}=excluded.${c}`).join(', ');
-  const upsertSql = `INSERT INTO ${tableName} (${config.upsertCols.join(',')}) VALUES (${placeholders}) ON CONFLICT (uuid) DO UPDATE SET ${updateClauses}`;
+  // Last-write-wins explicit: un push cu updatedAt mai vechi nu suprascrie
+  // rândul existent (ex. două dispozitive care se sincronizează în ordine inversă).
+  const upsertSql = `INSERT INTO ${tableName} (${config.upsertCols.join(',')}) VALUES (${placeholders}) ON CONFLICT (uuid) DO UPDATE SET ${updateClauses} WHERE EXCLUDED.updatedAt >= ${tableName}.updatedAt`;
 
-  app.get(`/sync/${table}/:userId`, asyncRoute(async (req, res) => {
+  app.get(`/sync/${table}/:userId`, enforceAuth, asyncRoute(async (req, res) => {
     const userId = sanitizeId(req.params.userId);
     if (!userId) return res.status(400).json({ error: 'invalid userId' });
+    // Doar proprietarul își poate citi datele sincronizate. Fără asta, oricine
+    // cu un userId putea descărca antrenamente, măsurători, jurnal alimentar,
+    // rute GPS și istoric de chat AI.
+    if (requireOwnership(req, res, userId) !== true) return;
     const since = parseInt(req.query.since) || 0;
     let rows;
     if (config.userCol) {
@@ -1203,10 +1965,7 @@ Object.entries(SYNC_TABLES).forEach(([table, config]) => {
 // tabelele: users, friendships, leaderboard, streaks, badges, posts, comments, likes
 // și toate tabelele sync_*. Protejat cu header X-Admin-Key.
 app.post('/admin/cleanup-test-users', asyncRoute(async (req, res) => {
-  const adminKey = process.env.ADMIN_KEY || 'kinetic-cleanup-2024';
-  if (req.headers['x-admin-key'] !== adminKey) {
-    return res.status(401).json({ error: 'Invalid admin key' });
-  }
+  if (requireAdminKey(req, res) !== true) return;
 
   const targets = await allRows("SELECT id, name FROM users WHERE id LIKE 'TEST%' OR name LIKE '%Test%'");
   if (targets.length === 0) return res.json({ success: true, deleted: 0 });
@@ -1280,7 +2039,8 @@ app.get('/', asyncRoute(async (_req, res) => {
     stats: { users: userRow.c, posts: postRow.c, friendships: friendRow.c },
     endpoints: [
       'GET /health',
-      'POST /users', 'GET /users/:id', 'GET /users/search?q=', 'DELETE /users/:id',
+      'POST /vision/food', 'POST /vision/feedback', 'GET /vision/stats',
+      'POST /users', 'GET /users/:id', 'GET /users/:id/export', 'GET /users/search?q=', 'DELETE /users/:id',
       'POST /friends/request', 'GET /friends/incoming/:userId', 'POST /friends/accept', 'POST /friends/reject', 'POST /friends/remove', 'GET /friends/:userId',
       'POST /posts', 'GET /feed?limit=&offset=', 'GET /posts/author/:authorId?limit=&offset=',
       'POST /comments', 'GET /comments/:postId', 'POST /posts/:postId/like', 'DELETE /posts/:postId/like', 'GET /posts/:postId/likes/count', 'GET /posts/:postId/liked/:userId',
@@ -1293,6 +2053,10 @@ app.get('/', asyncRoute(async (_req, res) => {
 async function init() {
   await waitForDb();
   await migrateSchema();
+  // Tabelele de cost/cache pentru scanarea foto (create aditiv, NU prin SCHEMA_SQL).
+  await ensureVisionTables();
+  // Curăță estimările expirate (nu păstrăm imagini, doar rezultatul JSON).
+  await pool.query('DELETE FROM vision_cache WHERE createdAt < $1', [Date.now() - VISION_CACHE_TTL_MS]);
   // Exercise ID + alias-uri — coloane noi pe tabele existente (aditiv, fără pierdere de date).
   await ensureColumn('sync_exercitii', 'exerciseId', 'TEXT NOT NULL DEFAULT \'\'');
   await ensureColumn('sync_exercitii', 'setType', 'TEXT NOT NULL DEFAULT \'working\'');
