@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<link rel="icon" href="data:,"/>
+<link rel="stylesheet" href="mapbox-gl.css"/>
+<style>
+  html, body { height: 100%; margin: 0; padding: 0; background: #dcdcdc; }
+  /* Android WebView (primul measure 0px din Compose AndroidView) are ICB height=0:
+     height:100%, 100vh si position:absolute+inset pica toate la 0.
+     position:fixed se masoara pe viewport-ul real -> singura cale sigura. */
+  #map { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #dcdcdc; }
+  body { font-family: sans-serif; }
+  .k-arrow { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+  .k-dot { box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(255,255,255,.9); box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .mapboxgl-ctrl-attrib { font-size: 9px; background: rgba(255,255,255,.65); }
+  .mapboxgl-ctrl-group { border-radius: 8px; }
+  #diag { position: absolute; top: 0; left: 0; right: 0; z-index: 9999; padding: 2px 4px; font: 9px/12px monospace;
+          color: #7f1d1d; background: #fecaca; word-break: break-all; pointer-events: none; display: none; }
+</style>
+</head>
+<body>
+<div id="diag"></div>
+<div id="map"></div>
+<script src="mapbox-gl.js"></script>
+<script>
+var diagEl = document.getElementById('diag');
+// Status (boot/ctor/load): doar în consolă (Logcat) — fără text pe ecran.
+function diag(msg) {
+  try { console.error('[KINETIC-MAP] ' + msg); } catch (e) {}
+}
+// Erori reale: consolă + banner pe ecran (rămâne până la repornirea paginii).
+function diagErr(msg) {
+  try {
+    console.error('[KINETIC-MAP] ' + msg);
+    if (diagEl) {
+      diagEl.textContent = ((diagEl.textContent ? diagEl.textContent + ' | ' : '') + msg).slice(0, 600);
+      diagEl.style.display = 'block';
+    }
+  } catch (e) {}
+}
+window.onerror = function (m, s, l, c) { diagErr('ERR:' + m + ' @' + l + ':' + c); };
+window.addEventListener('unhandledrejection', function (e) {
+  diagErr('REJ:' + ((e.reason && (e.reason.message || e.reason)) || 'unknown'));
+});
+
+mapboxgl.accessToken = 'pk.eyJ1IjoiZGFuaGlvYXJhIiwiYSI6ImNtdmd1YnJ1ZjA0dmEyd3Nlc2VvN3I2M20ifQ.jzOzqGqvYBVkTx6rT6ai_A';
+
+var isDark = /(\?|&)dark=1/.test(location.search);
+var map = null;
+try {
+  diag('boot rs=' + document.readyState +
+    ' gl2=' + !!(document.createElement('canvas').getContext('webgl2')) +
+    ' mb=' + typeof mapboxgl + ' dark=' + isDark + ' origin=' + location.origin);
+  map = new mapboxgl.Map({
+    container: 'map',
+    style: isDark ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/streets-v12',
+    center: [26.1025, 44.4268],
+    zoom: 15,
+    attributionControl: { compact: false },
+    dragRotate: false,
+    pitchWithRotate: false,
+    doubleClickZoom: true,
+    maxZoom: 19
+  });
+  diag('ctor-ok');
+} catch (e) {
+  diagErr('CTOR:' + ((e && e.message) ? e.message : e));
+  throw e;
+}
+map.addControl(new mapboxgl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+// Compose animă înălțimea cardului hărții -> WebView-ul se redimensionează continuu.
+// ResizeObserver ține canvasul/transform-ul Mapbox sincronizat cu noul viewport.
+if (window.ResizeObserver) {
+  try {
+    new ResizeObserver(function () { try { map.resize(); } catch (e) {} })
+      .observe(document.getElementById('map'));
+  } catch (e) {}
+}
+map.on('error', function (e) {
+  var err = e && e.error;
+  var parts = [];
+  if (err) {
+    parts.push('msg=' + (err.message || '(none)'));
+    parts.push('name=' + err.name);
+    if (err.status != null) parts.push('status=' + err.status);
+    if (err.url) parts.push('url=' + err.url);
+    if (err.stack) parts.push('stack=' + String(err.stack).split('\n')[0]);
+  } else {
+    parts.push('e.message=' + (e && e.message));
+    parts.push('keys=' + (e ? Object.keys(e).join(',') : 'none'));
+    if (e && e.url) parts.push('eurl=' + e.url);
+    if (e && e.sourceId) parts.push('sourceId=' + e.sourceId);
+    if (e && e.tile) parts.push('tile=' + (e.tile.url || e.tile.tileID || 'no-url'));
+  }
+  diagErr('MAPERR ' + parts.join(' | '));
+});
+
+var EMPTY_FC = { type: 'FeatureCollection', features: [] };
+var routeShadowReady = false;
+var startMarker = null, endMarker = null, posMarker = null, posMode = null;
+var lastRouteSig = null, mapReady = false, pendingPayload = null;
+
+function ensureLayers() {
+  if (map.getSource('route')) return;
+  map.addSource('route', { type: 'geojson', data: EMPTY_FC });
+  // shadow sub linie (adaugat primul = sub, ca la leaflet bringToBack)
+  map.addLayer({
+    id: 'route-shadow', type: 'line', source: 'route',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#141414', 'line-opacity': 0.37, 'line-width': 15 }
+  });
+  map.addLayer({
+    id: 'route-line', type: 'line', source: 'route',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#FF2D2D', 'line-width': 8 }
+  });
+  routeShadowReady = true;
+}
+
+function makeDot(color, size) {
+  var s = size || 16;
+  var el = document.createElement('div');
+  el.className = 'k-dot';
+  el.style.width = s + 'px';
+  el.style.height = s + 'px';
+  el.style.background = color;
+  return el;
+}
+
+function makeArrow() {
+  var wrap = document.createElement('div');
+  var inner = document.createElement('div');
+  inner.className = 'k-arrow';
+  inner.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24">' +
+    '<path d="M12 2 L20 21 L12 16.5 L4 21 Z" fill="#FF2D2D" stroke="rgba(255,255,255,.85)" stroke-width="1.3" stroke-linejoin="round"/>' +
+    '</svg>';
+  wrap.appendChild(inner);
+  return wrap;
+}
+
+function setRoute(pts) {
+  if (pts.length >= 2) {
+    map.getSource('route').setData({
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: pts },
+      properties: {}
+    });
+  } else {
+    map.getSource('route').setData(EMPTY_FC);
+    lastRouteSig = null;
+  }
+}
+
+function setEndpointMarkers(pts, tracking) {
+  var want = pts.length >= 2 && !tracking;
+
+  if (want && !startMarker) {
+    startMarker = new mapboxgl.Marker({ element: makeDot('#4CAF50', 16), anchor: 'center' }).setLngLat(pts[0]).addTo(map);
+  } else if (want && startMarker) {
+    startMarker.setLngLat(pts[0]);
+  } else if (!want && startMarker) {
+    startMarker.remove(); startMarker = null;
+  }
+
+  if (want && !endMarker) {
+    endMarker = new mapboxgl.Marker({ element: makeDot('#FF2D2D', 16), anchor: 'center' }).setLngLat(pts[pts.length - 1]).addTo(map);
+  } else if (want && endMarker) {
+    endMarker.setLngLat(pts[pts.length - 1]);
+  } else if (!want && endMarker) {
+    endMarker.remove(); endMarker = null;
+  }
+}
+
+function setPosMarker(pos, tracking, bearing, pts) {
+  var want = pos && (tracking || pts.length > 0);
+  if (!want) {
+    if (posMarker) { posMarker.remove(); posMarker = null; posMode = null; }
+    return;
+  }
+  var mode = tracking ? 'arrow' : 'dot';
+  if (!posMarker || posMode !== mode) {
+    if (posMarker) posMarker.remove();
+    posMarker = new mapboxgl.Marker({
+      element: tracking ? makeArrow() : makeDot('#FF2D2D', 16),
+      anchor: 'center',
+      rotationAlignment: 'map'
+    }).setLngLat(pos).addTo(map);
+    posMode = mode;
+  } else {
+    posMarker.setLngLat(pos);
+  }
+  if (tracking) posMarker.setRotation(bearing || 0);
+}
+
+function updateCamera(pos, tracking, force, pts) {
+  if (force && pos) {
+    map.easeTo({ center: pos, zoom: 17, duration: 500, essential: true });
+  } else if (pts.length >= 2) {
+    if (tracking && pos) {
+      map.easeTo({ center: pos, zoom: 17, duration: 500, essential: true });
+    } else {
+      // Fit doar când ruta chiar s-a schimbat — user-ul poate pan/zoom în review
+      var sig = pts.length + ':' + pts[0][0] + ',' + pts[0][1] + ':' + pts[pts.length - 1][0] + ',' + pts[pts.length - 1][1];
+      if (sig !== lastRouteSig) {
+        lastRouteSig = sig;
+        var b = new mapboxgl.LngLatBounds();
+        for (var i = 0; i < pts.length; i++) b.extend(pts[i]);
+        map.fitBounds(b, { padding: 60, duration: 0, essential: true });
+      }
+    }
+  } else if (pts.length === 1) {
+    if (tracking && pos) map.easeTo({ center: pos, zoom: 16, duration: 500, essential: true });
+    else map.easeTo({ center: pts[0], zoom: 16, duration: 0, essential: true });
+  } else if (pos) {
+    map.easeTo({ center: pos, zoom: tracking ? 17 : 16, duration: tracking ? 500 : 0, essential: true });
+  }
+}
+
+function applyPayload(d) {
+  // Kotlin trimite [lat,lng] (convenție Android); Mapbox vrea [lng,lat]
+  var pts = (d.points || []).map(function (p) { return [p[1], p[0]]; });
+  var hasPos = d.lat !== null && d.lng !== null && d.lat !== undefined && d.lng !== undefined;
+  var pos = hasPos ? [d.lng, d.lat] : null;
+  var tracking = !!d.isTracking;
+
+  setRoute(pts);
+  setEndpointMarkers(pts, tracking);
+  updateCamera(pos, tracking, !!d.force, pts);
+  setPosMarker(pos, tracking, d.bearing, pts);
+}
+
+window.kineticUpdate = function (d) {
+  if (!mapReady) { pendingPayload = d; return; } // mapbox pornește mai lent decât onPageFinished
+  try { applyPayload(d); } catch (e) { diagErr('PAYLOAD:' + ((e && e.message) ? e.message : e)); }
+};
+
+window.kineticReset = function () {
+  try {
+    if (routeShadowReady) map.getSource('route').setData(EMPTY_FC);
+    if (startMarker) { startMarker.remove(); startMarker = null; }
+    if (endMarker) { endMarker.remove(); endMarker = null; }
+    if (posMarker) { posMarker.remove(); posMarker = null; posMode = null; }
+    lastRouteSig = null;
+  } catch (e) { /* ignore */ }
+};
+
+map.on('load', function () {
+  diag('LOAD_OK');
+  ensureLayers();
+  mapReady = true;
+  if (pendingPayload) { var p = pendingPayload; pendingPayload = null; try { applyPayload(p); } catch (e) {} }
+  // Android WebView: după load-ul inițial, bucla de cereri de tile nu pornește
+  // (rămâne doar culoarea de fundal) până când camera se mișcă real.
+  // Micro-deplasarea nu ajunge (aceleași tile IDs) — un pas de zoom schimbă
+  // piramida de tile și forțează cereri noi; apoi revenim la zoom-ul inițial.
+  function ensureTiles(attempt) {
+    try {
+      if (map.queryRenderedFeatures().length > 0) return;
+      var z = map.getZoom();
+      if (attempt === 0) {
+        map.jumpTo({ zoom: z - 1 });
+        setTimeout(function () {
+          try { map.jumpTo({ zoom: z }); } catch (e) {}
+          ensureTiles(1);
+        }, 1200);
+      } else if (!/reloaded=1/.test(location.search)) {
+        diag('STILL_NO_TILES -> reload');
+        location.replace(location.href + (location.search ? '&' : '?') + 'reloaded=1');
+      }
+    } catch (e) { /* ignore */ }
+  }
+  setTimeout(function () { ensureTiles(0); }, 1500);
+});
+</script>
+</body>
+</html>

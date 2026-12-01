@@ -65,7 +65,17 @@ class StepsSyncWorker(
                         baseline
                     }
                     val stepsToday = (counterValue - initial).coerceAtLeast(0)
-                    PreferencesManager(context, UserProfileManager(context)).setTodaySteps(stepsToday)
+                    // Never regress the persisted value: the foreground app may have written
+                    // a fresher (higher) count, and during a live GPS session the app owns
+                    // the number (the session estimate is added on top there).
+                    val sessionActive = GpsTrackingState.isTracking || GpsTrackingState.isPaused
+                    if (!sessionActive) {
+                        val prefs = PreferencesManager(context, UserProfileManager(context))
+                        prefs.setTodaySteps(maxOf(stepsToday, prefs.getTodaySteps()))
+                    }
+                    // Timp activ din pași: creditează și mișcarea făcută cu
+                    // aplicația închisă, din diferența de pași de la ultima citire.
+                    ActiveTimeTracker.creditSteps(pedometerPrefs, stepsToday)
                 }
             }
         } catch (_: Exception) {

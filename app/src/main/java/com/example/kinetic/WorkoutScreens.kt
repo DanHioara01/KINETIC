@@ -34,12 +34,9 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -51,10 +48,12 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -129,7 +128,7 @@ import coil.compose.AsyncImage
 import com.example.kinetic.ui.components.AppGlassCard
 import com.example.kinetic.ui.components.GradientNextExerciseButton
 import com.example.kinetic.ui.components.GlassCard
-import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.components.KineticHeaderController
 import com.example.kinetic.ui.components.LocalKineticHeader
 import com.example.kinetic.ui.theme.*
@@ -141,6 +140,11 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.foundation.text.BasicTextField
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.kinetic.shared.SetTypes
 import androidx.glance.appwidget.updateAll
 
 
@@ -246,15 +250,12 @@ fun ExerciseListScreen(grupaMusculara: String, isLbs: Boolean = false, isDark: B
     )
 
     Scaffold(
-        containerColor = bgColor(),
-        topBar = {
-            KineticAppBar(onBack = onBackClick)
-            }
+        containerColor = bgColor()
         ) { paddingValues ->
             Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 170.dp, bottom = AppConstants.BOTTOM_NAV_PADDING),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 238.dp, bottom = AppConstants.BOTTOM_NAV_PADDING),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
@@ -274,7 +275,7 @@ fun ExerciseListScreen(grupaMusculara: String, isLbs: Boolean = false, isDark: B
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(240.dp)
-                                        .background(if (isDark) Color(0xFF1A1A1A) else Color(0xFFF5F5F5)),
+                                        .background(if (isDark) DarkCard else SurfaceMutedLight),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     val gifUrl = ExerciseGifs.getGif(exercitiu.nume)
@@ -320,15 +321,17 @@ fun ExerciseListScreen(grupaMusculara: String, isLbs: Boolean = false, isDark: B
                                             style = MaterialTheme.typography.titleLarge,
                                             color = textColor(),
                                             fontWeight = FontWeight.Bold,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            softWrap = false,
+                                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 0, repeatDelayMillis = 500, velocity = 15.dp)
                                         )
                                         val summary = exerciseSummaries[exercitiu.nume]
                                         if (summary != null && summary.bestWeight > 0) {
                                             Text(
                                                 text = "PR: ${summary.bestWeight.toInt()}kg × ${summary.bestReps}",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = Color(0xFFD94848)
+                                                color = DangerMuted
                                             )
                                         }
                                     }
@@ -372,10 +375,15 @@ fun ExerciseListScreen(grupaMusculara: String, isLbs: Boolean = false, isDark: B
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset(y = (-170 * offsetAnim).dp)
+                        .offset(y = (-238 * offsetAnim).dp)
                         .alpha(1f - offsetAnim)
                         .background(surfaceBg)
                 ) {
+                    InPageTopActions(
+                        onBack = onBackClick,
+                        horizontalPadding = 16.dp,
+                        verticalPadding = 4.dp
+                    )
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -455,22 +463,28 @@ private data class ConfettiParticle(
 )
 
 @Composable
-private fun ConfettiBurst(trigger: Int, isDark: Boolean, isPR: Boolean = false) {
+private fun ConfettiBurst(
+    trigger: Int,
+    isDark: Boolean,
+    isPR: Boolean = false,
+    // Overlay peste rând: nu participă la layout, ca să nu lase spațiu gol sub rândul salvat.
+    modifier: Modifier = Modifier
+) {
     if (trigger <= 0) return
     val progress = remember { Animatable(0f) }
     val particles = remember(trigger, isPR) {
         val rnd = Random(trigger * 7919L + 31L)
         val base = if (isPR) {
             if (isDark) {
-                listOf(GoldPR, Color(0xFFF5A623), Color(0xFFFFD54F), Color(0xFFFFF176), Color.White)
+                listOf(GoldPR, RecoveryOrange, MuscleCalves, GoldPale, Color.White)
             } else {
-                listOf(Color(0xFFF5A623), Color(0xFFFFC107), Color(0xFFFFD54F), Color(0xFFFFF176), Color.White)
+                listOf(RecoveryOrange, WarningAmberDeep, MuscleCalves, GoldPale, Color.White)
             }
         } else {
             if (isDark) {
-                listOf(RecoveryGreen, Color(0xFF00E676), Color(0xFFA5D6A7), Color(0xFFB2FF59), Color.White)
+                listOf(RecoveryGreen, TimerGreen, SuccessGreenPale, SuccessLime, Color.White)
             } else {
-                listOf(Color(0xFF00C853), Color(0xFF4CAF50), Color(0xFFA5D6A7), Color(0xFFB2FF59), Color.White)
+                listOf(SuccessGreenVivid, RecoveryGreen, SuccessGreenPale, SuccessLime, Color.White)
             }
         }
         List(30) {
@@ -492,14 +506,9 @@ private fun ConfettiBurst(trigger: Int, isDark: Boolean, isPR: Boolean = false) 
             progress.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
         }
     }
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(170.dp)
-            .offset(y = (-52).dp)
-    ) {
+    Canvas(modifier = modifier) {
         val cx = size.width - 60.dp.toPx() // în dreptul butonului de save
-        val cy = 118.dp.toPx()             // jos în rând, de unde pleacă burst-ul
+        val cy = size.height - 10.dp.toPx() // jos în rând, de unde pleacă burst-ul
         val gravity = 26.dp.toPx()
         particles.forEach { p ->
             val t = ((progress.value - p.delay) / (1f - p.delay)).coerceIn(0f, 1f)
@@ -571,6 +580,14 @@ fun ExerciseInputScreen(
     DisposableEffect(Unit) {
         onDispose { soundManager.release() }
     }
+    // Cât timp ecranul de exercițiu e deschis, display-ul nu se stinge între serii.
+    val activity = context as? android.app.Activity
+    DisposableEffect(activity) {
+        activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
     var currentSets by remember { mutableStateOf(listOf<SetEntry>(SetEntry(0.0, 0))) }
     var showSaveConfirmation by remember { mutableStateOf(false) }
     var isPR by remember { mutableStateOf(false) }
@@ -581,15 +598,27 @@ fun ExerciseInputScreen(
     var prBurstTick by remember { mutableIntStateOf(0) }
     val pulseScope = rememberCoroutineScope()
     var noteText by remember { mutableStateOf("") }
-    var history by remember { mutableStateOf<List<ExercitiuEntity>>(emptyList()) }
+    var history by remember { mutableStateOf<List<ExerciseWithDate>>(emptyList()) }
     var stats by remember { mutableStateOf(ExerciseStats(0.0, 0, 0.0)) }
     var oneRmTrend by remember { mutableStateOf<List<Pair<Long, Double>>>(emptyList()) }
     val textSecondary = if (isSystemInDarkTheme()) secondaryTextColor() else LightTextSecondary
     var volumeSummary by remember { mutableStateOf(VolumeSummary(0.0, 0.0, 0.0)) }
-    var restSeconds by remember { mutableStateOf(90) }
+    val prefs = remember { PreferencesManager(context, UserProfileManager(context)) }
+    // Pauza trăiește în prefs ca timestamp de final; remainingSeconds e doar UI.
+    var restSeconds by remember { mutableStateOf(prefs.getRestDurationSec()) }
+    var restEndAtMs by remember { mutableStateOf(prefs.getRestEndAtMs()) }
     var remainingSeconds by remember { mutableStateOf(0) }
-    var timerWasRunning by remember { mutableStateOf(false) }
+    // Rândul de set expandat (steppere vizibile doar la editare). -1 = niciunul.
+    var editingSetIndex by remember { mutableIntStateOf(-1) }
+    var showNotesDialog by remember { mutableStateOf(false) }
+    var showHistorySheet by remember { mutableStateOf(false) }
+    var showStatsSheet by remember { mutableStateOf(false) }
+    var showRestDialog by remember { mutableStateOf(false) }
     var showTimerExpired by remember { mutableStateOf(false) }
+    // Ultimul rând șters local — UNDO îl pune la loc, la aceeași poziție.
+    var undoSet by remember { mutableStateOf<Pair<Int, SetEntry>?>(null) }
+    // Ultimul set șters din cardul de istorie — UNDO îl readaugă în DB (total + PR recalculate).
+    var undoHistorySet by remember { mutableStateOf<DeletedSetUndo?>(null) }
     var customTimerText by remember { mutableStateOf("") }
     var editingSet by remember { mutableStateOf<ExercitiuEntity?>(null) }
     var isFavorite by remember { mutableStateOf(false) }
@@ -611,26 +640,181 @@ fun ExerciseInputScreen(
     }
 
     fun refreshExerciseData() {
-        viewModel.getIstoricExercitiu(userId, exercise.nume) { history = it }
+        viewModel.getIstoricCuDate(userId, exercise.nume) { history = it }
         viewModel.getStatisticiExercitiu(userId, exercise.nume) { stats = it }
         viewModel.getVolumeSummary(userId) { volumeSummary = it }
         viewModel.getOneRmTrend(userId, exercise.nume) { oneRmTrend = it }
+    }
+
+    // Salvare unică — folosită de butonul principal din bara fixă de jos.
+    fun saveCurrentSets() {
+        val filled = currentSets.filter { it.greutateKg > 0 || it.repetari > 0 }
+        if (filled.isEmpty()) return
+        val nowMs = System.currentTimeMillis()
+        val elapsedDelta = (nowMs - lastSetSavedMs).coerceAtLeast(0L)
+        lastSetSavedMs = nowMs
+        val savedIndex = currentSets.indexOfLast { it.greutateKg > 0 || it.repetari > 0 }
+        viewModel.salveazaAntrenament(
+            userId = userId,
+            grupaMusculara = grupaMusculara,
+            numeExercitiu = exercise.nume,
+            seturi = filled,
+            note = noteText,
+            durationMs = elapsedDelta
+        ) { newPR ->
+            refreshExerciseData()
+            onWorkoutSaved()
+            Analytics.logOnce(context, "first_set_logged", "first_set_logged")
+            Analytics.log("set_logged", mapOf("exercise" to exercise.nume, "sets" to filled.size))
+            isPR = newPR
+            lastSavedSetIndex = savedIndex
+            savePulseTick++
+            if (newPR) {
+                lastPRSetIndex = savedIndex
+                prBurstTick++
+                soundManager.playPrSound()
+            }
+            // Pauza pornește singură după fiecare serie salvată.
+            val endAt = System.currentTimeMillis() + restSeconds * 1000L
+            restEndAtMs = endAt
+            remainingSeconds = restSeconds
+            prefs.setRestEndAtMs(endAt)
+            RestTimerNotifier.ensureChannel(context)
+            pulseScope.launch {
+                delay(if (newPR) 950 else 420)
+                showSaveConfirmation = true
+            }
+        }
     }
 
     LaunchedEffect(exercise.nume) {
         refreshExerciseData()
     }
 
-    LaunchedEffect(remainingSeconds) {
-        if (remainingSeconds > 0) {
-            timerWasRunning = true
-            delay(1_000)
-            remainingSeconds--
-        } else if (remainingSeconds == 0 && timerWasRunning) {
-            timerWasRunning = false
-            vibratePhone(context)
-            showTimerExpired = true
+    fun startRestTimer(seconds: Int) {
+        val endAt = System.currentTimeMillis() + seconds * 1000L
+        restEndAtMs = endAt
+        remainingSeconds = seconds
+        prefs.setRestEndAtMs(endAt)
+        RestTimerNotifier.ensureChannel(context)
+    }
+
+    fun stopRestTimer() {
+        restEndAtMs = 0L
+        remainingSeconds = 0
+        prefs.clearRestEndAtMs()
+        RestTimerNotifier.cancel(context)
+    }
+
+    // Cât timp ecranul e vizibil, dialogul din aplicație e suficient; alarma e
+    // programată doar când aplicația trece în fundal, ca să nu avem două semnale.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    val endAt = restEndAtMs
+                    if (endAt > System.currentTimeMillis()) {
+                        RestTimerNotifier.schedule(context, endAt, exercise.nume)
+                    }
+                }
+                Lifecycle.Event.ON_START -> RestTimerNotifier.cancel(context)
+                else -> Unit
+            }
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            // Navigarea în afara ecranului nu oprește pauza: o anunțăm prin alarmă.
+            val endAt = restEndAtMs
+            if (endAt > System.currentTimeMillis()) {
+                RestTimerNotifier.schedule(context, endAt, exercise.nume)
+            }
+        }
+    }
+
+    // UNDO-ul dispare singur după câteva secunde.
+    LaunchedEffect(undoSet, undoHistorySet) {
+        if (undoSet != null || undoHistorySet != null) {
+            delay(4_000)
+            undoSet = null
+            undoHistorySet = null
+        }
+    }
+
+    // Referință sub fiecare rând: ultima serie din altă zi pentru aceeași poziție + cea mai bună serie (PR).
+    val pastPerformance = remember(history) {
+        val dayStart = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val past = history
+            .filter { it.antrenamentData < dayStart }
+            .sortedByDescending { it.antrenamentData }
+        val byIndex = LinkedHashMap<Int, ExercitiuEntity>()
+        past.forEach { entry ->
+            if (!byIndex.containsKey(entry.exercise.setIndex)) byIndex[entry.exercise.setIndex] = entry.exercise
+        }
+        PastPerformance(
+            byIndex = byIndex,
+            last = past.firstOrNull()?.exercise,
+            pr = history.maxWithOrNull(
+                compareBy({ it.exercise.greutateKg }, { it.exercise.repetari })
+            )?.exercise
+        )
+    }
+
+    // Serie curentă bate recordul? Indicatorul apare direct pe SET DONE.
+    val livePr = remember(currentSets, pastPerformance) {
+        val current = currentSets.lastOrNull { it.greutateKg > 0 || it.repetari > 0 }
+            ?: return@remember false
+        val ref = pastPerformance.pr ?: return@remember false
+        current.greutateKg > ref.greutateKg ||
+            (current.greutateKg == ref.greutateKg && current.repetari > ref.repetari)
+    }
+
+    // Primul set preia ultima serie salvată pentru exercițiul curent (dacă e încă gol).
+    LaunchedEffect(history) {
+        val latest = history.maxByOrNull { it.antrenamentData }?.exercise ?: return@LaunchedEffect
+        if (latest.greutateKg <= 0.0 && latest.repetari <= 0) return@LaunchedEffect
+        if (currentSets.size == 1 && currentSets[0].greutateKg <= 0.0 && currentSets[0].repetari <= 0) {
+            currentSets = listOf(SetEntry(latest.greutateKg, latest.repetari))
+        }
+    }
+
+    // Ciorna sesiunii: seriile și notița se scriu imediat în prefs, deci un proces
+    // omorât între seturi revine exact de unde a rămas.
+    LaunchedEffect(exercise.nume) {
+        val draft = prefs.getDraftSets(exercise.nume)
+        if (draft.isNotEmpty()) currentSets = draft
+        noteText = prefs.getDraftNote(exercise.nume)
+    }
+
+    LaunchedEffect(currentSets, noteText, exercise.nume) {
+        prefs.setDraftSets(exercise.nume, currentSets)
+        prefs.setDraftNote(exercise.nume, noteText)
+    }
+
+    // Pauza: recalculăm din timestamp la fiecare 500 ms. Dacă a expirat cât
+    // aplicația era închisă, o arătăm imediat ca terminată.
+    LaunchedEffect(restEndAtMs) {
+        if (restEndAtMs <= 0L) {
+            remainingSeconds = 0
+            return@LaunchedEffect
+        }
+        while (true) {
+            val leftMs = restEndAtMs - System.currentTimeMillis()
+            remainingSeconds = ((leftMs + 999) / 1000L).toInt().coerceAtLeast(0)
+            if (leftMs <= 0L) break
+            delay(500)
+        }
+        restEndAtMs = 0L
+        prefs.clearRestEndAtMs()
+        RestTimerNotifier.cancel(context)
+        vibratePhone(context)
+        showTimerExpired = true
     }
 
     editingSet?.let { set ->
@@ -727,42 +911,28 @@ fun ExerciseInputScreen(
                 }
             },
             modifier = Modifier
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(
-                    brush = Brush.verticalGradient(
-                        colors = if (isDark) {
-                            listOf(
-                                Color(0xFF0D0D0D).copy(alpha = 0.95f),
-                                Color(0xFF0A0A0A).copy(alpha = 0.98f),
-                                Color(0xFF050505).copy(alpha = 1.0f)
-                            )
-                        } else {
-                            listOf(
-                                Color(0xFFFFFFFF).copy(alpha = 0.95f),
-                                Color(0xFFF8F8F8).copy(alpha = 0.98f),
-                                Color(0xFFF0F0F0).copy(alpha = 1.0f)
-                            )
-                        }
-                    )
+                    if (isDark) DarkCard else Color.White
                 )
                 .border(
                     width = 1.dp,
                     color = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(24.dp)
+                    shape = RoundedCornerShape(8.dp)
                 )
         )
     }
 
     val dark = isDark
     val Bg = if (dark) DarkBackground else LightBackground
-    val S1 = if (dark) Color(0xFF0D0D0D) else Color(0xFFFFFFFF)
-    val S2 = if (dark) Color(0xFF1A1A1A) else Color(0xFFF5F5F5)
+    val S1 = if (dark) DarkCard else Color.White
+    val S2 = if (dark) DarkCard else SurfaceMutedLight
     val RedC = Ember
     val RedL = EmberLight
     val RedD = Ember.copy(alpha = 0.22f)
-    val AmberC = Color(0xFFFF9F43)
+    val AmberC = AmberCoral
     val Mut = secondaryTextColor()
-    val Dim = if (dark) Color(0x73E8E8EC) else Color(0x2A1A2E32)
+    val Dim = if (dark) DimTextDark else DimTextLight
     val Txt = if (dark) textColor() else LightTextPrimary
     val Bdr = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
     val BdrInput = if (dark) NeutralBorderDark else LightDividerGray
@@ -809,302 +979,172 @@ fun ExerciseInputScreen(
                 }
             },
             modifier = Modifier
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(S1)
-                .border(1.dp, Bdr, RoundedCornerShape(24.dp))
+                .border(1.dp, Bdr, RoundedCornerShape(8.dp))
         )
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Bg)
+            .background(Color.Transparent)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(S1)
-                        .border(1.dp, Bdr, RoundedCornerShape(14.dp))
-                        .clickable(onClick = onBackClick),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(painterResource(R.drawable.ic_back_arrow), null, tint = Dim, modifier = Modifier.size(18.dp))
-                }
-                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "${currentIndex + 1} / $totalExercises",
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Dim,
-                        letterSpacing = 2.sp
-                    )
-                    Text(
-                        exercise.nume.uppercase(),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Txt,
-                        letterSpacing = 0.8.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(S1)
-                            .border(1.dp, Bdr, RoundedCornerShape(14.dp))
-                            .clickable {
-                                viewModel.setFavorite(userId, grupaMusculara, exercise.nume, !isFavorite) {
-                                    isFavorite = !isFavorite
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                            null, tint = if (isFavorite) Color(0xFFFFEB3B) else Dim, modifier = Modifier.size(18.dp)
-                        )
+            SessionTopBar(
+                eyebrow = strings.strengthSession.ifBlank { "STRENGTH SESSION" },
+                title = exercise.nume,
+                isDark = isDark,
+                onBack = onBackClick,
+                isFavorite = isFavorite,
+                onToggleFavorite = {
+                    viewModel.setFavorite(userId, grupaMusculara, exercise.nume, !isFavorite) {
+                        isFavorite = !isFavorite
                     }
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, top = 0.dp, end = 16.dp, bottom = AppConstants.BOTTOM_NAV_PADDING)
-            ) {
-                if (showFinishButton) {
-                    item {
-                        if (onNextExercise != null) {
-                            GradientNextExerciseButton(
-                                text = strings.nextExercise,
-                                onClick = { onNextExercise() }
-                            )
-                        } else {
-                            GradientNextExerciseButton(
-                                text = strings.finish,
-                                onClick = { onFinishExercise() }
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    }
-                }
-                item {
-                    RecoveryBarCard(grupaMusculara = grupaMusculara, isDark = isDark)
-                    Spacer(Modifier.height(12.dp))
-                }
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color.White)
-                            .border(1.dp, Bdr, RoundedCornerShape(20.dp))
-                    ) {
-                        val gifUrl = ExerciseGifs.getGif(exercise.nume)
-                        if (gifUrl != null) {
-                            AsyncImage(
-                                model = gifUrl,
-                                contentDescription = exercise.nume,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Fit
-                            )
-                        } else {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.FitnessCenter,
-                                    contentDescription = null,
-                                    tint = Dim,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = strings.exercise.uppercase().take(20),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Dim
-                                )
-                            }
-                        }
-
-                    Text(
-                        text = LanguageManager.translateMuscleGroup(grupaMusculara, strings).uppercase(),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        color = RedL.copy(alpha = 0.85f),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(12.dp)
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(12.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(RedD)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                            Text(
-                                text = strings.exercise.uppercase(),
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp,
-                                color = RedL
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                }
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(S1)
-                            .border(1.dp, Bdr, RoundedCornerShape(22.dp))
-                            .padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(strings.paused, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Dim, letterSpacing = 1.8.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    listOf(60, 90, 120, 180).forEach { sec ->
-                                        val presetMin = sec / 60
-                                        val presetSec = sec % 60
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (sec == restSeconds) RedD else S2)
-                                                .clickable { restSeconds = sec; remainingSeconds = 0 }
-                                                .padding(6.dp, 5.dp, 13.dp, 5.dp)
-                                        ) {
-                                            Text(
-                                                "$presetMin:${presetSec.toString().padStart(2, '0')}",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (sec == restSeconds) RedL else Dim,
-                                                fontFamily = JetBrainsMono
-                                            )
-                                        }
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        val min = remainingSeconds / 60
-                        val sec = remainingSeconds % 60
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(
-                                min.toString(), fontSize = 54.sp, fontWeight = FontWeight.Bold,
-                                fontFamily = JetBrainsMono, letterSpacing = (-3).sp,
-                                color = if (remainingSeconds > 0) RedL else Txt
-                            )
-                            Text(":", fontSize = 54.sp, fontWeight = FontWeight.Bold,
-                                fontFamily = JetBrainsMono, letterSpacing = (-3).sp,
-                                color = if (remainingSeconds > 0) RedL else Dim)
-                            Text(
-                                sec.toString().padStart(2, '0'), fontSize = 54.sp, fontWeight = FontWeight.Bold,
-                                fontFamily = JetBrainsMono, letterSpacing = (-3).sp,
-                                color = if (remainingSeconds > 0) RedL else Txt
-                            )
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        val timerProgress = if (restSeconds > 0) remainingSeconds.toFloat() / restSeconds else 0f
-                        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x06FFFFFF))) {
-                            Box(Modifier.fillMaxWidth(timerProgress).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Brush.horizontalGradient(listOf(RedC, RedL))))
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(S2)
-                                    .border(1.dp, Bdr, RoundedCornerShape(14.dp))
-                                    .clickable { remainingSeconds = 0 },
-                                contentAlignment = Alignment.Center
-                            ) { Icon(Icons.Default.Replay, null, tint = Dim, modifier = Modifier.size(16.dp)) }
-                            Box(
-                                modifier = Modifier.size(54.dp).clip(RoundedCornerShape(18.dp))
-                                    .background(if (remainingSeconds > 0) S2 else RedC)
-                                    .clickable {
-                                        if (remainingSeconds > 0) remainingSeconds = 0
-                                        else remainingSeconds = restSeconds
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    if (remainingSeconds > 0) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    null, tint = if (remainingSeconds > 0) RedL else Color.White, modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                }
-                item {
-                    val counterScale = remember { Animatable(1f) }
-                    LaunchedEffect(savePulseTick) {
-                        if (savePulseTick > 0) {
-                            counterScale.snapTo(1.35f)
-                            counterScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.List, null, tint = RedL, modifier = Modifier.size(12.dp))
-                            Text(strings.sets.uppercase(), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
-                        }
-                        val done = currentSets.count { it.greutateKg > 0 || it.repetari > 0 }
-                        Text(
-                            "$done/${currentSets.size}",
-                            fontSize = 11.sp,
-                            color = Dim,
-                            fontWeight = FontWeight.Medium,
-                            fontFamily = JetBrainsMono,
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = counterScale.value
-                                scaleY = counterScale.value
-                            }
-                        )
-                    }
-                    // Auto-progresie: sugestie pentru setul următor, bazată pe ultimul set salvat
-                    val lastFilledSet = currentSets.lastOrNull { it.greutateKg > 0 || it.repetari > 0 }
-                    if (lastFilledSet != null && lastFilledSet.repetari > 0 && lastFilledSet.greutateKg > 0) {
-                        val step = 2.5
-                        val nextWeight = ((lastFilledSet.greutateKg + step) / step).roundToInt() * step
-                        val increase = nextWeight > lastFilledSet.greutateKg
+                },
+                trailing = if (remainingSeconds > 0) {
+                    {
                         Box(
                             modifier = Modifier
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(S1)
+                                .border(1.dp, Bdr, RoundedCornerShape(12.dp))
+                                .clickable { stopRestTimer() }
+                                .padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = JetBrainsMono,
+                                color = EmberLight
+                            )
+                        }
+                    }
+                } else null
+            )
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, top = 0.dp, end = 16.dp, bottom = 12.dp)
+            ) {
+                item {
+                    SessionProgressBlock(
+                        index = currentIndex,
+                        total = totalExercises,
+                        isDark = isDark,
+                        label = strings.exercise,
+                        modifier = Modifier.padding(horizontal = 0.dp)
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
+                item {
+                    SessionHeroCard(
+                        exercise = exercise,
+                        muscleGroup = grupaMusculara,
+                        isDark = isDark,
+                        strings = strings
+                    )
+                    Spacer(Modifier.height(20.dp))
+                }
+                item {
+                    val done = currentSets.count { it.greutateKg > 0 || it.repetari > 0 }
+                    SessionSectionHeader(
+                        title = strings.sets,
+                        isDark = isDark,
+                        trailing = "$done/${currentSets.size} ${strings.setLog}"
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                item {
+                    // Progresie RPE-aware: sugerează greutatea următoarei serii și
+                    // explică „de ce +2.5 kg" (sau de ce păstrăm / scădem).
+                    val lastFilledSet = currentSets.lastOrNull { it.greutateKg > 0 || it.repetari > 0 }
+                    val stallCount = remember(history) {
+                        val bestPerSession = history.groupBy { it.exercise.antrenamentId }
+                            .entries
+                            .sortedByDescending { it.value.first().antrenamentData }
+                            .map { (_, sets) -> sets.maxOf { it.exercise.greutateKg } }
+                        com.example.kinetic.shared.consecutiveStalls(bestPerSession)
+                    }
+                    val progression = remember(lastFilledSet, history, stallCount) {
+                        val anchor = lastFilledSet
+                            ?: history.maxByOrNull { it.antrenamentData }?.exercise?.let {
+                                SetEntry(it.greutateKg, it.repetari, it.setType, it.rpe)
+                            }
+                        anchor?.let { set ->
+                            com.example.kinetic.shared.suggestProgression(
+                                com.example.kinetic.shared.ProgressionInput(
+                                    lastWeightKg = set.greutateKg,
+                                    lastReps = set.repetari,
+                                    lastRpe = set.rpe,
+                                    repMin = prefs.getDefaultRepRangeMin(),
+                                    repMax = prefs.getDefaultRepRangeMax(),
+                                    consecutiveStalls = stallCount
+                                )
+                            )
+                        }
+                    }
+                    if (progression != null) {
+                        var showWhy by remember { mutableStateOf(false) }
+                        val delta = progression.deltaKg
+                        val deltaLabel = when {
+                            delta > 0.01 -> "+${weightLabel(delta, isLbs)}"
+                            delta < -0.01 -> "−${weightLabel(-delta, isLbs)}"
+                            else -> ""
+                        }
+                        val anchorRpe = lastFilledSet?.rpe
+                            ?: history.maxByOrNull { it.antrenamentData }?.exercise?.rpe ?: 0
+                        val anchorReps = lastFilledSet?.repetari
+                            ?: history.maxByOrNull { it.antrenamentData }?.exercise?.repetari ?: 0
+                        val why = when (progression.reasonCode) {
+                            "top_range_easy" -> if (anchorRpe > 0) {
+                                String.format(
+                                    strings.whyTopRangeEasy.ifBlank {
+                                        "You hit %d reps at RPE %d. We add %.1f kg."
+                                    },
+                                    anchorReps, anchorRpe, delta
+                                )
+                            } else {
+                                String.format(
+                                    strings.whyTopRangeNoRpe.ifBlank { "You hit %d reps. We add %.1f kg." },
+                                    anchorReps, delta
+                                )
+                            }
+                            "high_rpe" -> String.format(
+                                strings.whyHighRpe.ifBlank {
+                                    "RPE %d is close to failure. Keep the weight until it feels easier."
+                                },
+                                anchorRpe
+                            )
+                            "add_reps" -> strings.whyAddReps.ifBlank {
+                                "You're in range. Add reps at the same weight."
+                            }
+                            "too_heavy" -> String.format(
+                                strings.whyTooHeavy.ifBlank { "Under %d reps at RPE %d. We drop %.1f kg." },
+                                anchorReps, anchorRpe, -delta
+                            )
+                            "stalled" -> String.format(
+                                strings.whyStalled.ifBlank { "No progress for %d sessions. Local deload −10%%." },
+                                stallCount
+                            )
+                            "build_reps" -> strings.whyBuildReps.ifBlank {
+                                "Close to the lower bound. Build the reps first."
+                            }
+                            else -> ""
+                        }
+                        Column(
+                            modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .padding(bottom = 10.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(accentColor().copy(alpha = if (isDark) 0.14f else 0.10f))
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
@@ -1114,239 +1154,1130 @@ fun ExerciseInputScreen(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text(
-                                    "${strings.nextSetSuggestion}: ${weightLabel(nextWeight, isLbs)} × ${lastFilledSet.repetari}" +
-                                        if (increase) "  (+${weightLabel(step, isLbs)})" else "",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = textColor()
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(10.dp))
-                    }
-                }
-                itemsIndexed(currentSets) { index, set ->
-                    // Micro-animație de succes: puls de scală pe butonul de save
-                    val saveScale = remember { Animatable(1f) }
-                    // Animație de ștergere: shrink + fade înainte de eliminare
-                    val deleteScale = remember { Animatable(1f) }
-                    val deleteAlpha = remember { Animatable(1f) }
-                    LaunchedEffect(savePulseTick) {
-                        if (lastSavedSetIndex == index) {
-                            saveScale.snapTo(0.82f)
-                            saveScale.animateTo(1.15f, tween(150, easing = FastOutSlowInEasing))
-                            saveScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
-                        }
-                    }
-                    Box {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer {
-                                scaleX = deleteScale.value
-                                scaleY = deleteScale.value
-                                alpha = deleteAlpha.value
-                            }
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(S1)
-                            .border(1.dp, Bdr, RoundedCornerShape(16.dp))
-                            .padding(start = 14.dp, top = 14.dp, end = 16.dp, bottom = 12.dp)
-                    ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            "${index + 1}", fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                            color = Dim, fontFamily = JetBrainsMono,
-                            modifier = Modifier.width(24.dp), textAlign = TextAlign.Center
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("KG", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Dim, letterSpacing = 1.sp)
-                            Spacer(Modifier.height(4.dp))
-                            OutlinedTextField(
-                                value = if (set.greutateKg > 0) set.greutateKg.toInt().toString() else "",
-                                onValueChange = {
-                                    val updated = set.copy(greutateKg = it.toDoubleOrNull() ?: 0.0)
-                                    currentSets = currentSets.toMutableList().also { it[index] = updated }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                textStyle = LocalTextStyle.current.copy(
-                                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                                    fontFamily = JetBrainsMono, color = Txt, textAlign = TextAlign.Center
-                                ),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    unfocusedBorderColor = BdrInput, focusedBorderColor = RedL.copy(alpha = 0.3f),
-                                    unfocusedContainerColor = Color(0x15FFFFFF), focusedContainerColor = Color(0x15FFFFFF),
-                                    cursorColor = RedL, focusedTextColor = Txt, unfocusedTextColor = Txt
-                                )
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(strings.reps.uppercase(), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Dim, letterSpacing = 1.sp)
-                            Spacer(Modifier.height(4.dp))
-                            OutlinedTextField(
-                                value = if (set.repetari > 0) set.repetari.toString() else "",
-                                onValueChange = {
-                                    val updated = set.copy(repetari = it.toIntOrNull() ?: 0)
-                                    currentSets = currentSets.toMutableList().also { it[index] = updated }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                textStyle = LocalTextStyle.current.copy(
-                                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                                    fontFamily = JetBrainsMono, color = Txt, textAlign = TextAlign.Center
-                                ),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    unfocusedBorderColor = BdrInput, focusedBorderColor = RedL.copy(alpha = 0.3f),
-                                    unfocusedContainerColor = Color(0x15FFFFFF), focusedContainerColor = Color(0x15FFFFFF),
-                                    cursorColor = RedL, focusedTextColor = Txt, unfocusedTextColor = Txt
-                                )
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (set.greutateKg > 0 || set.repetari > 0) RecoveryGreen else RecoveryGreen.copy(alpha = 0.12f))
-                                .border(1.dp, if (set.greutateKg > 0 || set.repetari > 0) RecoveryGreen else RecoveryGreen.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .graphicsLayer {
-                                    scaleX = saveScale.value
-                                    scaleY = saveScale.value
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        "${strings.suggestedWeight.ifBlank { "Suggested" }}: " +
+                                            "${weightLabel(progression.weightKg, isLbs)} × ${progression.targetReps}" +
+                                            if (deltaLabel.isNotEmpty()) "  ($deltaLabel)" else "",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Txt
+                                    )
+                                    Text(
+                                        strings.whyThis.ifBlank { "Why?" },
+                                        fontSize = 10.sp,
+                                        color = Dim,
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .clickable { showWhy = !showWhy }
+                                    )
                                 }
-                                .clickable {
-                                    // Durată reală: timpul scurs de la ultima salvare (primul set măsoară de la deschidere).
-                                    // Suma pe toate rândurile = durata totală a sesiunii → Weekly Summary corect.
-                                    val nowMs = System.currentTimeMillis()
-                                    val elapsedDelta = (nowMs - lastSetSavedMs).coerceAtLeast(0L)
-                                    lastSetSavedMs = nowMs
-                                    viewModel.salveazaAntrenament(
-                                        userId = userId,
-                                        grupaMusculara = grupaMusculara,
-                                        numeExercitiu = exercise.nume,
-                                        seturi = currentSets.filter { it.greutateKg > 0 || it.repetari > 0 },
-                                        note = noteText,
-                                        durationMs = elapsedDelta
-                                    ) { newPR ->
-                                        refreshExerciseData()
-                                        onWorkoutSaved()
-                                        isPR = newPR
-                                        lastSavedSetIndex = index
-                                        savePulseTick++
-                                        if (newPR) {
-                                            lastPRSetIndex = index
-                                            prBurstTick++
-                                            soundManager.playPrSound()
-                                        }
-                                        pulseScope.launch {
-                                            delay(if (newPR) 950 else 420)
-                                            showSaveConfirmation = true
-                                        }
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Check, null, tint = if (set.greutateKg > 0 || set.repetari > 0) Color.White else RecoveryGreen, modifier = Modifier.size(14.dp))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (dark) RedL.copy(alpha = 0.22f) else DarkRed.copy(alpha = 0.18f))
-                                .border(1.dp, if (dark) RedL.copy(alpha = 0.6f) else DarkRed.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                                .clickable {
-                                    if (currentSets.size > 1 && deleteAlpha.value > 0.5f) {
-                                        pulseScope.launch {
-                                            coroutineScope {
-                                                launch { deleteScale.animateTo(0.55f, tween(240, easing = FastOutSlowInEasing)) }
-                                                launch { deleteAlpha.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) }
+                                Text(
+                                    strings.applySuggestion.ifBlank { "Apply" },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentColor(),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            val suggested = progression
+                                            val idx = currentSets.indexOfLast {
+                                                it.greutateKg <= 0.0 && it.repetari <= 0
                                             }
-                                            currentSets = currentSets.toMutableList().also { it.removeAt(index) }
+                                            currentSets = if (idx >= 0) {
+                                                currentSets.mapIndexed { i, s ->
+                                                    if (i == idx) s.copy(
+                                                        greutateKg = suggested.weightKg,
+                                                        repetari = suggested.targetReps
+                                                    ) else s
+                                                }
+                                            } else {
+                                                currentSets + SetEntry(suggested.weightKg, suggested.targetReps)
+                                            }
                                         }
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Close, null, tint = if (dark) RedL else DarkRed, modifier = Modifier.size(14.dp))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            if (showWhy && why.isNotBlank()) {
+                                Text(
+                                    why,
+                                    fontSize = 11.sp,
+                                    color = Txt.copy(alpha = 0.85f),
+                                    modifier = Modifier.padding(top = 6.dp)
+                                )
+                            }
                         }
                     }
-
-
-                    Spacer(Modifier.height(2.dp))
-                    }
-                    // Confetti/particle burst la fiecare serie salvată (verde normal, auriu PR)
-                    if (lastSavedSetIndex == index && savePulseTick > 0) {
-                        ConfettiBurst(trigger = savePulseTick, isDark = isDark, isPR = lastPRSetIndex == index)
-                    }
-                    }
-                    Spacer(Modifier.height(8.dp))
                 }
                 item {
-                    val infiniteTransition = rememberInfiniteTransition(label = "addSetGlow")
-                    val glowAlpha by infiniteTransition.animateFloat(
-                        initialValue = 0.1f, targetValue = 0.35f,
-                        animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                        label = "addSetGlowAlpha"
-                    )
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(RedL.copy(alpha = glowAlpha))
-                        )
+                    val hasAnyDraft = currentSets.any { it.greutateKg > 0 || it.repetari > 0 }
+                    SessionCard(isDark = isDark) {
+                        // Antet tabel
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(2.dp, RedL.copy(alpha = 0.25f + glowAlpha * 0.3f), RoundedCornerShape(14.dp))
-                                .clickable { currentSets = currentSets + SetEntry(0.0, 0) }
-                                .padding(13.dp),
-                            horizontalArrangement = Arrangement.Center,
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Add, null, tint = RedL, modifier = Modifier.size(12.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(strings.addSet, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = RedL)
+                            Text(
+                                strings.sets.uppercase(),
+                                fontSize = 10.sp,
+                                letterSpacing = 1.4.sp,
+                                color = Mut,
+                                modifier = Modifier.width(34.dp)
+                            )
+                            Text(
+                                if (isLbs) "LBS" else "KG",
+                                fontSize = 10.sp,
+                                letterSpacing = 1.4.sp,
+                                color = Mut,
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                strings.reps.uppercase(),
+                                fontSize = 10.sp,
+                                letterSpacing = 1.4.sp,
+                                color = Mut,
+                                modifier = Modifier.weight(0.7f),
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.width(38.dp))
+                        }
+                        HorizontalDivider(color = Bdr, modifier = Modifier.padding(horizontal = 16.dp))
+
+                        if (!hasAnyDraft && history.isEmpty()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 22.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = strings.emptySetTitle.ifBlank { "Your first set starts here" },
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Txt,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = strings.emptySetSubtitle.ifBlank { "Log your weight and reps to track your progress." },
+                                    fontSize = 12.sp,
+                                    color = Mut,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+
+                        currentSets.forEachIndexed { index, set ->
+                            key(index) {
+                                val prevSet = pastPerformance.byIndex[index] ?: pastPerformance.last
+                                val prSet = pastPerformance.pr
+                                val showPr = prSet != null && (prevSet == null ||
+                                    prSet.greutateKg > prevSet.greutateKg ||
+                                    (prSet.greutateKg == prevSet.greutateKg && prSet.repetari > prevSet.repetari))
+                                SetLogRow(
+                                    index = index,
+                                    set = set,
+                                    isLbs = isLbs,
+                                    isDark = isDark,
+                                    strings = strings,
+                                    isEditing = editingSetIndex == index,
+                                    onToggleEdit = { editingSetIndex = if (editingSetIndex == index) -1 else index },
+                                    onUpdate = { updated ->
+                                        currentSets = currentSets.mapIndexed { i, s -> if (i == index) updated else s }
+                                    },
+                                    canDelete = currentSets.size > 1,
+                                    onDelete = {
+                                        currentSets = currentSets.filterIndexed { i, _ -> i != index }
+                                        if (currentSets.isEmpty()) currentSets = listOf(SetEntry(0.0, 0))
+                                        editingSetIndex = -1
+                                    },
+                                    onDeletedWithUndo = { removed ->
+                                        undoSet = index to removed
+                                    },
+                                    prevSet = prevSet,
+                                    prSet = prSet,
+                                    showPr = showPr,
+                                    savePulseTick = savePulseTick,
+                                    isSavedSet = lastSavedSetIndex == index,
+                                    isPrSet = lastPRSetIndex == index
+                                )
+                            }
+                        }
+
+                        Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .border(1.dp, RedL.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        val prev = currentSets.lastOrNull()
+                                        currentSets = currentSets + SetEntry(prev?.greutateKg ?: 0.0, prev?.repetari ?: 0)
+                                        editingSetIndex = -1
+                                    }
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Add, null, tint = RedL, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    strings.addSet.ifBlank { "Add Set" },
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = RedL
+                                )
+                            }
+                        }
+                        // Buton SET DONE — sub „+ Add Set".
+                        Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (currentSets.any { it.greutateKg > 0 || it.repetari > 0 }) RecoveryGreen else RecoveryGreen.copy(alpha = 0.30f))
+                                    .clickable(
+                                        enabled = currentSets.any { it.greutateKg > 0 || it.repetari > 0 },
+                                        onClick = { saveCurrentSets() }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    strings.setDone.uppercase(),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 1.sp,
+                                    color = Color.White
+                                )
+                            }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(14.dp))
                 }
                 item {
-                    OutlinedTextField(
-                        value = noteText,
-                        onValueChange = { noteText = it },
-                        label = { Text(strings.exerciseNotes) },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 2,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = RedC, unfocusedBorderColor = Bdr,
-                            focusedLabelColor = RedC, unfocusedLabelColor = Mut,
-                            cursorColor = RedC, focusedTextColor = Txt, unfocusedTextColor = Txt
-                        ),
-                        shape = RoundedCornerShape(12.dp)
+                    RestTimerCard(
+                        restSeconds = restSeconds,
+                        remainingSeconds = remainingSeconds,
+                        isDark = isDark,
+                        strings = strings,
+                        onStart = { startRestTimer(restSeconds) },
+                        onStop = { stopRestTimer() },
+                        onEditDuration = { showRestDialog = true }
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(20.dp))
                 }
                 item {
-                    ExerciseHistoryCard(
-                        history = history, isLbs = isLbs, isDark = isDark,
-                        onEdit = { editingSet = it },
-                        onDelete = { set -> viewModel.deleteSet(set) { refreshExerciseData() } }
+                    FormTipsCard(
+                        tips = formTipsFor(grupaMusculara),
+                        isDark = isDark,
+                        strings = strings
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(20.dp))
                 }
                 item {
-                    ExerciseStatsCard(stats = stats, volumeSummary = volumeSummary, isLbs = isLbs, isDark = isDark, oneRmTrend = oneRmTrend)
+                    SessionLinkCard(
+                        title = strings.exerciseHistory.ifBlank { "Exercise history" },
+                        description = strings.exerciseHistoryDesc.ifBlank { "Review past sessions and logged sets." },
+                        linkLabel = strings.viewHistory.ifBlank { "View history" },
+                        isDark = isDark,
+                        onClick = { showHistorySheet = true }
+                    )
+                    Spacer(Modifier.height(10.dp))
                 }
+                item {
+                    SessionLinkCard(
+                        title = strings.prAndVolume.ifBlank { "PRs & volume" },
+                        description = strings.prsVolumeDesc.ifBlank { "Track personal records and total training volume." },
+                        linkLabel = strings.viewRecordsVolume.ifBlank { "View records & volume" },
+                        isDark = isDark,
+                        onClick = { showStatsSheet = true }
+                    )
+                }
+                item {
+                    SessionFooter(
+                        text = strings.footerStrength.ifBlank { "Build strength. One set at a time." },
+                        isDark = isDark
+                    )
+                }
+            }
+
+            // UNDO pentru ultimul rând șters: îl pune la loc, la aceeași poziție.
+            undoSet?.let { (removedIndex, removedSet) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(S1)
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "${strings.sets} ${removedIndex + 1}",
+                        fontSize = 12.sp,
+                        color = Mut,
+                        fontFamily = JetBrainsMono
+                    )
+                    Text(
+                        strings.undo,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RedL,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                val safeIndex = removedIndex.coerceIn(0, currentSets.size)
+                                val safeIdx = safeIndex.coerceIn(0, currentSets.size)
+                                currentSets = currentSets.take(safeIdx) + removedSet + currentSets.drop(safeIdx)
+                                undoSet = null
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            // UNDO pentru un set șters din istoric: îl readaugă în DB și recalculează totalul + PR.
+            undoHistorySet?.let { deleted ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(S1)
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "${strings.exerciseHistory} · ${weightLabel(deleted.set.greutateKg, isLbs)} x ${deleted.set.repetari}",
+                        fontSize = 12.sp,
+                        color = Mut,
+                        fontFamily = JetBrainsMono,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        strings.undo,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RedL,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                undoHistorySet = null
+                                viewModel.restoreHistorySet(deleted) { refreshExerciseData() }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            // Bară sticky: doar „Next Exercise" — doar în fluxul „today's workout" (onNextExercise != null).
+            if (onNextExercise != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(if (isDark) Color.Black else Color.White)
+                    .padding(bottom = 72.dp)
+            ) {
+                HorizontalDivider(color = Bdr)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Brush.horizontalGradient(listOf(Ember, EmberDark)))
+                            .clickable {
+                                if (onNextExercise != null) onNextExercise() else onFinishExercise()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = (if (onNextExercise != null) strings.nextExercise else strings.finish).uppercase(),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.6.sp,
+                                color = Color.White
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Icon(
+                                Icons.Default.SkipNext,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            } else {
+            Spacer(Modifier.height(AppConstants.BOTTOM_NAV_PADDING))
+            }
+
+    if (showNotesDialog) {
+        NotesHistoryDialog(
+            noteText = noteText,
+            onNoteChange = { noteText = it },
+            history = history,
+            isLbs = isLbs,
+            strings = strings,
+            onDismiss = { showNotesDialog = false }
+        )
+    }
+
+    if (showRestDialog) {
+        RestDurationDialog(
+            currentSeconds = restSeconds,
+            isDark = isDark,
+            strings = strings,
+            onDismiss = { showRestDialog = false },
+            onConfirm = { seconds ->
+                restSeconds = seconds
+                prefs.setRestDurationSec(seconds)
+                stopRestTimer()
+                showRestDialog = false
+            }
+        )
+    }
+
+    if (showHistorySheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showHistorySheet = false },
+            sheetState = sheetState,
+            containerColor = S1
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp)
+            ) {
+                ExerciseHistoryCard(
+                    history = history,
+                    isLbs = isLbs,
+                    isDark = isDark,
+                    onEdit = { editingSet = it },
+                    onDelete = { set ->
+                        viewModel.deleteHistorySet(set) { snapshot ->
+                            if (snapshot != null) undoHistorySet = snapshot
+                            refreshExerciseData()
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    if (showStatsSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showStatsSheet = false },
+            sheetState = sheetState,
+            containerColor = S1
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp)
+            ) {
+                ExerciseStatsCard(
+                    stats = stats,
+                    volumeSummary = volumeSummary,
+                    isLbs = isLbs,
+                    isDark = isDark,
+                    oneRmTrend = oneRmTrend
+                )
+            }
+        }
+    }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SetLogRow(
+    index: Int,
+    set: SetEntry,
+    isLbs: Boolean,
+    isDark: Boolean,
+    strings: Strings,
+    isEditing: Boolean,
+    onToggleEdit: () -> Unit,
+    onUpdate: (SetEntry) -> Unit,
+    canDelete: Boolean,
+    onDelete: () -> Unit,
+    onDeletedWithUndo: (SetEntry) -> Unit,
+    prevSet: ExercitiuEntity?,
+    prSet: ExercitiuEntity?,
+    showPr: Boolean,
+    savePulseTick: Int,
+    isSavedSet: Boolean,
+    isPrSet: Boolean
+) {
+    val c = sessionColors(isDark)
+    var showSetMenu by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val deleteScale = remember { Animatable(1f) }
+    val deleteAlpha = remember { Animatable(1f) }
+    val weightDisplay = if (isLbs) set.greutateKg * 2.20462 else set.greutateKg
+    val weightStepKg = if (isLbs) 5.0 / 2.20462 else 2.5
+
+    Box {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = deleteScale.value
+                    scaleY = deleteScale.value
+                    alpha = deleteAlpha.value
+                }
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "${index + 1}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.muted,
+                    fontFamily = JetBrainsMono,
+                    modifier = Modifier.width(24.dp),
+                    textAlign = TextAlign.Center
+                )
+
+                if (isEditing) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SetStepper(
+                            label = if (isLbs) "LBS" else "KG",
+                            value = if (set.greutateKg > 0) displayNumber(weightDisplay) else "",
+                            modifier = Modifier.weight(1f),
+                            editable = true,
+                            onValueChange = { raw ->
+                                val parsed = raw.toDoubleOrNull() ?: 0.0
+                                val kg = if (isLbs) parsed / 2.20462 else parsed
+                                onUpdate(set.copy(greutateKg = (kg * 100).roundToInt() / 100.0))
+                            },
+                            onMinus = {
+                                val next = (set.greutateKg - weightStepKg).coerceAtLeast(0.0)
+                                onUpdate(set.copy(greutateKg = (next * 100).roundToInt() / 100.0))
+                            },
+                            onPlus = {
+                                val next = set.greutateKg + weightStepKg
+                                onUpdate(set.copy(greutateKg = (next * 100).roundToInt() / 100.0))
+                            }
+                        )
+                        SetStepper(
+                            label = strings.reps.uppercase(),
+                            value = if (set.repetari > 0) set.repetari.toString() else "",
+                            modifier = Modifier.weight(1f),
+                            editable = true,
+                            onValueChange = { raw ->
+                                onUpdate(set.copy(repetari = (raw.toIntOrNull() ?: 0).coerceAtLeast(0)))
+                            },
+                            onMinus = { onUpdate(set.copy(repetari = (set.repetari - 1).coerceAtLeast(0))) },
+                            onPlus = { onUpdate(set.copy(repetari = set.repetari + 1)) }
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .combinedClickable(
+                                onClick = onToggleEdit,
+                                onLongClick = { showSetMenu = true }
+                            )
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (set.greutateKg > 0) displayNumber(weightDisplay) else "\u2014",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = JetBrainsMono,
+                            color = c.text,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            if (set.repetari > 0) set.repetari.toString() else "\u2014",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = JetBrainsMono,
+                            color = c.text,
+                            modifier = Modifier.weight(0.7f),
+                            textAlign = TextAlign.Center
+                        )
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = strings.edit,
+                            tint = c.muted.copy(alpha = 0.55f),
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+
+                if (canDelete) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isDark) EmberLight.copy(alpha = 0.18f) else DarkRed.copy(alpha = 0.12f))
+                            .border(
+                                1.dp,
+                                if (isDark) EmberLight.copy(alpha = 0.5f) else DarkRed.copy(alpha = 0.35f),
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable {
+                                if (deleteAlpha.value > 0.5f) {
+                                    scope.launch {
+                                        kotlinx.coroutines.coroutineScope {
+                                            launch { deleteScale.animateTo(0.55f, tween(220, easing = FastOutSlowInEasing)) }
+                                            launch { deleteAlpha.animateTo(0f, tween(220, easing = FastOutSlowInEasing)) }
+                                        }
+                                        onDeletedWithUndo(set)
+                                        onDelete()
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = null,
+                            tint = if (isDark) EmberLight else DarkRed,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.padding(start = 34.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (set.setType != SetTypes.WORKING || set.rpe > 0) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Ember.copy(alpha = 0.14f))
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            setTypeLabel(set.setType, strings).uppercase().take(6),
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = c.accentText,
+                            maxLines = 1
+                        )
+                        if (set.rpe > 0) {
+                            Text(
+                                " ${strings.rpeLabel}${set.rpe}",
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = c.accentText,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+                if (prevSet != null) {
+                    Text(
+                        "${strings.lastTime} ${setRefLabel(prevSet, isLbs)}",
+                        fontSize = 11.sp,
+                        color = c.muted,
+                        maxLines = 1
+                    )
+                }
+                if (prevSet != null && showPr && prSet != null) {
+                    Text("  ·  ", fontSize = 11.sp, color = c.muted.copy(alpha = 0.6f))
+                }
+                if (showPr && prSet != null) {
+                    Icon(
+                        painterResource(R.drawable.trophy_star),
+                        contentDescription = null,
+                        modifier = Modifier.size(10.dp)
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        "PR ${setRefLabel(prSet, isLbs)}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = RecoveryYellow,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        if (isSavedSet && savePulseTick > 0) {
+            ConfettiBurst(
+                trigger = savePulseTick,
+                isDark = isDark,
+                isPR = isPrSet,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+
+        DropdownMenu(
+            expanded = showSetMenu,
+            onDismissRequest = { showSetMenu = false },
+            containerColor = c.card
+        ) {
+            SetTypes.ALL.forEach { type ->
+                DropdownMenuItem(
+                    text = { Text(setTypeLabel(type, strings), fontSize = 13.sp, color = c.text) },
+                    trailingIcon = if (set.setType == type) {
+                        { Icon(Icons.Default.Check, null, tint = c.accentText, modifier = Modifier.size(16.dp)) }
+                    } else null,
+                    onClick = {
+                        onUpdate(set.copy(setType = type))
+                        showSetMenu = false
+                    }
+                )
+            }
+            HorizontalDivider(color = c.border)
+            listOf(0, 6, 7, 8, 9, 10).forEach { value ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (value == 0) "${strings.rpeLabel} \u2014"
+                            else "${strings.rpeLabel} $value",
+                            fontSize = 13.sp,
+                            fontWeight = if (set.rpe == value) FontWeight.Bold else FontWeight.Normal,
+                            color = if (set.rpe == value) c.accentText else c.text
+                        )
+                    },
+                    onClick = {
+                        onUpdate(set.copy(rpe = value))
+                        showSetMenu = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ExerciseBottomBar(
+    setSummary: String,
+    livePr: Boolean,
+    canSave: Boolean,
+    restSeconds: Int,
+    remainingSeconds: Int,
+    isDark: Boolean,
+    strings: Strings,
+    onSetDone: () -> Unit,
+    onPreset: (Int) -> Unit,
+    onResetTimer: () -> Unit,
+    onToggleTimer: () -> Unit,
+    onOpenNotes: () -> Unit
+) {
+    val Bg = if (isDark) DarkBackground else LightBackground
+    val S1 = if (isDark) DarkCard else Color.White
+    // DimTextLight e aproape transparent pe fundal deschis — etichetele barei trebuie citibile.
+    val Dim = if (isDark) DimTextDark else LightTextSecondary
+    val Bdr = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+    val running = remainingSeconds > 0
+    val progress = if (restSeconds > 0) remainingSeconds.toFloat() / restSeconds else 0f
+    val shown = if (running) remainingSeconds else restSeconds
+    val timeText = "${shown / 60}:${(shown % 60).toString().padStart(2, '0')}"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Bg)
+            // Bara de navigație a aplicației e desenată peste conținut — lăsăm locul ei sub butoane.
+            .padding(bottom = AppConstants.BOTTOM_NAV_PADDING)
+    ) {
+        HorizontalDivider(color = Bdr)
+        // Presetele de pauză nu mai au rând propriu: stau într-un meniu care apare
+        // la apăsare lungă pe butonul de pauză. Tap simplu rămâne start/stop.
+        var showPresets by remember { mutableStateOf(false) }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Acțiunea principală: închide setul curent.
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (canSave) RecoveryGreen else RecoveryGreen.copy(alpha = 0.30f))
+                    .border(
+                        width = if (livePr) 2.dp else 0.dp,
+                        color = if (livePr) GoldPR else Color.Transparent,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    .clickable(enabled = canSave, onClick = onSetDone),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (livePr) {
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                painterResource(R.drawable.trophy_star),
+                                contentDescription = null,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        Text(
+                            strings.setDone.uppercase(),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.sp,
+                            color = Color.White
+                        )
+                    }
+                    if (setSummary.isNotBlank()) {
+                        Text(
+                            setSummary,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = JetBrainsMono,
+                            color = if (livePr) GoldPR else Color.White.copy(alpha = 0.88f)
+                        )
+                    }
+                }
+            }
+            // Pauză: inel + timp (adică și presetul activ). Tap = start/stop, apăsare lungă = presete.
+            Box {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(S1)
+                    .border(1.dp, Bdr, RoundedCornerShape(14.dp))
+                    .combinedClickable(onClick = onToggleTimer, onLongClick = { showPresets = true }),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(Modifier.fillMaxSize().padding(5.dp)) {
+                    val stroke = 2.5.dp.toPx()
+                    val inset = stroke / 2f
+                    drawArc(
+                        color = TrackSubtle,
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        style = Stroke(stroke, cap = StrokeCap.Round)
+                    )
+                    if (progress > 0f) {
+                        drawArc(
+                            color = Ember,
+                            startAngle = -90f,
+                            sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                            useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = Size(size.width - stroke, size.height - stroke),
+                            style = Stroke(stroke, cap = StrokeCap.Round)
+                        )
+                    }
+                }
+                Text(
+                    timeText,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = JetBrainsMono,
+                    color = if (running) EmberLight else Dim
+                )
+            }
+            DropdownMenu(
+                expanded = showPresets,
+                onDismissRequest = { showPresets = false },
+                containerColor = S1
+            ) {
+                listOf(60, 90, 120, 180).forEach { sec ->
+                    val selected = sec == restSeconds
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}",
+                                fontFamily = JetBrainsMono,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (selected) EmberLight else textColor()
+                            )
+                        },
+                        trailingIcon = if (selected) {
+                            { Icon(Icons.Default.Check, null, tint = EmberLight, modifier = Modifier.size(16.dp)) }
+                        } else null,
+                        onClick = {
+                            onPreset(sec)
+                            showPresets = false
+                        }
+                    )
+                }
+                if (running) {
+                    HorizontalDivider(color = Bdr)
+                    DropdownMenuItem(
+                        text = { Text(strings.reset, fontSize = 13.sp, color = Dim) },
+                        leadingIcon = { Icon(Icons.Default.Replay, null, tint = Dim, modifier = Modifier.size(16.dp)) },
+                        onClick = {
+                            onResetTimer()
+                            showPresets = false
+                        }
+                    )
+                }
+            }
+            }
+            // Notiță + istoric rapid.
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(S1)
+                    .border(1.dp, Bdr, RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenNotes),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.Edit, null, tint = Dim, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        strings.notes,
+                        fontSize = 7.sp,
+                        color = Dim,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotesHistoryDialog(
+    noteText: String,
+    onNoteChange: (String) -> Unit,
+    history: List<ExerciseWithDate>,
+    isLbs: Boolean,
+    strings: Strings,
+    onDismiss: () -> Unit
+) {
+    val dateFmt = remember { SimpleDateFormat("dd MMM", Locale.getDefault()) }
+    val visible = remember(history) { history.sortedByDescending { it.antrenamentData }.take(5) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = if (isSystemInDarkTheme()) DarkCard else Color.White,
+        titleContentColor = textColor(),
+        textContentColor = secondaryTextColor(),
+        title = { Text(strings.exerciseNotes) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = noteText,
+                    onValueChange = onNoteChange,
+                    label = { Text(strings.notes) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Text(
+                    strings.exerciseHistory,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = secondaryTextColor(),
+                    letterSpacing = 0.5.sp
+                )
+                if (visible.isEmpty()) {
+                    Text(strings.noSavedSetsYet, fontSize = 12.sp, color = secondaryTextColor())
+                } else {
+                    visible.forEach { entry ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                setRefLabel(entry.exercise, isLbs),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = JetBrainsMono,
+                                color = textColor(),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                dateFmt.format(java.util.Date(entry.antrenamentData)),
+                                fontSize = 11.sp,
+                                color = secondaryTextColor()
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(strings.ok, color = accentColor(), fontWeight = FontWeight.Bold)
+            }
+        }
+    )
+}
+
+/** Eticheta localizată a tipului de serie ("working"/"drop"/...). */
+private fun setTypeLabel(type: String, strings: Strings): String = when (type) {
+    SetTypes.WARMUP -> strings.setTypeWarmup
+    SetTypes.DROP -> strings.setTypeDrop
+    SetTypes.AMRAP -> strings.setTypeAmrap
+    SetTypes.PAUSED -> strings.setTypePaused
+    SetTypes.TEMPO -> strings.setTypeTempo
+    else -> strings.setTypeWorking
+}
+
+/** 82.5 -> "82.5", 80.0 -> "80" */
+private fun displayNumber(value: Double): String =
+    if (value == value.toLong().toDouble()) value.toLong().toString()
+    else String.format(Locale.ROOT, "%.1f", value)
+
+/** Referință compactă pentru o serie din istoric: "60×8". */
+private fun setRefLabel(set: ExercitiuEntity, isLbs: Boolean): String {
+    val weight = if (isLbs) set.greutateKg * 2.20462 else set.greutateKg
+    return "${displayNumber(weight)}×${set.repetari}"
+}
+
+/** Aceeași referință pentru setul curent (încă nesalvat), afișată în bara de jos. */
+private fun setRefLabel(set: SetEntry, isLbs: Boolean): String {
+    val weight = if (isLbs) set.greutateKg * 2.20462 else set.greutateKg
+    return "${displayNumber(weight)}×${set.repetari}"
+}
+
+/** Ultima serie din altă zi per poziție de set + ultima serie și PR-ul exercițiului. */
+private data class PastPerformance(
+    val byIndex: Map<Int, ExercitiuEntity>,
+    val last: ExercitiuEntity?,
+    val pr: ExercitiuEntity?
+)
+
+@Composable
+private fun SetStepper(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    editable: Boolean = false,
+    onValueChange: ((String) -> Unit)? = null,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit
+) {
+    val S2 = if (isSystemInDarkTheme()) DarkCard else SurfaceMutedLight
+    val Dim = secondaryTextColor()
+    Column(modifier = modifier) {
+        Text(
+            label,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            color = Dim,
+            letterSpacing = 0.8.sp,
+            maxLines = 1
+        )
+        Spacer(Modifier.height(3.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(9.dp))
+                .background(S2),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onMinus),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Remove, null, tint = Dim, modifier = Modifier.size(13.dp))
+            }
+            if (editable && onValueChange != null) {
+                var text by remember { mutableStateOf(value) }
+                // Stepperele schimbă valoarea din afară; sincronizăm doar când diferă
+                // numeric, ca un punct zecimal în curs de tastare să nu fie șters.
+                LaunchedEffect(value) {
+                    val external = value.toDoubleOrNull() ?: 0.0
+                    val local = text.toDoubleOrNull() ?: 0.0
+                    if (external != local) text = value
+                }
+                BasicTextField(
+                    value = text,
+                    onValueChange = { raw ->
+                        val cleaned = raw.replace(',', '.').filter { it.isDigit() || it == '.' }
+                        text = cleaned
+                        onValueChange(cleaned)
+                    },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        textAlign = TextAlign.Center,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = JetBrainsMono,
+                        color = textColor()
+                    ),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    decorationBox = { inner ->
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (text.isEmpty()) {
+                                Text(
+                                    "0",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = JetBrainsMono,
+                                    color = secondaryTextColor().copy(alpha = 0.45f)
+                                )
+                            }
+                            inner()
+                        }
+                    }
+                )
+            } else {
+                Text(
+                    value,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = JetBrainsMono,
+                    color = textColor(),
+                    maxLines = 1
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onPlus),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Add, null, tint = Dim, modifier = Modifier.size(13.dp))
             }
         }
     }
@@ -1371,7 +2302,7 @@ private fun vibratePhone(context: android.content.Context) {
 @Composable
 fun ExerciseStatsCard(stats: ExerciseStats, volumeSummary: VolumeSummary, isLbs: Boolean = false, isDark: Boolean = false, oneRmTrend: List<Pair<Long, Double>> = emptyList()) {
     val strings = LanguageManager.getStrings(LocalContext.current)
-    val cardBg = if (isDark) Color(0xFF0D0D0D) else Color(0xFFFFFFFF)
+    val cardBg = if (isDark) DarkCard else Color.White
     val cardBorder = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
     Column(
         modifier = Modifier
@@ -1381,7 +2312,7 @@ fun ExerciseStatsCard(stats: ExerciseStats, volumeSummary: VolumeSummary, isLbs:
             .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
             .padding(22.dp)
     ) {
-        Text(strings.prAndVolume, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = secondaryTextColor(), letterSpacing = 0.5.sp)
+        Text(strings.prAndVolume, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryTextColor(), letterSpacing = 0.5.sp)
         Spacer(modifier = Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatPill(strings.maxWeight, weightLabel(stats.maxGreutate, isLbs), Modifier.weight(1f), isDark)
@@ -1400,7 +2331,7 @@ fun ExerciseStatsCard(stats: ExerciseStats, volumeSummary: VolumeSummary, isLbs:
             Spacer(modifier = Modifier.height(14.dp))
             val best1rm = trendPoints.maxOf { it.second }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(strings.estimatedOneRm, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = secondaryTextColor(), letterSpacing = 0.5.sp)
+                Text(strings.estimatedOneRm, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryTextColor(), letterSpacing = 0.5.sp)
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
                     weightLabel(best1rm, isLbs),
@@ -1431,7 +2362,7 @@ fun ExerciseStatsCard(stats: ExerciseStats, volumeSummary: VolumeSummary, isLbs:
 
 @Composable
 fun StatPill(label: String, value: String, modifier: Modifier = Modifier, isDark: Boolean = false) {
-    val pillBg = if (isDark) Color(0xFF1A1A1A) else Color(0xFFF5F5F5)
+    val pillBg = if (isDark) DarkCard else SurfaceMutedLight
     val pillBorder = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
     Column(
         modifier = modifier
@@ -1441,7 +2372,7 @@ fun StatPill(label: String, value: String, modifier: Modifier = Modifier, isDark
             .padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(label, color = secondaryTextColor(), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = secondaryTextColor(), fontSize = 12.sp, fontWeight = FontWeight.Medium)
         Text(value, color = textColor(), fontWeight = FontWeight.Bold, fontSize = 13.sp, fontFamily = JetBrainsMono)
     }
 }
@@ -1451,7 +2382,7 @@ fun StatPill(label: String, value: String, modifier: Modifier = Modifier, isDark
 // ============================================
 @Composable
 fun ExerciseHistoryCard(
-    history: List<ExercitiuEntity>,
+    history: List<ExerciseWithDate>,
     isLbs: Boolean = false,
     isDark: Boolean = false,
     onEdit: (ExercitiuEntity) -> Unit,
@@ -1459,9 +2390,22 @@ fun ExerciseHistoryCard(
 ) {
     val strings = LanguageManager.getStrings(LocalContext.current)
     // Iconițele DarkRed (#6D0122) sunt invizibile pe fundalul închis → roșu deschis în dark mode
-    val cardBg = if (isDark) Color(0xFF0D0D0D) else Color(0xFFFFFFFF)
+    val cardBg = if (isDark) DarkCard else Color.White
     val cardBorder = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
     val deleteTint = if (isDark) EmberLight else DarkRed
+    // Filtru interval: null = tot, altfel ultimele N zile. Sortare descrescătoare după dată.
+    var rangeDays by remember { mutableIntStateOf(0) }
+    // Cardul pornește colapsat (ultimele serii), se extinde la tap pe antet.
+    var expanded by remember { mutableStateOf(false) }
+    val collapsedCount = 3
+    val now = System.currentTimeMillis()
+    val dayMs = 24L * 60 * 60 * 1000
+    val visible = remember(history, rangeDays, now) {
+        history
+            .filter { rangeDays <= 0 || it.antrenamentData >= now - rangeDays * dayMs }
+            .sortedByDescending { it.antrenamentData }
+    }
+    val dateFmt = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1470,12 +2414,66 @@ fun ExerciseHistoryCard(
             .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
             .padding(22.dp)
     ) {
-        Text(strings.exerciseHistory, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = secondaryTextColor(), letterSpacing = 0.5.sp)
+        // Antet apăsabil: colapsează / extinde istoricul.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { expanded = !expanded }
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(strings.exerciseHistory, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryTextColor(), letterSpacing = 0.5.sp)
+            Spacer(Modifier.weight(1f))
+            if (!expanded && visible.size > collapsedCount) {
+                Text(
+                    "+${visible.size - collapsedCount}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = secondaryTextColor()
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Icon(
+                if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = secondaryTextColor(),
+                modifier = Modifier.size(20.dp)
+            )
+        }
         Spacer(modifier = Modifier.height(8.dp))
-        if (history.isEmpty()) {
+        // Filtrele de interval apar doar când istoricul e extins.
+        if (expanded) {
+        // Chips filtru interval
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val options = listOf(
+                0 to strings.historyAll.ifBlank { "Toate" },
+                7 to strings.historyLast7.ifBlank { "7 zile" },
+                30 to strings.historyLast30.ifBlank { "30 zile" },
+                90 to strings.historyLast90.ifBlank { "90 zile" }
+            )
+            options.forEach { (days, label) ->
+                val sel = rangeDays == days
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (sel) accentColor().copy(alpha = 0.15f) else Color.Transparent)
+                        .border(1.dp, if (sel) accentColor() else secondaryTextColor().copy(alpha = 0.3f), RoundedCornerShape(50))
+                        .clickable { rangeDays = days }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, color = if (sel) accentColor() else secondaryTextColor())
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        }
+        if (visible.isEmpty()) {
             Text(strings.noSavedSetsYet, color = secondaryTextColor(), fontSize = 13.sp)
         } else {
-            history.take(8).forEach { set ->
+            (if (expanded) visible.take(20) else visible.take(collapsedCount)).forEach { item ->
+                val set = item.exercise
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1489,7 +2487,7 @@ fun ExerciseHistoryCard(
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            "Set ${set.setIndex + 1}  (${set.numeExercitiu})",
+                            "Set ${set.setIndex + 1} · ${dateFmt.format(java.util.Date(item.antrenamentData))}",
                             color = secondaryTextColor(),
                             fontSize = 12.sp,
                             maxLines = 1,
@@ -1527,7 +2525,7 @@ fun EditSetDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = if (isSystemInDarkTheme()) Color(0xFF0D0D0D) else Color(0xFFFFFFFF),
+        containerColor = if (isSystemInDarkTheme()) DarkCard else Color.White,
         titleContentColor = textColor(),
         textContentColor = secondaryTextColor(),
         title = { Text(strings.editSet) },
@@ -1563,7 +2561,9 @@ fun EditSetDialog(
                     set.copy(
                         greutateKg = kgVal,
                         repetari = repsText.toIntOrNull() ?: set.repetari,
-                        notes = noteText
+                        notes = noteText,
+                        // createdAt se păstrează (copy), updatedAt marchează editarea
+                        updatedAt = System.currentTimeMillis()
                     )
                 )
             }) {
@@ -1604,8 +2604,8 @@ fun DailyActivityCard(
     if (showSetGoalDialog) {
         androidx.compose.ui.window.Dialog(onDismissRequest = { showSetGoalDialog = false }) {
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF1E1E1E),
+                shape = RoundedCornerShape(8.dp),
+                color = DarkCard,
                 tonalElevation = 6.dp
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
@@ -1613,12 +2613,12 @@ fun DailyActivityCard(
                         strings.setStepGoal,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFF5F3EE)
+                        color = TextWarmWhiteSoft
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
                         strings.enterDailyStepGoal,
-                        color = Color(0xFFB0B0B0),
+                        color = TextGrayLight,
                         fontSize = 14.sp,
                         lineHeight = 20.sp
                     )
@@ -1658,11 +2658,11 @@ fun DailyActivityCard(
                                     showSetGoalDialog = false
                                 }
                             },
-                            modifier = Modifier.background(RedButtonGradient, RoundedCornerShape(10.dp)),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                            modifier = Modifier.background(PearlButtonGradient, RoundedCornerShape(10.dp)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = PearlButtonTextColor),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text(strings.save, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(strings.save, color = PearlButtonTextColor, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -1670,10 +2670,13 @@ fun DailyActivityCard(
         }
     }
 
-    // Culori: roșu = pași, verde = timp activ, albastru = calorii
-    val calColor = Color(0xFF0A84FF)
-    val timeColor = Color(0xFF34C759)
-    val stepsColor = Color(0xFFFF3B30)
+    // Monocrom: un accent pentru seria principală, două trepte de neutru pentru rest.
+    // Ordinea se citește din poziția inelului (exterior → interior), nu din nuanță.
+    val ink = Kinetic.colors(isDark).t1
+    val calColor = ink.copy(alpha = 0.30f)
+    // Timpul activ are culoarea semantică „live" din tokens (verde), statică.
+    val timeColor = com.example.kinetic.ui.theme.Kinetic.colors(isDark).live
+    val stepsColor = Kinetic.colors(isDark).accent
 
     val calProgress by animateFloatAsState(
         targetValue = (todayCalories.toFloat() / calorieGoal.coerceAtLeast(1)).coerceIn(0f, 1f),
@@ -1693,9 +2696,9 @@ fun DailyActivityCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.cardColors(containerColor = cardBg),
-        border = BorderStroke(1.dp, if (isDark) Color(0x0FFFFFFF) else Color(0x14000000))
+        border = BorderStroke(1.dp, if (isDark) BorderFaintDark else BorderFaintLight)
     ) {
         Row(
             modifier = Modifier
@@ -1796,6 +2799,7 @@ private fun DailyMetricRow(
     onSetGoal: (() -> Unit)? = null
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
+        // Punct static, în culoarea seriei — fără puls „live".
         Box(
             modifier = Modifier
                 .size(9.dp)
@@ -1806,7 +2810,7 @@ private fun DailyMetricRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
-                fontSize = 9.sp,
+                fontSize = 12.sp,
                 letterSpacing = 1.2.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = textSecondary
@@ -1827,7 +2831,7 @@ private fun DailyMetricRow(
                     Spacer(Modifier.width(3.dp))
                     Text(
                         text = unit,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = textSecondary,
                         modifier = Modifier.padding(bottom = 2.dp)
                     )
@@ -1843,14 +2847,14 @@ private fun DailyMetricRow(
                     Spacer(Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .background(color.copy(alpha = 0.12f))
-                            .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                            .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
                             .clickable { onSetGoal() }
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(goalLabel, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = color)
+                        Text(goalLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = color)
                     }
                 }
             }
@@ -1877,7 +2881,7 @@ fun PageTitle(title: String, modifier: Modifier = Modifier) {
     ) {
         Box(
             modifier = Modifier
-                .border(2.dp, Color.Red, RoundedCornerShape(24.dp))
+                .border(2.dp, Color.Red, RoundedCornerShape(8.dp))
                 .padding(horizontal = 32.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -1902,16 +2906,20 @@ private fun StatItem(label: String, value: String, unit: String, accent: Color) 
         Text(
             text = value,
             fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
+            fontFamily = JetBrainsMono,
             color = accent
         )
         if (unit.isNotBlank()) {
-            Text(text = unit, fontSize = 11.sp, color = secondaryTextColor())
+            Text(text = unit.uppercase(), fontSize = 12.sp, fontFamily = JetBrainsMono, letterSpacing = 1.sp, color = secondaryTextColor())
         }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = label,
-            fontSize = 11.sp,
+            text = label.uppercase(),
+            fontSize = 12.sp,
+            fontFamily = JetBrainsMono,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 1.sp,
             color = secondaryTextColor()
         )
     }

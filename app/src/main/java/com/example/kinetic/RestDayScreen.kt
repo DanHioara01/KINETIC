@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,7 +19,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.components.AppGlassCard
 import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.theme.AppPalette
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.*
@@ -59,7 +58,8 @@ fun RestDayScreen(
     strings: Strings,
     userId: String,
     recoveryMap: Map<String, Double>,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onMenuClick: () -> Unit = {}
 ) {
     val p = appPalette(isDark)
     val context = LocalContext.current
@@ -78,10 +78,12 @@ fun RestDayScreen(
     var showDeloadSetup by remember { mutableStateOf(false) }
     var deloadReductions by remember { mutableStateOf<List<DeloadExerciseReduction>>(emptyList()) }
     var showWhyDeload by remember { mutableStateOf(false) }
-    var showRecoveryGuide by remember { mutableStateOf<RestActivity?>(null) }
     var avgRecoveryPct by remember { mutableIntStateOf(100) }
     var tiredCount by remember { mutableIntStateOf(0) }
     var weeklyVolumes by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+
+    // Hub-ul Rest & Deload: HUB (prima pagină) + sub-ecrane
+    var restView by remember { mutableStateOf(RestHubView.HUB) }
 
     // Options for the deload setup dialog
     var deloadDurationWeeks by remember { mutableIntStateOf(1) }
@@ -109,21 +111,6 @@ fun RestDayScreen(
         }
     }
 
-    fun getTargetedActivities(): List<RestActivity> {
-        val tiredMuscles = getMusclesNeedingRest().map { it.first }
-        if (tiredMuscles.isEmpty()) return stretchingExercises
-
-        val sorted = stretchingExercises.map { activity ->
-            val relevance = when {
-                activity.targetedGroups.isEmpty() && (activity.category == "stretching" || activity.category == "foam") -> tiredMuscles.size
-                activity.targetedGroups.isNotEmpty() -> activity.targetedGroups.count { it in tiredMuscles }
-                else -> 0
-            }
-            activity to relevance
-        }.sortedByDescending { it.second }
-
-        return sorted.map { it.first }
-    }
 
     LaunchedEffect(userId) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -158,62 +145,15 @@ fun RestDayScreen(
         }
     }
 
-    BackHandler { onBack() }
-
-    if (showRecoveryGuide != null) {
-        val activity = showRecoveryGuide!!
-        AlertDialog(
-            onDismissRequest = { showRecoveryGuide = null },
-            containerColor = p.bg,
-            titleContentColor = p.tp,
-            title = { Text(activity.name, fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (activity.iconRes != null) {
-                            Icon(painterResource(activity.iconRes), contentDescription = null, tint = p.ac, modifier = Modifier.size(20.dp))
-                        } else {
-                            Icon(activity.icon, contentDescription = null, tint = p.ac, modifier = Modifier.size(20.dp))
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text(activity.duration, fontSize = 13.sp, color = p.ac, fontWeight = FontWeight.SemiBold)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(activity.description, fontSize = 13.sp, color = p.ts, lineHeight = 18.sp)
-                    if (activity.targetedGroups.isNotEmpty()) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(strings.recoveryTargeted.uppercase(), fontSize = 10.sp, letterSpacing = 1.sp, color = p.ac, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(6.dp))
-                        activity.targetedGroups.forEach { group ->
-                            val level = recoveryMap[group] ?: 0.0
-                            val color = getRecoveryColor(level)
-                            Row(
-                                modifier = Modifier.padding(vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(modifier = Modifier.size(8.dp).background(color, CircleShape))
-                                Spacer(Modifier.width(8.dp))
-                                Text(LanguageManager.translateMuscleGroup(group, strings), fontSize = 12.sp, color = p.tp)
-                                Spacer(Modifier.width(4.dp))
-                                val pct = ((1.0 - level) * 100).toInt().coerceIn(0, 100)
-                                Text("($pct%)", fontSize = 10.sp, color = p.ts, fontFamily = JetBrainsMono)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showRecoveryGuide = null }) {
-                    Text(strings.confirm, color = p.ac)
-                }
-            }
-        )
+    val handleRestBack: () -> Unit = {
+        if (restView == RestHubView.HUB) onBack() else restView = RestHubView.HUB
     }
+    BackHandler { handleRestBack() }
 
     if (showWhyDeload) {
         AlertDialog(
             onDismissRequest = { showWhyDeload = false },
-            containerColor = p.bg,
+            containerColor = p.card,
             titleContentColor = p.tp,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -263,7 +203,7 @@ fun RestDayScreen(
         }
         AlertDialog(
             onDismissRequest = { showDeloadSetup = false },
-            containerColor = p.bg,
+            containerColor = p.card,
             titleContentColor = p.tp,
             title = { Text(strings.deloadPreview, fontWeight = FontWeight.Bold) },
             text = {
@@ -272,38 +212,38 @@ fun RestDayScreen(
                     Spacer(Modifier.height(10.dp))
 
                     // Duration selector
-                    Text(strings.deloadDuration.uppercase(), fontSize = 10.sp, letterSpacing = 1.sp, color = p.ac, fontWeight = FontWeight.Bold)
+                    Text(strings.deloadDuration.uppercase(), fontSize = 12.sp, letterSpacing = 1.sp, color = p.ac, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(1 to strings.deload1Week, 2 to strings.deload2Weeks).forEach { (weeks, label) ->
                             FilterChip(
                                 selected = deloadDurationWeeks == weeks,
                                 onClick = { deloadDurationWeeks = weeks },
-                                label = { Text(label, fontSize = 11.sp) },
+                                label = { Text(label, fontSize = 12.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = p.ac.copy(alpha = 0.15f),
                                     selectedLabelColor = p.ac
                                 ),
-                                shape = RoundedCornerShape(20.dp)
+                                shape = RoundedCornerShape(8.dp)
                             )
                         }
                     }
                     Spacer(Modifier.height(10.dp))
 
                     // Reduction factor selector
-                    Text(strings.deloadReduction.uppercase(), fontSize = 10.sp, letterSpacing = 1.sp, color = p.ac, fontWeight = FontWeight.Bold)
+                    Text(strings.deloadReduction.uppercase(), fontSize = 12.sp, letterSpacing = 1.sp, color = p.ac, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(30, 35, 40).forEach { pct ->
                             FilterChip(
                                 selected = deloadFactorPct == pct,
                                 onClick = { deloadFactorPct = pct },
-                                label = { Text("-$pct%", fontSize = 11.sp) },
+                                label = { Text("-$pct%", fontSize = 12.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = p.ac.copy(alpha = 0.15f),
                                     selectedLabelColor = p.ac
                                 ),
-                                shape = RoundedCornerShape(20.dp)
+                                shape = RoundedCornerShape(8.dp)
                             )
                         }
                     }
@@ -316,7 +256,7 @@ fun RestDayScreen(
                     } else {
                         Text(
                             "${strings.mostTrained}: ${deloadReductions.size} ${strings.exercises}",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = p.ts,
                             fontWeight = FontWeight.Medium
                         )
@@ -340,19 +280,19 @@ fun RestDayScreen(
                                                     shape = RoundedCornerShape(4.dp),
                                                     color = RecoveryOrange.copy(alpha = 0.15f)
                                                 ) {
-                                                    Text(strings.deloadCompound, fontSize = 9.sp, color = RecoveryOrange, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                                    Text(strings.deloadCompound, fontSize = 12.sp, color = RecoveryOrange, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                                 }
                                             }
                                         }
                                         Spacer(Modifier.height(6.dp))
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Column {
-                                                Text(strings.deloadNormalValue, fontSize = 10.sp, color = p.ts)
+                                                Text(strings.deloadNormalValue, fontSize = 12.sp, color = p.ts)
                                                 Text("${String.format(Locale.getDefault(), "%.1f", reduction.originalWeight)} kg x ${reduction.originalSets}", fontSize = 12.sp, color = p.ts, fontFamily = JetBrainsMono)
                                             }
                                             Icon(Icons.Default.ArrowForward, contentDescription = null, tint = p.ac, modifier = Modifier.size(16.dp).align(Alignment.CenterVertically))
                                             Column(horizontalAlignment = Alignment.End) {
-                                                Text(strings.deloadNewValue, fontSize = 10.sp, color = RecoveryGreen)
+                                                Text(strings.deloadNewValue, fontSize = 12.sp, color = RecoveryGreen)
                                                 Text("${String.format(Locale.getDefault(), "%.1f", reduction.newWeight)} kg x ${reduction.newSets}", fontSize = 12.sp, color = RecoveryGreen, fontWeight = FontWeight.Bold, fontFamily = JetBrainsMono)
                                             }
                                         }
@@ -392,8 +332,8 @@ fun RestDayScreen(
                         }
                         showDeloadSetup = false
                     },
-                    modifier = Modifier.background(RedButtonGradient, RoundedCornerShape(10.dp)),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                    modifier = Modifier.background(buttonBg(isDark), RoundedCornerShape(10.dp)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -416,8 +356,8 @@ fun RestDayScreen(
         val initialDate = editing?.date ?: System.currentTimeMillis()
         val dateState = rememberDatePickerState(initialSelectedDateMillis = localToUtcMillis(initialDate))
 
-        val dialogContainer = if (isDark) Color(0xFF1E1E1E) else Color.White
-        val dialogText = if (isDark) Color(0xFFF0F0F5) else LightTextPrimary
+        val dialogContainer = p.card
+        val dialogText = p.tp
 
         BasicAlertDialog(
             onDismissRequest = { showScheduleDialog = false; editingRestDay = null },
@@ -445,7 +385,7 @@ fun RestDayScreen(
                                 FilterChip(
                                     selected = selectedType == type,
                                     onClick = { selectedType = type },
-                                    label = { Text(label, fontSize = 11.sp, color = if (selectedType == type) p.ac else dialogText) },
+                                    label = { Text(label, fontSize = 12.sp, color = if (selectedType == type) p.ac else dialogText) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         containerColor = Color.Transparent,
                                         selectedContainerColor = p.ac.copy(alpha = 0.15f),
@@ -454,7 +394,7 @@ fun RestDayScreen(
                                         disabledLabelColor = dialogText,
                                         disabledContainerColor = Color.Transparent
                                     ),
-                                    shape = RoundedCornerShape(20.dp)
+                                    shape = RoundedCornerShape(8.dp)
                                 )
                             }
                         }
@@ -549,12 +489,56 @@ fun RestDayScreen(
     }
 
     Scaffold(
-        containerColor = p.bg,
-        topBar = {
-            KineticAppBar(onBack = onBack)
-        }
+        containerColor = Color.Transparent
     ) { paddingValues ->
-        LazyColumn(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            InPageTopActions(onBack = handleRestBack, onMenuClick = onMenuClick)
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+        when (restView) {
+            RestHubView.HUB -> RestHubContent(
+                p = p,
+                strings = strings,
+                userId = userId,
+                tiredCount = tiredCount,
+                avgRecoveryPct = avgRecoveryPct,
+                deloadActive = activeDeload != null,
+                nextRestDay = nextRestDay?.date,
+                modifier = Modifier.padding(paddingValues),
+                onOpen = { restView = it }
+            )
+            RestHubView.BREATHE -> RestBreatheScreen(
+                isDark = isDark,
+                strings = strings,
+                userId = userId,
+                modifier = Modifier.padding(paddingValues)
+            )
+            RestHubView.YOGA -> RestSessionScreen(
+                isDark = isDark,
+                strings = strings,
+                userId = userId,
+                session = RestSessions.yoga(strings),
+                onBack = { restView = RestHubView.HUB },
+                modifier = Modifier.padding(paddingValues)
+            )
+            RestHubView.STRETCH -> RestSessionScreen(
+                isDark = isDark,
+                strings = strings,
+                userId = userId,
+                session = RestSessions.stretch(strings),
+                onBack = { restView = RestHubView.HUB },
+                modifier = Modifier.padding(paddingValues)
+            )
+            RestHubView.SLEEP -> RestSleepScreen(
+                isDark = isDark,
+                strings = strings,
+                userId = userId,
+                modifier = Modifier.padding(paddingValues)
+            )
+            RestHubView.PLAN -> LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
@@ -583,10 +567,10 @@ fun RestDayScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(strings.recoveryInfo.uppercase(), fontSize = 11.sp, letterSpacing = 2.sp, color = p.ac, fontWeight = FontWeight.Bold)
+                            Text(strings.recoveryInfo.uppercase(), fontSize = 12.sp, letterSpacing = 2.sp, color = p.ac, fontWeight = FontWeight.Bold)
                             if (isDeloadActive) {
                                 Surface(shape = RoundedCornerShape(4.dp), color = RecoveryOrange.copy(alpha = 0.15f)) {
-                                    Text(strings.deloadActive, fontSize = 9.sp, color = RecoveryOrange, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                                    Text(strings.deloadActive, fontSize = 12.sp, color = RecoveryOrange, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                                 }
                             }
                         }
@@ -656,7 +640,7 @@ fun RestDayScreen(
                                         tiredCount >= 3 -> "${strings.activeRecovery} — ${strings.weeksSinceLastDeload}: $weeksSinceDeload"
                                         else -> "${strings.allGood} — ${strings.avgRecovery}: $avgRecoveryPct%"
                                     },
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     color = p.ts
                                 )
                             }
@@ -676,11 +660,11 @@ fun RestDayScreen(
                                     ((1.0 - thisWeek / lastWeek) * 100).toInt().coerceIn(0, 100)
                                 } else 0
                                 Column {
-                                    Text(strings.volumeLabel.uppercase(), fontSize = 10.sp, letterSpacing = 1.sp, color = p.ts, fontWeight = FontWeight.SemiBold)
+                                    Text(strings.volumeLabel.uppercase(), fontSize = 12.sp, letterSpacing = 1.sp, color = p.ts, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(4.dp))
                                     Text(
                                         "${strings.thisWeek}: ${String.format(Locale.getDefault(), "%.0f", thisWeek)} kg  ·  ${strings.lastWeekLabel}: ${String.format(Locale.getDefault(), "%.0f", lastWeek)} kg",
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         color = p.tp
                                     )
                                 }
@@ -688,7 +672,7 @@ fun RestDayScreen(
                                     Surface(shape = RoundedCornerShape(4.dp), color = RecoveryGreen.copy(alpha = 0.12f)) {
                                         Text(
                                             "-$dropPct%",
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             color = RecoveryGreen,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -700,7 +684,7 @@ fun RestDayScreen(
 
                         if (tiredMuscles.isNotEmpty()) {
                             Spacer(Modifier.height(12.dp))
-                            Text(strings.muscleNeedsRest.uppercase(), fontSize = 10.sp, letterSpacing = 1.sp, color = p.ts, fontWeight = FontWeight.SemiBold)
+                            Text(strings.muscleNeedsRest.uppercase(), fontSize = 12.sp, letterSpacing = 1.sp, color = p.ts, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(6.dp))
                             tiredMuscles.take(6).forEach { (muscle, level) ->
                                 val recoveryPct = ((1.0 - level) * 100).toInt().coerceIn(0, 100)
@@ -723,7 +707,7 @@ fun RestDayScreen(
                                         )
                                     }
                                     Spacer(Modifier.width(8.dp))
-                                    Text("$recoveryPct%", fontSize = 11.sp, color = color, fontWeight = FontWeight.Bold, modifier = Modifier.width(36.dp), textAlign = TextAlign.End)
+                                    Text("$recoveryPct%", fontSize = 12.sp, color = color, fontWeight = FontWeight.Bold, modifier = Modifier.width(36.dp), textAlign = TextAlign.End)
                                 }
                             }
                         }
@@ -746,9 +730,9 @@ fun RestDayScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(strings.deloadInfo.uppercase(), fontSize = 11.sp, letterSpacing = 2.sp, color = p.ac, fontWeight = FontWeight.Bold)
+                            Text(strings.deloadInfo.uppercase(), fontSize = 12.sp, letterSpacing = 2.sp, color = p.ac, fontWeight = FontWeight.Bold)
                             TextButton(onClick = { showWhyDeload = true }) {
-                                Text("? ${strings.deloadWhyTitle}", fontSize = 11.sp, color = p.ac, fontWeight = FontWeight.Bold)
+                                Text("? ${strings.deloadWhyTitle}", fontSize = 12.sp, color = p.ac, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -759,7 +743,7 @@ fun RestDayScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(strings.autoDeloadEnabled, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.tp)
-                                Text("${strings.deloadInterval}: $deloadIntervalWeeks ${strings.weeks}", fontSize = 11.sp, color = p.ts, fontFamily = JetBrainsMono)
+                                Text("${strings.deloadInterval}: $deloadIntervalWeeks ${strings.weeks}", fontSize = 12.sp, color = p.ts, fontFamily = JetBrainsMono)
                             }
                             Switch(
                                 checked = autoDeloadEnabled,
@@ -794,12 +778,12 @@ fun RestDayScreen(
                                                 }
                                             }
                                         },
-                                        label = { Text("${weeks}w", fontSize = 11.sp, fontFamily = JetBrainsMono) },
+                                        label = { Text("${weeks}w", fontSize = 12.sp, fontFamily = JetBrainsMono) },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = p.ac.copy(alpha = 0.15f),
                                             selectedLabelColor = p.ac
                                         ),
-                                        shape = RoundedCornerShape(20.dp)
+                                        shape = RoundedCornerShape(8.dp)
                                     )
                                 }
                             }
@@ -815,14 +799,14 @@ fun RestDayScreen(
                                 ) {
                                     Text(
                                         "$weeksSinceDeload / $deloadIntervalWeeks ${strings.weeks}",
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         color = p.ts,
                                         fontWeight = FontWeight.Medium,
                                         fontFamily = JetBrainsMono
                                     )
                                     Text(
                                         "${(progress * 100).toInt()}%",
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         color = if (progress >= 1f) RecoveryRed else p.ac,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = JetBrainsMono
@@ -860,8 +844,8 @@ fun RestDayScreen(
                                     },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .background(RedButtonGradient, RoundedCornerShape(10.dp)),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                                        .background(buttonBg(isDark), RoundedCornerShape(10.dp)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
                                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -918,7 +902,7 @@ fun RestDayScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(strings.nextRestDay.uppercase(), fontSize = 11.sp, letterSpacing = 2.sp, color = p.ac, fontWeight = FontWeight.Bold)
+                            Text(strings.nextRestDay.uppercase(), fontSize = 12.sp, letterSpacing = 2.sp, color = p.ac, fontWeight = FontWeight.Bold)
                             IconButton(onClick = { editingRestDay = null; showScheduleDialog = true }) {
                                 Icon(Icons.Default.Add, contentDescription = strings.add, tint = p.ac)
                             }
@@ -962,80 +946,10 @@ fun RestDayScreen(
                 }
             }
 
-            // Suggested Activities
-            item {
-                Text(strings.suggestedActivities.uppercase(), fontSize = 11.sp, letterSpacing = 2.sp, color = p.ac, fontWeight = FontWeight.Bold)
-            }
-
-            itemsIndexed(getTargetedActivities()) { index, activity ->
-                val isRecommended = index == 0 && getMusclesNeedingRest().isNotEmpty()
-                AppGlassCard(
-                    modifier = Modifier.fillMaxWidth().clickable { showRecoveryGuide = activity },
-                    p = p,
-                    cornerRadius = 14.dp
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier.size(44.dp).background(p.ac.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (activity.iconRes != null) {
-                                Icon(painterResource(activity.iconRes), contentDescription = null, tint = p.ac, modifier = Modifier.size(22.dp))
-                            } else {
-                                Icon(activity.icon, contentDescription = null, tint = p.ac, modifier = Modifier.size(22.dp))
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(activity.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.tp)
-                            Spacer(Modifier.height(2.dp))
-                            Text(activity.description, fontSize = 11.sp, color = p.ts, lineHeight = 15.sp, maxLines = 2)
-                            if (activity.targetedGroups.isNotEmpty()) {
-                                Spacer(Modifier.height(4.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    activity.targetedGroups.take(3).forEach { group ->
-                                        val level = recoveryMap[group] ?: 0.0
-                                        val color = getRecoveryColor(level)
-                                        Surface(shape = RoundedCornerShape(4.dp), color = color.copy(alpha = 0.12f)) {
-                                            Text(
-                                                LanguageManager.translateMuscleGroup(group, strings),
-                                                fontSize = 9.sp,
-                                                color = color,
-                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            if (isRecommended) {
-                                Surface(shape = RoundedCornerShape(4.dp), color = p.ac.copy(alpha = 0.15f)) {
-                                    Text(
-                                        strings.recommendedForYou,
-                                        fontSize = 8.sp,
-                                        color = p.ac,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                                    )
-                                }
-                                Spacer(Modifier.height(4.dp))
-                            }
-                            Icon(Icons.Default.Schedule, contentDescription = null, tint = p.ts, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.height(2.dp))
-                            Text(activity.duration, fontSize = 10.sp, color = p.ts, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                }
-            }
-
             // Deload History
             item {
                 Spacer(Modifier.height(4.dp))
-                Text(strings.deloadHistory.uppercase(), fontSize = 11.sp, letterSpacing = 2.sp, color = p.ac, fontWeight = FontWeight.Bold)
+                Text(strings.deloadHistory.uppercase(), fontSize = 12.sp, letterSpacing = 2.sp, color = p.ac, fontWeight = FontWeight.Bold)
             }
             if (deloadHistory.isEmpty()) {
                 item {
@@ -1089,7 +1003,7 @@ fun RestDayScreen(
                                 )
                                 Text(
                                     translateDeloadReason(deload.reason, strings),
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     color = p.ts,
                                     maxLines = 1
                                 )
@@ -1109,7 +1023,7 @@ fun RestDayScreen(
             if (restDays.isNotEmpty()) {
                 item {
                     Spacer(Modifier.height(4.dp))
-                    Text(strings.recoverySchedule.uppercase(), fontSize = 11.sp, letterSpacing = 2.sp, color = p.ac, fontWeight = FontWeight.Bold)
+                    Text(strings.recoverySchedule.uppercase(), fontSize = 12.sp, letterSpacing = 2.sp, color = p.ac, fontWeight = FontWeight.Bold)
                 }
                 items(restDays.take(10)) { restDay ->
                     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -1144,7 +1058,7 @@ fun RestDayScreen(
                                 Text(sdf.format(Date(restDay.date)), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (isCompleted) p.ts else p.tp)
                                 Text(restDay.type.replaceFirstChar { it.uppercase() }, fontSize = 12.sp, color = if (isCompleted) p.ts.copy(alpha = 0.6f) else p.ts)
                                 if (restDay.notes.isNotBlank()) {
-                                    Text(restDay.notes, fontSize = 11.sp, color = p.ts.copy(alpha = 0.7f))
+                                    Text(restDay.notes, fontSize = 12.sp, color = p.ts.copy(alpha = 0.7f))
                                 }
                             }
                             IconButton(onClick = { editingRestDay = restDay; showScheduleDialog = true }) {
@@ -1159,7 +1073,7 @@ fun RestDayScreen(
                     if (showDeleteConfirm) {
                         AlertDialog(
                             onDismissRequest = { showDeleteConfirm = false },
-                            containerColor = p.bg,
+        containerColor = Color.Transparent,
                             titleContentColor = p.tp,
                             title = { Text(strings.delete, fontWeight = FontWeight.Bold) },
                             confirmButton = {
@@ -1175,11 +1089,11 @@ fun RestDayScreen(
                                         }
                                         showDeleteConfirm = false
                                     },
-                                    modifier = Modifier.background(RedButtonGradient, RoundedCornerShape(10.dp)),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                                    modifier = Modifier.background(buttonBg(isDark), RoundedCornerShape(10.dp)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text(strings.delete, color = Color.White)
+                                    Text(strings.delete, color = buttonText(isDark))
                                 }
                             },
                             dismissButton = {
@@ -1193,8 +1107,11 @@ fun RestDayScreen(
             }
 
             item { Spacer(Modifier.height(20.dp)) }
+            }
+            }
         }
     }
+}
 }
 
 /** "Day X of Y" label for the active deload, capped to its total duration. */

@@ -16,6 +16,18 @@ if (keystorePropsFile.exists()) {
     keystoreProps.load(FileInputStream(keystorePropsFile))
 }
 
+// Cheile Gemini/Groq NU mai intră în APK: scanarea foto trece prin backend,
+// care le citește din variabilele de environment de pe Render.
+
+// Cheia RevenueCat stă în local.properties (gitignored), nu hardcodată în cod.
+// Dacă lipsește (build pe alt calculator / CI), billingul pornește dezactivat.
+val localPropsFile = rootProject.file("local.properties")
+val localProps = Properties()
+if (localPropsFile.exists()) {
+    localProps.load(FileInputStream(localPropsFile))
+}
+val revenueCatApiKey: String = localProps.getProperty("revenuecat.api.key") ?: ""
+
 android {
     namespace = "com.example.kinetic"
     compileSdk = 35
@@ -35,13 +47,15 @@ android {
         applicationId = "com.example.kinetic"
         minSdk = 24
         targetSdk = 35
-        versionCode = 40
-        versionName = "3.10"
+        versionCode = 41
+        versionName = "3.11"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // AdMob rewarded ad unit ID (replace with production unit before release)
         buildConfigField("String", "ADMOB_REWARDED_AD_UNIT_ID", "\"ca-app-pub-3940256099942544/5224354917\"")
+        // Public SDK key RevenueCat (din local.properties, vezi mai sus)
+        buildConfigField("String", "REVENUECAT_API_KEY", "\"$revenueCatApiKey\"")
     }
 
     buildTypes {
@@ -56,8 +70,15 @@ android {
     }
     packaging {
         jniLibs {
-            useLegacyPackaging = true
+            // 16 KB page-size: bibliotecile native trebuie sa fie NECOMPRESATE si
+            // aligmate (AGP 8.7+ aliniaza automat la 16 KB). useLegacyPackaging=true
+            // era workaround-ul pentru AGP<8.5 si o sa declanseze warning-ul 16 KB.
+            useLegacyPackaging = false
         }
+    }
+    sourceSets {
+        // Schemele JSON exportate de Room sunt citite de MigrationTestHelper din androidTest.
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -100,6 +121,11 @@ android {
 
 }
 
+// Room exportă schema fiecărei versiuni în app/schemas — folosită de testele de migrare.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     // KMP shared module (F1+ moves pure logic here; F0 proves wiring)
     implementation(project(":shared"))
@@ -126,6 +152,9 @@ dependencies {
 
     // Navigation Compose
     implementation("androidx.navigation:navigation-compose:2.8.5")
+
+    // WebViewAssetLoader — servim mapbox/map.html peste https://appassets (origin real, blob workers merg)
+    implementation("androidx.webkit:webkit:1.12.1")
 
     // Firebase
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
@@ -155,20 +184,26 @@ dependencies {
     // OkHttp (for OpenFoodFacts)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
-    // OSMDroid (satellite map)
-    implementation("org.osmdroid:osmdroid-android:6.1.18")
-
     // WorkManager (background sync)
     implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     // Jetpack Glance (Compose app widgets)
     implementation(libs.glance.appwidget)
+    // CameraX (AI rep counter) + MediaPipe Pose Landmarker
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.mediapipe.tasks.vision)
 
     // Core library desugaring (java.time on API 24/25)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 
     // Google Play Services Location (GPS tracking)
     implementation("com.google.android.gms:play-services-location:21.3.0")
+
+    // Health Connect (somn citit de pe smartwatch/band)
+    implementation(libs.androidx.health.connect.client)
 
     // RevenueCat (Google Play Billing wrapper + UI Paywall/Customers)
     implementation(libs.revenuecat.purchases)
@@ -190,6 +225,7 @@ dependencies {
     androidTestImplementation(libs.androidx.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.room.testing)
     debugImplementation(libs.androidx.ui.test.manifest)
     debugImplementation(libs.androidx.ui.tooling)
 

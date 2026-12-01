@@ -23,7 +23,7 @@ class CsvImporter(private val context: Context) {
                     val reps = parts[5].trim().toIntOrNull() ?: 0
                     val key = exerciseName
                     exercisesByName.getOrPut(key) { mutableListOf() }
-                        .add(ExercitiuEntity(antrenamentId = 0, numeExercitiu = exerciseName, exerciseId = exerciseIdFor(exerciseName), setIndex = exercisesByName[key]!!.size, greutateKg = weight, repetari = reps, updatedAt = System.currentTimeMillis()))
+                        .add(ExercitiuEntity(antrenamentId = 0, numeExercitiu = exerciseName, exerciseId = exerciseIdFor(exerciseName), setIndex = exercisesByName[key]!!.size, greutateKg = weight, repetari = reps, createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()))
                 }
             }
         }

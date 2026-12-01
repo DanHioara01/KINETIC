@@ -20,7 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.theme.GoldPR
 import com.example.kinetic.ui.theme.GrayText
 import com.example.kinetic.ui.theme.WhiteText
@@ -41,9 +41,9 @@ fun LockedFeatureScreen(
     onBack: () -> Unit
 ) {
     val p = appPalette(isSystemInDarkTheme())
-    Box(modifier = Modifier.fillMaxSize().background(p.bg)) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            KineticAppBar(onBack = onBack)
+            InPageTopActions(onBack = onBack, horizontalPadding = 16.dp, verticalPadding = 8.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -116,11 +116,7 @@ fun PremiumGate(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.88f))
-                    )
-                )
+                .background(Color.Black.copy(alpha = 0.75f))
                 .clickable(onClick = onUnlockClick),
             contentAlignment = Alignment.Center
         ) {

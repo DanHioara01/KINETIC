@@ -18,12 +18,14 @@ class AiTrainerManager(private val db: AppDatabase) {
         var serverUrl: String = "https://ai-server-7tqx.onrender.com"
     }
 
+    // Render free tier se doarme după inactivitate: cold start-ul poate dura 50-90s,
+    // iar răspunsurile LLM (max_tokens 512) trec de 15s ușor — timeout mai generos.
     private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
         .build()
 
-    suspend fun getWorkoutContext(userId: String, preferencesManager: PreferencesManager): String = withContext(Dispatchers.IO) {
+    suspend fun getWorkoutContext(userId: String, preferencesManager: PreferencesManager, context: android.content.Context): String = withContext(Dispatchers.IO) {
         val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
         val cal = Calendar.getInstance()
 
@@ -56,6 +58,9 @@ class AiTrainerManager(private val db: AppDatabase) {
         val topExercise = db.exercitiuDao().getMostFrequentExercise(userId, weekStart, System.currentTimeMillis())
 
         StringBuilder().apply {
+            // Datele de azi (apă, nutriție, pași, recuperare, plan azi/mâine) — cifre exacte.
+            appendLine(AiContextBuilder.toPromptSection(AiContextBuilder.build(context, userId, preferencesManager, db)))
+            appendLine()
             appendLine("=== USER PROFILE ===")
             appendLine("Goal: ${profile.goal.ifBlank { "not set" }}")
             appendLine("Experience: ${profile.experience.ifBlank { "not set" }}")
@@ -74,7 +79,7 @@ class AiTrainerManager(private val db: AppDatabase) {
             appendLine("=== LAST 30 DAYS ===")
             appendLine("Total workouts: ${recentWorkouts.size}")
             appendLine("Monthly volume: ${String.format(java.util.Locale.ROOT, "%.0f", monthVolume)} kg")
-            val groups = recentWorkouts.groupBy { it.grupaMusculara }
+            val groups = recentWorkouts.groupBy { normalizeMuscleGroupKey(it.grupaMusculara) }
             appendLine("Muscle groups trained: ${groups.keys.joinToString(", ")}")
             appendLine()
             appendLine("=== MUSCLE RECOVERY (0=fresh, 1=fatigued) ===")
@@ -109,10 +114,17 @@ class AiTrainerManager(private val db: AppDatabase) {
         userId: String,
         message: String,
         conversationHistory: List<Pair<String, String>>,
-        preferencesManager: PreferencesManager
+        preferencesManager: PreferencesManager,
+        context: android.content.Context
     ): String = withContext(Dispatchers.IO) {
         try {
-            val context = getWorkoutContext(userId, preferencesManager)
+            val workoutContext = getWorkoutContext(userId, preferencesManager, context)
+
+            // Regula de limbă: dacă mesajul e în română, cerem explicit răspuns în română —
+            // modelul tinde să răspundă în engleza din prompt chiar și la întrebări RO.
+            val replyLanguageRule = if (LocalAnswers.detectMessageLanguage(message, "en") == "ro")
+                "\n\nIMPORTANT: The user's last message is written in Romanian (română). You MUST reply in Romanian."
+            else ""
 
             val systemPrompt = """You are an expert AI personal trainer called "Kinetic Trainer" with deep knowledge of exercise science, anatomy, sports-specific training, weight loss, and health. You help users with their fitness journey.
 
@@ -165,9 +177,13 @@ Rules:
 - Suggest deload when appropriate (volume too high, recovery too low)
 - Respond in the same language the user writes in
 - Keep responses under 200 words
+- For ANY question about today's numbers (water, calories, protein, carbs, fat, steps, recovery, tomorrow's plan), use ONLY the exact values from the TODAY section. Never invent, estimate or round them. If a value is 0 or "not recorded", say it hasn't been recorded yet.
+- You also know the app itself: Feed dashboard, Stats, Train, Hydro (water tracking), Athlete (profile), Food Journal with barcode scanning, Templates, Recipes, GPS Cardio, Challenges, Rest days & Deload, 1RM calculator, home-screen widgets and reminders. If the user asks how to use a feature, explain briefly.
 
 Workout Data:
-$context"""
+$workoutContext$replyLanguageRule"""
+
+            // Contextul de azi e deja inclus în workoutContext (=== TODAY (exact numbers) ===).
 
             val historyArray = JSONArray()
             conversationHistory.forEach { (role, content) ->

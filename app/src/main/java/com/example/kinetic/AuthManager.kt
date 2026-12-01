@@ -10,6 +10,39 @@ import kotlinx.coroutines.tasks.await
 class AuthManager(private val context: Context) {
     private val auth: FirebaseAuth = Firebase.auth
 
+    /**
+     * Rezolvitorul unei autentificări oprite la al doilea factor. Firebase îl
+     * returnează în `FirebaseAuthMultiFactorException`; îl ținem aici până când
+     * utilizatorul introduce codul din aplicația de autentificare.
+     */
+    private var pendingMfaResolver: MultiFactorResolver? = null
+
+    fun hasPendingMfaChallenge(): Boolean = pendingMfaResolver != null
+
+    fun clearPendingMfaChallenge() { pendingMfaResolver = null }
+
+    /** Pasul 2 al autentificării: codul TOTP rezolvă challenge-ul lăsat de Firebase. */
+    suspend fun completeMfaSignIn(code: String): Result<FirebaseUser> {
+        val resolver = pendingMfaResolver
+            ?: return Result.failure(AuthException("no_mfa_challenge", "No pending MFA challenge."))
+        val hint = resolver.hints.firstOrNull()
+            ?: return Result.failure(AuthException("no_mfa_hint", "No second factor available."))
+        val trimmed = code.filter { it.isDigit() }
+        if (trimmed.length != 6) {
+            return Result.failure(AuthException("invalid_code", "Enter the 6-digit code."))
+        }
+        return try {
+            val assertion = TotpMultiFactorGenerator.getAssertionForSignIn(hint.uid, trimmed)
+            val result = resolver.resolveSignIn(assertion).await()
+            pendingMfaResolver = null
+            Result.success(result.user!!)
+        } catch (e: FirebaseAuthInvalidCredentialsException) {
+            Result.failure(AuthException("invalid_code", "That code is not valid. Try the next one."))
+        } catch (e: Exception) {
+            Result.failure(AuthException(extractErrorCode(e), getFriendlyMessage(extractErrorCode(e))))
+        }
+    }
+
     val currentUser: FirebaseUser? get() = auth.currentUser
     val isAnonymous: Boolean get() = currentUser?.isAnonymous == true
     val currentUid: String? get() = currentUser?.uid
@@ -26,7 +59,10 @@ class AuthManager(private val context: Context) {
 
     fun validatePassword(password: String): String? {
         if (password.isBlank()) return "password_required"
-        if (password.length < 6) return "password_too_short"
+        // Minim 8 caractere (recomandarea NIST SP 800-63B) + respingerea parolelor
+        // banale, care apar în primele poziții ale listelor de parole scurse.
+        if (password.length < MIN_PASSWORD_LENGTH) return "password_too_short"
+        if (password.trim().lowercase() in WEAK_PASSWORDS) return "password_too_weak"
         return null
     }
 
@@ -56,6 +92,9 @@ class AuthManager(private val context: Context) {
             Result.failure(AuthException("invalid-credential", AuthManager.getFriendlyMessage("invalid-credential")))
         } catch (e: FirebaseAuthInvalidUserException) {
             Result.failure(AuthException("user-not-found", AuthManager.getFriendlyMessage("user-not-found")))
+        } catch (e: FirebaseAuthMultiFactorException) {
+            pendingMfaResolver = e.resolver
+            Result.failure(AuthException("mfa_required", "Enter the 6-digit code from your authenticator app."))
         } catch (e: FirebaseAuthException) {
             if (AuthManager.extractErrorCode(e) == "too-many-requests") {
                 Result.failure(AuthException("too_many_requests", AuthManager.getFriendlyMessage("too-many-requests")))
@@ -114,6 +153,9 @@ class AuthManager(private val context: Context) {
             }
         } catch (e: FirebaseAuthInvalidCredentialsException) {
             Result.failure(AuthException("invalid_credential", "Invalid Google credential. Please try again."))
+        } catch (e: FirebaseAuthMultiFactorException) {
+            pendingMfaResolver = e.resolver
+            Result.failure(AuthException("mfa_required", "Enter the 6-digit code from your authenticator app."))
         } catch (e: Exception) {
             Result.failure(AuthException(AuthManager.extractErrorCode(e), AuthManager.getFriendlyMessage(AuthManager.extractErrorCode(e))))
         }
@@ -143,6 +185,9 @@ class AuthManager(private val context: Context) {
             } else {
                 Result.failure(AuthException(AuthManager.extractErrorCode(e), AuthManager.getFriendlyMessage(AuthManager.extractErrorCode(e))))
             }
+        } catch (e: FirebaseAuthMultiFactorException) {
+            pendingMfaResolver = e.resolver
+            Result.failure(AuthException("mfa_required", "Enter the 6-digit code from your authenticator app."))
         } catch (e: Exception) {
             Result.failure(AuthException(AuthManager.extractErrorCode(e), AuthManager.getFriendlyMessage(AuthManager.extractErrorCode(e))))
         }
@@ -247,7 +292,28 @@ class AuthManager(private val context: Context) {
         } catch (e: FirebaseAuthInvalidCredentialsException) {
             Result.failure(AuthException("wrong-password", "Current password is incorrect."))
         } catch (e: FirebaseAuthWeakPasswordException) {
-            Result.failure(AuthException("weak-password", "New password must be at least 6 characters."))
+            Result.failure(AuthException("weak-password", "New password must be at least 8 characters."))
+        } catch (e: Exception) {
+            Result.failure(AuthException(AuthManager.extractErrorCode(e), AuthManager.getFriendlyMessage(AuthManager.extractErrorCode(e))))
+        }
+    }
+
+    /**
+     * Reautentifică utilizatorul (necesar înainte de `delete()` pentru conturile pe email).
+     * Eșecul (parolă greșită etc.) e raportat ca Result.failure — apelantul trebuie să
+     * oprească orice ștergere, ca să nu rămână un cont șters pe jumătate.
+     */
+    suspend fun reauthenticate(password: String?): Result<Unit> {
+        val user = auth.currentUser
+            ?: return Result.failure(AuthException("no_user", "No user signed in"))
+        if (user.isAnonymous) return Result.success(Unit)
+        val email = user.email
+        if (email == null || password == null) return Result.success(Unit) // Google / fără parolă
+        return try {
+            user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
+            Result.success(Unit)
+        } catch (e: FirebaseAuthInvalidCredentialsException) {
+            Result.failure(AuthException("wrong-password", "Password is incorrect."))
         } catch (e: Exception) {
             Result.failure(AuthException(AuthManager.extractErrorCode(e), AuthManager.getFriendlyMessage(AuthManager.extractErrorCode(e))))
         }
@@ -294,6 +360,17 @@ class AuthManager(private val context: Context) {
     fun getUserId(): String = currentUser?.uid ?: ""
 
     companion object {
+        const val MIN_PASSWORD_LENGTH = 8
+
+        /** Parole folosite des în liste de credential stuffing — refuzate local. */
+        private val WEAK_PASSWORDS = setOf(
+            "password", "password1", "password123", "parola123", "12345678", "123456789",
+            "1234567890", "qwerty123", "qwertyuiop", "11111111", "00000000", "abc12345",
+            "iloveyou", "admin123", "welcome1", "letmein1", "football", "monkey123",
+            "dragon123", "sunshine", "princess", "qwerty12", "asdfghjk", "1q2w3e4r",
+            "parola2024", "parola2025", "parola2026", "password12", "motdepasse"
+        )
+
         private fun providerIdToDisplayName(providerId: String): String = when (providerId) {
             EmailAuthProvider.PROVIDER_ID -> "Email"
             GoogleAuthProvider.PROVIDER_ID -> "Google"
@@ -314,6 +391,10 @@ class AuthManager(private val context: Context) {
                 message.contains("invalid-credential") -> "invalid-credential"
                 message.contains("credential-already-in-use") -> "credential-already-in-use"
                 message.contains("user-disabled") -> "user-disabled"
+                message.contains("second factor") || message.contains("multi-factor") -> "mfa_required"
+                // Firebase cere reautentificare pentru operații sensibile (ștergere cont).
+                message.contains("requires recent login") ||
+                    message.contains("requires-recent-login") -> "requires-recent-login"
                 else -> "unknown"
             }
         }
@@ -321,7 +402,7 @@ class AuthManager(private val context: Context) {
         fun getFriendlyMessage(errorCode: String): String = when (errorCode) {
             "email-already-in-use" -> "An account with this email already exists."
             "invalid-email" -> "Invalid email address format."
-            "weak-password" -> "Password must be at least 6 characters."
+            "weak-password" -> "Password must be at least 8 characters."
             "network-request-failed" -> "Network error. Check your connection and try again."
             "too-many-requests" -> "Too many attempts. Please wait a moment and try again."
             "user-not-found" -> "No account found with this email."
@@ -333,7 +414,11 @@ class AuthManager(private val context: Context) {
             "email_required" -> "Email is required."
             "email_invalid" -> "Please enter a valid email address."
             "password_required" -> "Password is required."
-            "password_too_short" -> "Password must be at least 6 characters."
+            "password_too_short" -> "Password must be at least 8 characters."
+            "password_too_weak" -> "This password is too common. Choose a less predictable one."
+            "requires-recent-login" -> "Your session is too old for this action. Sign out, sign in again and retry."
+            "mfa_required" -> "Enter the 6-digit code from your authenticator app."
+            "invalid_code" -> "That code is not valid. Try the next one."
             "name_required" -> "Name is required."
             "name_too_short" -> "Name must be at least 2 characters."
             "no_user" -> "No user signed in."

@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
@@ -25,22 +26,27 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.IntOffset
 import com.example.kinetic.ui.theme.*
 import com.example.kinetic.ui.theme.AppPalette
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.JetBrainsMono
 import com.example.kinetic.ui.components.AppGlassCard
 import com.example.kinetic.ui.components.AppSectionLabel
+import com.example.kinetic.ui.components.MicroLabel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val GoldPR = Color(0xFFF5B942)
+private val GoldPR = GoldStat
 
 // ── Modele ──────────────────────────────────────────────────
 private data class ChartData(
@@ -65,9 +71,13 @@ private data class PersonalBestUi(
     val weight: String,
     val reps: String,
     val date: String,
-    val color: Color,
-    val bg: Color
+    val isNew: Boolean
 )
+
+// Lățimi fixe pentru coloanele tabelului de exerciții — antet și rânduri împart aceleași valori.
+private val SetsColWidth = 40.dp
+private val BestColWidth = 62.dp
+private val VolumeColWidth = 68.dp
 
 private data class WeeklyGoalUi(
     val name: String,
@@ -88,17 +98,16 @@ fun StatsScreen(
     weekWorkoutCount: Int = 0,
     weeklyTotalKg: Double,
     paddingValues: PaddingValues = PaddingValues(0.dp),
-    onExerciseHistoryClick: (String) -> Unit = {},
     userId: String,
     currentStreak: Int = 0,
     bestStreak: Int = 0,
     badgeCount: Int = 0,
     recentBadges: List<BadgeEntity> = emptyList(),
-    allExerciseNames: List<String> = emptyList()
+    allExerciseNames: List<String> = emptyList(),
+    trainedDays: Int = 0
 ) {
     val context = LocalContext.current
     val palette = appPalette(isDark)
-    val surfaceBg = palette.bg
     val textPrimary = palette.tp
     val textSecondary = palette.ts
     val textTertiary = palette.tt
@@ -111,11 +120,15 @@ fun StatsScreen(
     var chartData by remember { mutableStateOf<Map<Int, ChartData>>(emptyMap()) }
     var selectedExercise by remember { mutableStateOf<String?>(null) }
     var showExerciseDropdown by remember { mutableStateOf(false) }
+    var historyExercise by remember { mutableStateOf<String?>(null) }
 
     var allWorkouts by remember { mutableStateOf<List<AntrenamentEntity>>(emptyList()) }
     var allExercisesList by remember { mutableStateOf<List<ExercitiuEntity>>(emptyList()) }
+    // Crește după o ștergere din istoric: reîncarcă datele, ca tabelele și volumele
+    // din spate să nu rămână umflate.
+    var dataVersion by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(userId) {
+    LaunchedEffect(userId, dataVersion) {
         withContext(Dispatchers.IO) {
             try {
                 val db = AppDatabase.getDatabase(context)
@@ -133,14 +146,29 @@ fun StatsScreen(
     }
 
     val muscleData = remember(allWorkouts, allExercisesList) { computeMuscleGroupAnalytics(allWorkouts, allExercisesList) }
-    val weeklyData = remember(allWorkouts, allExercisesList) { computeWeeklyProgress(allWorkouts, allExercisesList) }
-    val exerciseDetails = remember(allExercisesList) { computeExerciseDetails(allExercisesList) }
-    val personalBests = remember(allExercisesList, allWorkouts) { computePersonalBests(allExercisesList, allWorkouts) }
-    val totalVolume = muscleData.sumOf { it.volume }
-    val totalSessions = allWorkouts.size
-    val newPBs = personalBests.count { it.isNew }
-    val totalExercises = allExercisesList.groupBy { it.numeExercitiu }.size
+    // Seturile din perioada selectată (7D / 30D / ALL) — exercițiile și PBS respectă tab-urile din header.
+    val periodExerciseSets = remember(allExercisesList, allWorkouts, selectedPeriod) {
+        val days = when (selectedPeriod) { 0 -> 7; 1 -> 30; else -> 0 }
+        if (days == 0) allExercisesList else {
+            val cutoff = Calendar.getInstance().timeInMillis - days * 24L * 60 * 60 * 1000
+            val recentIds = allWorkouts.filter { it.data >= cutoff }.mapTo(HashSet()) { it.id }
+            allExercisesList.filter { it.antrenamentId in recentIds }
+        }
+    }
+    val exerciseDetails = remember(periodExerciseSets, allWorkouts) { computeExerciseDetails(periodExerciseSets, allWorkouts) }
+    val personalBests = remember(periodExerciseSets, allWorkouts) { computePersonalBests(periodExerciseSets, allWorkouts) }
     val totalMinutes = allWorkouts.sumOf { it.durationMs } / 60000.0
+    val longestMinutes = allWorkouts.maxOfOrNull { it.durationMs }?.div(60000.0) ?: 0.0
+    val avgMinutes = if (allWorkouts.isNotEmpty()) totalMinutes / allWorkouts.size else 0.0
+    val activeDays30 = remember(allWorkouts) {
+        val cutoff = Calendar.getInstance().timeInMillis - 30L * 24 * 60 * 60 * 1000
+        allWorkouts.mapNotNull { w ->
+            if (w.data >= cutoff) {
+                val c = Calendar.getInstance().apply { timeInMillis = w.data }
+                "${c.get(Calendar.YEAR)}-${c.get(Calendar.DAY_OF_YEAR)}"
+            } else null
+        }.toSet().size
+    }
 
     LaunchedEffect(selectedExercise) {
         withContext(Dispatchers.IO) {
@@ -227,7 +255,7 @@ fun StatsScreen(
                         val prev = values[values.size - 2]
                         val curr = values.last()
                         if (prev == 0.0 && curr == 0.0) return ""
-                        if (prev == 0.0 && curr > 0.0) return "New"
+                        if (prev == 0.0 && curr > 0.0) return strings.statsNew
                         val pct = ((curr - prev) / prev * 100).toInt()
                         return if (pct >= 0) "+$pct% ${strings.vsPrevious}" else "$pct% ${strings.vsPrevious}"
                     }
@@ -244,24 +272,20 @@ fun StatsScreen(
         }
     }
 
-    val currentData = chartData[selectedPeriod]
-
-    // Heatmap: 28 days of real workout activity
-    val heatmapData = remember(allWorkouts) { buildHeatmapData(allWorkouts) }
-
     val periods = listOf("7D", "30D", "ALL")
 
     // Radar from real muscle data (top 8)
     val radarGroups = muscleData.take(8)
+    // Culori distincte per axă: fără ele nu se poate citi care nod e ce grupă.
     val radarColors = listOf(
-        accent, palette.bl, palette.pu, palette.am, palette.rs, Color(0xFF22D3EE), Color(0xFFF97316), Color(0xFF34D399), Color(0xFFE879F9)
+        accent, palette.bl, palette.pu, palette.am, palette.rs, InfoCyan, InfoOrange, InfoTeal, InfoPink
     )
 
     // Weekly goals — unified with dashboard data
     val goals = listOf(
         WeeklyGoalUi(strings.workoutsLabel, ((weekWorkoutCount.toFloat() / 5f) * 100).toInt().coerceIn(0, 100), "$weekWorkoutCount ${strings.sessions}", "5", accent),
-        WeeklyGoalUi(strings.volumeLabel, ((weekVolume / 5000.0) * 100).toInt().coerceIn(0, 100), "${formatKg(weekVolume)} kg", "5,000 kg", palette.gn),
-        WeeklyGoalUi(strings.currentStreakLabel, ((currentStreak.toFloat() / maxOf(bestStreak, 7)) * 100).toInt().coerceIn(0, 100), "$currentStreak ${strings.days}", "${maxOf(bestStreak, 7)} ${strings.days}", palette.am)
+        WeeklyGoalUi(strings.volumeLabel, ((weekVolume / 5000.0) * 100).toInt().coerceIn(0, 100), "${formatKg(weekVolume)} kg", "5,000 kg", palette.tp),
+        WeeklyGoalUi(strings.currentStreakLabel, ((currentStreak.toFloat() / maxOf(bestStreak, 7)) * 100).toInt().coerceIn(0, 100), "$currentStreak ${strings.days}", "${maxOf(bestStreak, 7)} ${strings.days}", palette.tp)
     )
 
     // Volume-by-muscle UI list from real data
@@ -270,7 +294,8 @@ fun StatsScreen(
             name = LanguageManager.translateMuscleGroup(md.group, strings),
             kg = md.volume.toInt(),
             pct = (md.percentage / 100.0).toFloat().coerceIn(0f, 1f),
-            color = muscleColors[idx % muscleColors.size],
+            // 4. O singură nuanță, opacitate descrescătoare pe rang — nu o culoare per mușchi.
+            color = textPrimary.copy(alpha = (1f - idx * 0.09f).coerceAtLeast(0.4f)),
             iconRes = muscleIconRes(md.group)
         )
     }
@@ -282,16 +307,13 @@ fun StatsScreen(
             weight = if (isLbs) "%.1f".format(pb.maxWeight * 2.20462) else "%.0f".format(pb.maxWeight),
             reps = "${pb.reps}",
             date = SimpleDateFormat("dd MMM yyyy", Locale(LanguageManager.getLanguage().ifEmpty { "en" })).format(Date(pb.achievedAt)),
-            color = if (pb.isNew) GoldPR else palette.bl,
-            bg = if (pb.isNew) palette.ams else palette.bls
+            isNew = pb.isNew
         )
     }
 
     StatsScreenContent(
-        isDark = isDark,
         strings = strings,
         palette = palette,
-        surfaceBg = surfaceBg,
         textPrimary = textPrimary,
         textSecondary = textSecondary,
         textTertiary = textTertiary,
@@ -308,33 +330,42 @@ fun StatsScreen(
         showExerciseDropdown = showExerciseDropdown,
         onToggleDropdown = { showExerciseDropdown = !showExerciseDropdown },
         onSelectExercise = { selectedExercise = it; showExerciseDropdown = false },
-        totalVolume = totalVolume,
         isLbs = isLbs,
-        currentChart = currentData,
-        totalSessions = totalSessions,
-        totalMinutes = totalMinutes,
-        totalExercises = totalExercises,
+        trainedDays = trainedDays,
+        longestMinutes = longestMinutes,
+        avgMinutes = avgMinutes,
+        activeDays30 = activeDays30,
         currentStreak = currentStreak,
         bestStreak = bestStreak,
         badgeCount = badgeCount,
-        heatmapData = heatmapData,
+        allWorkouts = allWorkouts,
         radarGroups = radarGroups,
         radarColors = radarColors,
         muscleUi = muscleUi,
         weeklyTopExercise = weeklyTopExercise,
-        onExerciseHistoryClick = onExerciseHistoryClick,
+        onOpenHistory = { historyExercise = it },
         pbUi = pbUi,
         goals = goals,
         exerciseDetails = exerciseDetails
     )
+
+    historyExercise?.let { name ->
+        ExerciseHistorySheet(
+            exerciseName = name,
+            userId = userId,
+            isLbs = isLbs,
+            isDark = isDark,
+            strings = strings,
+            onDismiss = { historyExercise = null },
+            onDataChanged = { dataVersion++ }
+        )
+    }
 }
 
 @Composable
 private fun StatsScreenContent(
-    isDark: Boolean,
     strings: Strings,
     palette: AppPalette,
-    surfaceBg: Color,
     textPrimary: Color,
     textSecondary: Color,
     textTertiary: Color,
@@ -351,38 +382,45 @@ private fun StatsScreenContent(
     showExerciseDropdown: Boolean,
     onToggleDropdown: () -> Unit,
     onSelectExercise: (String?) -> Unit,
-    totalVolume: Double,
     isLbs: Boolean,
-    currentChart: ChartData?,
-    totalSessions: Int,
-    totalMinutes: Double,
-    totalExercises: Int,
+    trainedDays: Int,
+    longestMinutes: Double,
+    avgMinutes: Double,
+    activeDays30: Int,
     currentStreak: Int,
     bestStreak: Int,
     badgeCount: Int,
-    heatmapData: List<Int>,
+    allWorkouts: List<AntrenamentEntity> = emptyList(),
     radarGroups: List<MuscleGroupVolume>,
     radarColors: List<Color>,
     muscleUi: List<MuscleVolumeUi>,
     weeklyTopExercise: String?,
     weekVolume: Double = 0.0,
     weekWorkoutCount: Int = 0,
-    onExerciseHistoryClick: (String) -> Unit,
+    onOpenHistory: (String) -> Unit,
     pbUi: List<PersonalBestUi>,
     goals: List<WeeklyGoalUi>,
     exerciseDetails: List<ExerciseDetail>
 ) {
     var visibleItems by remember { mutableIntStateOf(0) }
+    var showAllExercises by remember { mutableStateOf(false) }
+    // Secțiunile MOST TRAINED / EXERCISES / PBS se pot plia și desfășura la tap pe antet.
+    var mostTrainedExpanded by remember { mutableStateOf(true) }
+    var exercisesExpanded by remember { mutableStateOf(true) }
+    var pbsExpanded by remember { mutableStateOf(true) }
+    // La schimbarea perioadei, lista revine la top 5 (altfel ai rămâne expandat pe alt set de date).
+    LaunchedEffect(selectedPeriod) { showAllExercises = false }
     LaunchedEffect(Unit) {
         // Fade-in rapid: toate secțiunile apar simultan (300ms), fără stagger
         visibleItems = 19
     }
+    val exerciseMaxVolume = remember(exerciseDetails) { exerciseDetails.maxOfOrNull { it.totalVolume } ?: 0.0 }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             top = paddingValues.calculateTopPadding() + 16.dp,
-            bottom = AppConstants.BOTTOM_NAV_PADDING
+            bottom = AppConstants.BOTTOM_NAV_PADDING + 24.dp
         )
     ) {
         // Header
@@ -396,11 +434,24 @@ private fun StatsScreenContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(strings.stats, fontFamily = Varien, fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, letterSpacing = (-1).sp, color = textPrimary)
-                    Text(periodSubtitle(selectedPeriod, strings), fontSize = 11.sp, color = textSecondary)
+                  Column(modifier = Modifier.weight(1f)) {
+                    // Titlu mai mic + la exact 2 cuvinte, câte unul pe rând
+                    val statsWords = strings.stats.trim().split("\\s+".toRegex()).filter { it.isNotBlank() }
+                    Text(
+                        if (statsWords.size == 2) statsWords.joinToString("\n") else strings.stats,
+                        fontFamily = EncodeSansSemiExpanded, fontWeight = FontWeight.W900, fontSize = 22.sp, letterSpacing = 1.sp, color = textPrimary,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        periodSubtitle(selectedPeriod, strings),
+                        fontSize = 12.sp,
+                        color = textSecondary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                PeriodTabs(periods, selectedPeriod, onPeriodSelect, accent, cardBg, cardBorder, textSecondary, textTertiary)
+                PeriodTabs(periods, selectedPeriod, onPeriodSelect, accent, cardBg, cardBorder, textTertiary)
             }
             }
         }
@@ -435,7 +486,7 @@ private fun StatsScreenContent(
                     DropdownMenu(
                         expanded = showExerciseDropdown,
                         onDismissRequest = { onToggleDropdown() },
-                        containerColor = Color(0xFF2A2A30),
+                        containerColor = SurfaceRaisedDark,
                         tonalElevation = 4.dp
                     ) {
                         DropdownMenuItem(
@@ -454,27 +505,24 @@ private fun StatsScreenContent(
             }
         }
 
-        // Hero volume
+        // Hero timp & ritm (inlocuieste Total Volume)
         item {
             AnimatedVisibility(
                 visible = visibleItems > 2,
                 enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(tween(300))
             ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                HeroVolumeCard(
-                    totalVolume = totalVolume,
-                    isLbs = isLbs,
-                    currentChart = currentChart,
-                    totalSessions = totalSessions,
-                    totalMinutes = totalMinutes,
-                    totalExercises = totalExercises,
+                HeroTimeCard(
+                    longestMinutes = longestMinutes,
+                    avgMinutes = avgMinutes,
+                    activeDays30 = activeDays30,
+                    trainedDays = trainedDays,
+                    strings = strings,
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     textTertiary = textTertiary,
                     cardBg = cardBg,
                     cardBorder = cardBorder,
-                    accent = accent,
-                    strings = strings,
                     p = palette
                 )
             }
@@ -506,8 +554,6 @@ private fun StatsScreenContent(
                     strings = strings,
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
                     accent = accent,
                     p = palette
                 )
@@ -531,7 +577,7 @@ private fun StatsScreenContent(
                 enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(tween(300))
             ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                HeatmapCard(heatmapData, strings, cardBg, cardBorder, accent, textTertiary, textSecondary, palette)
+                HeatmapCard(allWorkouts, strings, accent, textTertiary, textSecondary, palette)
             }
             Spacer(Modifier.height(24.dp))
             }
@@ -540,7 +586,7 @@ private fun StatsScreenContent(
         // Radar
         item {
             AnimatedVisibility(
-                visible = visibleItems > 7,
+                visible = visibleItems > 7 && radarGroups.isNotEmpty(),
                 enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(tween(300))
             ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { SectionTitle(strings.muscleGroups, textSecondary) }
@@ -548,11 +594,11 @@ private fun StatsScreenContent(
         }
         item {
             AnimatedVisibility(
-                visible = visibleItems > 8,
+                visible = visibleItems > 8 && radarGroups.isNotEmpty(),
                 enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(tween(300))
             ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                RadarCard(radarGroups, radarColors, cardBg, cardBorder, textSecondary, strings, palette)
+                RadarCard(radarGroups, radarColors, textSecondary, strings, palette)
             }
             Spacer(Modifier.height(24.dp))
             }
@@ -561,7 +607,7 @@ private fun StatsScreenContent(
         // Volume bars
         item {
             AnimatedVisibility(
-                visible = visibleItems > 9,
+                visible = visibleItems > 9 && muscleUi.isNotEmpty(),
                 enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(tween(300))
             ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { SectionTitle(strings.volumeLabel, textSecondary) }
@@ -569,11 +615,11 @@ private fun StatsScreenContent(
         }
         item {
             AnimatedVisibility(
-                visible = visibleItems > 10,
+                visible = visibleItems > 10 && muscleUi.isNotEmpty(),
                 enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(tween(300))
             ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                VolumeByMuscleCard(muscleUi, cardBg, cardBorder, textPrimary, textSecondary, palette)
+                VolumeByMuscleCard(muscleUi, textPrimary, palette)
             }
             Spacer(Modifier.height(24.dp))
             }
@@ -585,32 +631,73 @@ private fun StatsScreenContent(
                 visible = visibleItems > 11,
                 enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(tween(300))
             ) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { SectionTitle(strings.mostTrained, textSecondary) }
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                CollapsibleSectionTitle(strings.mostTrained, mostTrainedExpanded, { mostTrainedExpanded = !mostTrainedExpanded }, textSecondary)
+            }
             }
         }
-        item {
+        if (mostTrainedExpanded) item {
             AnimatedVisibility(
                 visible = visibleItems > 12,
                 enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(tween(300))
             ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                TopExerciseCard(weeklyTopExercise, onExerciseHistoryClick, strings, cardBg, cardBorder, textPrimary, textSecondary, textTertiary, accent, palette)
+                TopExerciseCard(weeklyTopExercise, onOpenHistory, strings, textPrimary, textSecondary, accent, palette)
             }
             Spacer(Modifier.height(24.dp))
             }
         }
 
-        // Exercise Details
+        // Exercise Details — tabel: nume + bară de pondere, apoi SETS / MAX / VOL aliniate
         item {
             AnimatedVisibility(
                 visible = visibleItems > 13,
                 enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(tween(300))
             ) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { SectionTitle(strings.exercises, textSecondary) }
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                CollapsibleSectionTitle(strings.exercises, exercisesExpanded, { exercisesExpanded = !exercisesExpanded }, textSecondary)
+            }
             }
         }
-        items(exerciseDetails.take(15)) { detail ->
-            ExerciseDetailRow(detail, cardBg, cardBorder, textPrimary, textSecondary, textTertiary, accent, palette, isLbs)
+        if (exercisesExpanded) {
+            if (exerciseDetails.isEmpty()) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+                        Text(strings.noDataYet, fontSize = 12.sp, color = textTertiary)
+                    }
+                }
+            } else {
+                item {
+                    ExerciseTableHeader(strings, if (isLbs) "LBS" else "KG", textTertiary)
+                }
+                // Primele 3 exerciții; restul apar doar după expand.
+                val collapsedCount = 3
+                val shownDetails = if (showAllExercises) exerciseDetails else exerciseDetails.take(collapsedCount)
+                items(shownDetails) { detail ->
+                    ExerciseTableRow(
+                        detail = detail,
+                        maxVolume = exerciseMaxVolume,
+                        isLbs = isLbs,
+                        textPrimary = textPrimary,
+                        textSecondary = textSecondary,
+                        textTertiary = textTertiary,
+                        accent = accent,
+                        onClick = { onOpenHistory(detail.name) },
+                        p = palette
+                    )
+                }
+                if (exerciseDetails.size > collapsedCount) {
+                    item {
+                        ExerciseExpandRow(
+                            expanded = showAllExercises,
+                            remaining = exerciseDetails.size - collapsedCount,
+                            strings = strings,
+                            textSecondary = textSecondary,
+                            onToggle = { showAllExercises = !showAllExercises }
+                        )
+                    }
+                }
+            }
         }
 
         // PBs
@@ -619,16 +706,22 @@ private fun StatsScreenContent(
                 visible = visibleItems > 15,
                 enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(tween(300))
             ) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { SectionTitle(strings.pbsTab, textSecondary) }
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                CollapsibleSectionTitle(strings.pbsTab, pbsExpanded, { pbsExpanded = !pbsExpanded }, textSecondary)
+            }
             }
         }
-        item {
+        if (pbsExpanded) item {
             AnimatedVisibility(
                 visible = visibleItems > 16,
                 enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(tween(300))
             ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                PersonalBestsCard(pbUi, cardBg, cardBorder, textPrimary, textSecondary, textTertiary, palette)
+                if (pbUi.isEmpty()) {
+                    Text(strings.noDataYet, fontSize = 12.sp, color = textTertiary)
+                } else {
+                    PersonalBestsCard(pbUi, isLbs, textPrimary, textSecondary, textTertiary, palette)
+                }
             }
             Spacer(Modifier.height(24.dp))
             }
@@ -649,7 +742,7 @@ private fun StatsScreenContent(
                 enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(tween(300))
             ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                WeeklyGoalsCard(goals, cardBg, cardBorder, textPrimary, textSecondary, palette)
+                WeeklyGoalsCard(goals, textPrimary, textSecondary, palette)
             }
             Spacer(Modifier.height(24.dp))
             }
@@ -672,31 +765,57 @@ private fun PeriodTabs(
     accent: Color,
     cardBg: Color,
     cardBorder: Color,
-    textSecondary: Color,
     textTertiary: Color
 ) {
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
             .background(cardBg)
             .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+            .padding(3.dp)
     ) {
-        periods.forEachIndexed { i, label ->
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (i == selected) accent.copy(alpha = 0.14f) else Color.Transparent)
-                    .clickable { onSelect(i) }
-                    .padding(horizontal = 15.dp, vertical = 7.dp)
-            ) {
-                Text(
-                    label,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (i == selected) accent else textTertiary
+        val slot = maxWidth / periods.size
+        val xOffset by animateDpAsState(
+            targetValue = slot * selected,
+            animationSpec = spring(dampingRatio = 0.85f, stiffness = 320f),
+            label = "periodTab"
+        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Anchor cu size definit (= Row) pentru pastilă.
+            Box(modifier = Modifier.matchParentSize()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset { IntOffset(xOffset.roundToPx(), 0) }
+                        .width(slot)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.Transparent, RoundedCornerShape(10.dp))
                 )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                periods.forEachIndexed { i, label ->
+                    val sel = i == selected
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onSelect(i) }
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            label.uppercase(),
+                            fontFamily = JetBrainsMono,
+                            fontSize = 12.sp,
+                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
+                            letterSpacing = 1.2.sp,
+                            color = if (sel) accent else textTertiary
+                        )
+                    }
+                }
             }
         }
     }
@@ -705,221 +824,340 @@ private fun PeriodTabs(
 // ── Section Title ───────────────────────────────────────────
 @Composable
 private fun SectionTitle(text: String, textSecondary: Color) {
-    Text(
-        text.uppercase(),
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.5.sp,
-        color = textSecondary
-    )
+    // 16 + 20. Antet de tabel: aer deasupra, hairline dedesubt — secțiunea se
+    // desparte clar de conținutul de deasupra, iar eticheta se vede.
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 28.dp, bottom = 12.dp)
+            .drawBehind {
+                val hair = 1.dp.toPx()
+                drawRect(
+                    color = textSecondary.copy(alpha = 0.18f),
+                    topLeft = Offset(0f, size.height - hair),
+                    size = Size(size.width, hair)
+                )
+            }
+    ) {
+        Text(
+            text.uppercase(),
+            fontFamily = JetBrainsMono,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.2.sp,
+            color = textSecondary.copy(alpha = 1f)
+        )
+    }
 }
 
-// ── Hero Volume Card ────────────────────────────────────────
+/** Antet de secțiune pliabil: tap pe titlu ascunde/arată conținutul, cu săgeată ca indicator. */
 @Composable
-private fun HeroVolumeCard(
-    totalVolume: Double,
-    isLbs: Boolean,
-    currentChart: ChartData?,
-    totalSessions: Int,
-    totalMinutes: Double,
-    totalExercises: Int,
+private fun CollapsibleSectionTitle(
+    text: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    textSecondary: Color
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onToggle)
+            .padding(top = 28.dp, bottom = 12.dp)
+            .drawBehind {
+                val hair = 1.dp.toPx()
+                drawRect(
+                    color = textSecondary.copy(alpha = 0.18f),
+                    topLeft = Offset(0f, size.height - hair),
+                    size = Size(size.width, hair)
+                )
+            }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text.uppercase(),
+                fontFamily = JetBrainsMono,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.2.sp,
+                color = textSecondary.copy(alpha = 1f)
+            )
+            Spacer(Modifier.weight(1f))
+            Icon(
+                if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = textSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+// ── Hero Time Card (timp & ritm: cea mai lunga sedinta + medii) ──
+@Composable
+private fun HeroTimeCard(
+    longestMinutes: Double,
+    avgMinutes: Double,
+    activeDays30: Int,
+    trainedDays: Int,
+    strings: Strings,
     textPrimary: Color,
     textSecondary: Color,
     textTertiary: Color,
     cardBg: Color,
     cardBorder: Color,
-    accent: Color,
-    strings: Strings,
     p: AppPalette
 ) {
-    AppGlassCard(p = p, cornerRadius = 18.dp) {
-        Column(modifier = Modifier.padding(24.dp)) {
-            Text(strings.totalVolumeLabel.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = textSecondary)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        border = BorderStroke(1.dp, cardBorder)
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            MicroLabel(strings.duration.uppercase(), color = p.ts)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    formatChartValue(totalVolume),
+                    "${longestMinutes.toInt()}",
                     fontFamily = JetBrainsMono,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 56.sp,
                     letterSpacing = (-3).sp,
-                    color = accent
+                    color = textPrimary
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    if (isLbs) "lbs" else "kg",
+                    strings.minShort,
                     fontSize = 14.sp,
                     color = textSecondary,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
-            // Trend
-            val delta = currentChart?.delta
-            if (!delta.isNullOrEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(p.gns)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(Icons.Filled.TrendingUp, null, tint = p.gn, modifier = Modifier.size(10.dp))
-                    Text(delta, fontFamily = JetBrainsMono, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.gn)
-                }
-            }
-
-            // Mini stats
-            Spacer(Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniStat(p.gn, strings.workoutsLabel, "$totalSessions", textPrimary, textTertiary, Modifier.weight(1f), p)
-                MiniStat(p.bl, strings.duration, String.format(java.util.Locale.ROOT, "%.1f", totalMinutes / 60.0), textPrimary, textTertiary, Modifier.weight(1f), p)
-                MiniStat(p.pu, strings.exercises, "$totalExercises", textPrimary, textTertiary, Modifier.weight(1f), p)
-            }
-
-            // Sparkline
-            Spacer(Modifier.height(24.dp))
-            val sparkValues = currentChart?.values?.map { it } ?: emptyList()
-            Canvas(modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                val w = size.width
-                val h = size.height
-                if (sparkValues.size < 2 || sparkValues.maxOrNull() == 0.0) {
-                    drawLine(
-                        color = textSecondary.copy(alpha = 0.3f),
-                        start = Offset(0f, h * 0.7f),
-                        end = Offset(w, h * 0.7f),
-                        strokeWidth = 2.dp.toPx()
-                    )
-                } else {
-                    val maxV = sparkValues.maxOrNull() ?: 1.0
-                    val minV = sparkValues.minOrNull() ?: 0.0
-                    val range = (maxV - minV).coerceAtLeast(1.0)
-                    val step = w / (sparkValues.size - 1)
-                    val path = Path().apply {
-                        sparkValues.forEachIndexed { i, v ->
-                            val x = i * step
-                            val y = h - ((v - minV) / range * (h - 6.dp.toPx())).toFloat() - 3.dp.toPx()
-                            if (i == 0) moveTo(x, y) else lineTo(x, y)
-                        }
-                    }
-                    drawPath(path, accent, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-                    val lastX = (sparkValues.size - 1) * step
-                    val lastY = h - ((sparkValues.last() - minV) / range * (h - 6.dp.toPx())).toFloat() - 3.dp.toPx()
-                    drawCircle(accent, 4.dp.toPx(), Offset(lastX, lastY))
-                }
+            Text(
+                strings.longestSession,
+                fontSize = 12.sp,
+                color = textSecondary
+            )
+            Spacer(Modifier.height(16.dp))
+            // 20. Trei valori pe un singur rând, despărțite prin hairline — nu trei cutii în card.
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                StatCell(Modifier.weight(1f), strings.average, String.format(java.util.Locale.ROOT, "%.0f", avgMinutes), textPrimary, textTertiary)
+                Box(Modifier.width(1.dp).height(30.dp).background(p.bd))
+                StatCell(Modifier.weight(1f), strings.activeDays, "$activeDays30", textPrimary, textTertiary)
+                Box(Modifier.width(1.dp).height(30.dp).background(p.bd))
+                StatCell(Modifier.weight(1f), strings.days, "$trainedDays", textPrimary, textTertiary)
             }
         }
     }
 }
 
+
+// ── Exercise Table ──────────────────────────────────────────
+// Un rând = o linie de tabel: numele și o bară de pondere în stânga, cifrele
+// aliniate în coloane fixe în dreapta. Unitatea apare doar în antet.
 @Composable
-private fun MiniStat(color: Color, label: String, value: String, textPrimary: Color, textTertiary: Color, modifier: Modifier = Modifier, p: AppPalette) {
+private fun ExerciseTableHeader(strings: Strings, unit: String, textTertiary: Color) {
     Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(p.overlay(0.025f))
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(color))
-        Column {
-            Text(label, fontSize = 9.sp, letterSpacing = 0.5.sp, color = textTertiary)
-            Text(value, fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = color)
-        }
+        Spacer(Modifier.weight(1f))
+        NumCell(strings.sets.uppercase(), SetsColWidth, textTertiary, 8.sp, letterSpacing = 1.sp)
+        NumCell("${strings.statsMax.uppercase()} · $unit", BestColWidth, textTertiary, 8.sp, letterSpacing = 0.8.sp)
+        NumCell("${strings.statsVol.uppercase()} · $unit", VolumeColWidth, textTertiary, 8.sp, letterSpacing = 0.8.sp)
     }
 }
 
-
-// ── Exercise Detail Row ─────────────────────────────────────
 @Composable
-private fun ExerciseDetailRow(
+private fun NumCell(
+    text: String,
+    width: Dp,
+    color: Color,
+    fontSize: TextUnit,
+    fontWeight: FontWeight = FontWeight.Normal,
+    letterSpacing: TextUnit = 0.sp
+) {
+    Text(
+        text = text,
+        modifier = Modifier.width(width),
+        fontFamily = JetBrainsMono,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        letterSpacing = letterSpacing,
+        color = color,
+        textAlign = TextAlign.End,
+        maxLines = 1
+    )
+}
+
+@Composable
+private fun ExerciseTableRow(
     detail: ExerciseDetail,
-    cardBg: Color,
-    cardBorder: Color,
+    maxVolume: Double,
+    isLbs: Boolean,
     textPrimary: Color,
     textSecondary: Color,
     textTertiary: Color,
     accent: Color,
-    p: AppPalette,
-    isLbs: Boolean
+    onClick: () -> Unit,
+    p: AppPalette
 ) {
-    val volumeDisplay = if (isLbs) detail.totalVolume * 2.20462 else detail.totalVolume
-    val maxWeightDisplay = if (isLbs) detail.maxWeight * 2.20462 else detail.maxWeight
-    val unit = if (isLbs) "lbs" else "kg"
+    val factor = if (isLbs) 2.20462 else 1.0
+    val volume = detail.totalVolume * factor
+    val best = detail.maxWeight * factor
+    val share = if (maxVolume > 0.0) (detail.totalVolume / maxVolume).toFloat().coerceIn(0f, 1f) else 0f
+    val animatedShare by animateFloatAsState(
+        share,
+        tween(700, easing = EaseOutCubic),
+        label = "exShare_${detail.name}"
+    )
 
+    // Box exterior: clickable-ul acoperă tot rândul (inclusiv padding-ul vertical),
+    // dar ripple-ul rămâne în interiorul gutter-ului de 20dp al tabelului.
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF1E1E24))
-            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 20.dp)
+            .clickable(onClick = onClick)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            // Exercise name + volume
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = detail.name,
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "${String.format(java.util.Locale.ROOT, "%.0f", volumeDisplay)} $unit",
-                    fontFamily = JetBrainsMono,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = accent
-                )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    val hair = 1.dp.toPx()
+                    drawRect(
+                        color = p.bd,
+                        topLeft = Offset(0f, size.height - hair),
+                        size = Size(size.width, hair)
+                    )
+                }
+                .padding(vertical = 10.dp)
+        ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = detail.name,
+                        color = textPrimary,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (detail.weightSeries.size >= 2) {
+                        Spacer(Modifier.width(8.dp))
+                        // Trend pe ultimele ședințe: linie normalizată, fără axe și fără cifre.
+                        ExerciseSparkline(
+                            values = detail.weightSeries,
+                            color = accent.copy(alpha = 0.9f),
+                            modifier = Modifier.width(44.dp).height(14.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(5.dp))
+                // Cât din volumul exercițiului dominant reprezintă rândul ăsta.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(p.overlay(0.12f))
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(animatedShare)
+                            .background(accent.copy(alpha = 0.55f))
+                    )
+                }
             }
-
-            Spacer(Modifier.height(6.dp))
-
-            // Detail row: reps, weight, sets
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                DetailChip(
-                    label = "${detail.totalReps} reps",
-                    color = p.gn,
-                    textTertiary = textTertiary
-                )
-                DetailChip(
-                    label = detail.weightProgression,
-                    color = p.bl,
-                    textTertiary = textTertiary
-                )
-                DetailChip(
-                    label = "${detail.setsCount} sets",
-                    color = p.pu,
-                    textTertiary = textTertiary
-                )
-            }
+            NumCell("${detail.setsCount}", SetsColWidth, textTertiary, 11.sp)
+            NumCell(formatInt(best), BestColWidth, textSecondary, 12.sp)
+            NumCell(formatInt(volume), VolumeColWidth, textPrimary, 13.sp, FontWeight.Medium)
+        }
         }
     }
 }
 
 @Composable
-private fun DetailChip(label: String, color: Color, textTertiary: Color) {
+private fun ExerciseSparkline(
+    values: List<Double>,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val minValue = values.minOrNull() ?: 0.0
+    val maxValue = values.maxOrNull() ?: 0.0
+    val range = maxValue - minValue
+    Canvas(modifier) {
+        val stepX = size.width / (values.size - 1).coerceAtLeast(1)
+        val pad = 2.dp.toPx()
+        val usableHeight = (size.height - pad * 2).coerceAtLeast(1f)
+        // Serie constantă → linie la mijloc, nu lipită de marginea de jos.
+        fun yOf(v: Double): Float = if (range <= 0.0) {
+            size.height / 2f
+        } else {
+            pad + usableHeight * (1f - ((v - minValue) / range).toFloat())
+        }
+        val path = Path()
+        values.forEachIndexed { i, v ->
+            val x = stepX * i
+            val y = yOf(v)
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        drawCircle(
+            color = color,
+            radius = 1.8.dp.toPx(),
+            center = Offset(stepX * (values.size - 1), yOf(values.last()))
+        )
+    }
+}
+
+@Composable
+private fun ExerciseExpandRow(
+    expanded: Boolean,
+    remaining: Int,
+    strings: Strings,
+    textSecondary: Color,
+    onToggle: () -> Unit
+) {
     Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onToggle() }
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(color))
-        Text(
-            text = label,
-            fontFamily = JetBrainsMono,
-            fontSize = 11.sp,
-            color = Color.White.copy(alpha = 0.7f)
+        if (!expanded) {
+            Text(
+                "+$remaining ${strings.exercises}",
+                fontFamily = JetBrainsMono,
+                fontSize = 12.sp,
+                letterSpacing = 1.sp,
+                color = textSecondary
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Icon(
+            if (expanded) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown,
+            contentDescription = null,
+            tint = textSecondary,
+            modifier = Modifier.size(18.dp)
         )
     }
 }
@@ -933,115 +1171,114 @@ private fun RingTrioRow(
     strings: Strings,
     textPrimary: Color,
     textSecondary: Color,
-    cardBg: Color,
-    cardBorder: Color,
     accent: Color,
     p: AppPalette
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        RingItem(
-            modifier = Modifier.weight(1f),
+    // 20. Trei rânduri, nu trei carduri: aceeași informație, fără cutii în interiorul secțiunii.
+    Column(Modifier.fillMaxWidth()) {
+        RingRow(
             label = strings.currentStreakLabel,
             value = "$currentStreak",
             pct = (currentStreak.toFloat() / (bestStreak + 3).coerceAtLeast(1)).coerceIn(0f, 1f),
-            color = accent,
+            barColor = accent,
             textPrimary = textPrimary,
             textSecondary = textSecondary,
-            cardBg = cardBg,
-            cardBorder = cardBorder,
             p = p
         )
-        RingItem(
-            modifier = Modifier.weight(1f),
+        RingRow(
             label = strings.bestStreakLabel,
             value = "$bestStreak",
             pct = if (bestStreak > 0) (bestStreak.toFloat() / (bestStreak + 3).coerceAtLeast(1)).coerceIn(0f, 1f) else 0f,
-            color = p.gn,
+            barColor = textSecondary,
             textPrimary = textPrimary,
             textSecondary = textSecondary,
-            cardBg = cardBg,
-            cardBorder = cardBorder,
             p = p
         )
-        RingItem(
-            modifier = Modifier.weight(1f),
+        RingRow(
             label = strings.badges,
             value = "$badgeCount",
             pct = (badgeCount / 10f).coerceIn(0f, 1f),
-            color = p.am,
+            barColor = textSecondary.copy(alpha = 0.5f),
             textPrimary = textPrimary,
             textSecondary = textSecondary,
-            cardBg = cardBg,
-            cardBorder = cardBorder,
-            p = p
+            p = p,
+            last = true
         )
     }
 }
 
 @Composable
-private fun RingItem(
+private fun StatCell(
     modifier: Modifier,
     label: String,
     value: String,
+    valueColor: Color,
+    labelColor: Color
+) {
+    Column(modifier.padding(horizontal = 12.dp)) {
+        Text(
+            value,
+            fontFamily = JetBrainsMono,
+            fontWeight = FontWeight.Medium,
+            fontSize = 15.sp,
+            color = valueColor
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            label.uppercase(),
+            fontSize = 12.sp,
+            letterSpacing = 1.2.sp,
+            color = labelColor,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun RingRow(
+    label: String,
+    value: String,
     pct: Float,
-    color: Color,
+    barColor: Color,
     textPrimary: Color,
     textSecondary: Color,
-    cardBg: Color,
-    cardBorder: Color,
-    p: AppPalette
+    p: AppPalette,
+    last: Boolean = false
 ) {
-    val animatedPct by animateFloatAsState(pct.coerceIn(0f, 1f), tween(1500, easing = EaseOutCubic), label = label)
-    AppGlassCard(
-        modifier = modifier,
-        p = p,
-        cornerRadius = 18.dp,
-        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 10.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+    val animated by animateFloatAsState(
+        pct.coerceIn(0f, 1f),
+        tween(600, easing = EaseOutCubic),
+        label = "row_$label"
+    )
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val r = 26.dp.toPx()
-                    val c = Offset(size.width / 2, size.height / 2)
-                    drawCircle(p.overlay(0.05f), r, c, style = Stroke(5.dp.toPx()))
-                    if (animatedPct > 0.001f) {
-                        drawArc(
-                            color = color,
-                            startAngle = -90f,
-                            sweepAngle = 360f * animatedPct,
-                            useCenter = false,
-                            topLeft = Offset(c.x - r, c.y - r),
-                            size = Size(r * 2, r * 2),
-                            style = Stroke(5.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                    }
-                }
-                // Cifra din mijlocul inelului (era transmisă dar nu desenată → invizibilă)
-                Text(
-                    value,
-                    fontFamily = JetBrainsMono,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = textPrimary
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(label, fontSize = 9.sp, letterSpacing = 0.8.sp, color = textSecondary)
+            Text(label, fontSize = 15.sp, color = textSecondary, modifier = Modifier.weight(1f))
+            Text(
+                value,
+                fontFamily = JetBrainsMono,
+                fontWeight = FontWeight.Medium,
+                fontSize = 15.sp,
+                color = textPrimary
+            )
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(p.overlay(0.18f))) {
+            Box(Modifier.fillMaxWidth(animated).fillMaxHeight().background(barColor))
+        }
+        Spacer(Modifier.height(14.dp))
+        if (!last) {
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(p.bd))
         }
     }
 }
 
-// ── Heatmap ─────────────────────────────────────────────────
-@OptIn(ExperimentalLayoutApi::class)
+// ── Heatmap anual (stil GitHub) ───────────────────────────
 @Composable
 private fun HeatmapCard(
-    data: List<Int>,
+    allWorkouts: List<AntrenamentEntity>,
     strings: Strings,
-    cardBg: Color,
-    cardBorder: Color,
     accent: Color,
     textTertiary: Color,
     textSecondary: Color,
@@ -1055,6 +1292,9 @@ private fun HeatmapCard(
         accent.copy(alpha = 0.6f),
         accent
     )
+    val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+    var year by remember { mutableIntStateOf(currentYear) }
+    val weeks = remember(allWorkouts, year) { buildYearHeatmap(allWorkouts, year) }
     val appLang = LanguageManager.getLanguage().ifEmpty { "en" }
     val dayLetters = remember(appLang) {
         val dayFmt = SimpleDateFormat("EEEEE", Locale(appLang)) // prima literă a zilei, în limba din app
@@ -1065,51 +1305,107 @@ private fun HeatmapCard(
             dayFmt.format(c.time).take(1)
         }
     }
+    val workoutsThisYear = weeks.sumOf { week -> week.count { it.count > 0 } }
     AppGlassCard(p = p, cornerRadius = 18.dp) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                dayLetters.forEach {
+            // ── Navigare an: ‹ 2026 › + total anual ──
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(p.overlay(0.05f))
+                            .clickable(enabled = year > 2000) { year-- },
+                        contentAlignment = Alignment.Center
+                    ) { Text("‹", fontSize = 12.sp, fontFamily = JetBrainsMono, color = textSecondary) }
                     Text(
-                        it,
-                        fontSize = 7.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
-                        color = textTertiary,
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center
+                        "$year",
+                        fontFamily = JetBrainsMono,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accent
                     )
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(p.overlay(0.05f))
+                            .clickable(enabled = year < currentYear) { year++ },
+                        contentAlignment = Alignment.Center
+                    ) { Text("›", fontSize = 12.sp, fontFamily = JetBrainsMono, color = textSecondary) }
                 }
+                Text(
+                    "$workoutsThisYear ${strings.workoutsLabel}",
+                    fontFamily = JetBrainsMono,
+                    fontSize = 12.sp,
+                    color = textTertiary
+                )
             }
-            Spacer(Modifier.height(5.dp))
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val cellSize = (maxWidth - 3.dp * 6) / 7
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+            Spacer(Modifier.height(10.dp))
+
+            // ── Grid GitHub: rânduri = Lun..Dum, coloane = săptămâni, orizontal scrollabil ──
+            Row {
+                Column(
+                    modifier = Modifier.padding(top = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    data.forEach { v ->
-                        val ci = if (v == 0) 0 else minOf((v / 1.1).toInt(), 5)
-                        Box(
-                            modifier = Modifier
-                                .size(cellSize)
-                                .aspectRatio(1f)
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(colors[ci])
-                        )
+                    dayLetters.forEach { day ->
+                        Box(Modifier.height(13.dp), contentAlignment = Alignment.Center) {
+                            Text(day, fontSize = 6.5.sp, fontFamily = JetBrainsMono, color = textTertiary)
+                        }
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    weeks.forEach { week ->
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            // Etichetă de lună în săptămâna care conține 1-ul lunii
+                            Box(Modifier.height(14.dp), contentAlignment = Alignment.TopStart) {
+                                week.firstOrNull()?.monthLabel?.let {
+                                    Text(it, fontSize = 6.5.sp, fontFamily = JetBrainsMono, color = textTertiary, maxLines = 1)
+                                }
+                            }
+                            week.forEach { cell ->
+                                val ci = when {
+                                    cell.count <= 0 -> 0
+                                    else -> minOf((cell.count / 1.1).toInt() + 1, 5)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(13.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(if (cell.count < 0) Color.Transparent else colors[ci])
+                                )
+                            }
+                        }
                     }
                 }
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${data.count { it > 0 }} ${strings.workoutsLabel}", fontSize = 9.sp, color = textTertiary, fontFamily = JetBrainsMono)
+                Text(
+                    "${weeks.sumOf { w -> w.count { it.count > 0 } }} ${strings.activeDays.uppercase()}",
+                    fontSize = 12.sp,
+                    color = textTertiary,
+                    fontFamily = JetBrainsMono
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(strings.lowLabel, fontSize = 7.sp, color = textTertiary)
-                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(accent.copy(alpha = 0.06f)))
-                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(accent.copy(alpha = 0.18f)))
-                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(accent.copy(alpha = 0.4f)))
-                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(accent))
-                    Text(strings.highLabel, fontSize = 7.sp, color = textTertiary)
+                    Text(strings.lowLabel, fontSize = 12.sp, color = textTertiary)
+                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors[0]))
+                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors[2]))
+                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors[3]))
+                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors[5]))
+                    Text(strings.highLabel, fontSize = 12.sp, color = textTertiary)
                 }
             }
         }
@@ -1124,8 +1420,6 @@ private fun HeatmapCard(
 private fun RadarCard(
     groups: List<MuscleGroupVolume>,
     colors: List<Color>,
-    cardBg: Color,
-    cardBorder: Color,
     textSecondary: Color,
     strings: Strings,
     p: AppPalette
@@ -1207,16 +1501,8 @@ private fun RadarCard(
                 groups.forEachIndexed { i, g ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         Box(Modifier.size(8.dp).clip(RoundedCornerShape(3.dp)).background(colors[i % colors.size]))
-                        Column {
-                            Text(axes[i], fontSize = 9.sp, color = textSecondary)
-                            Text(
-                                "${formatKg(g.volume)} kg · ${g.percentage.toInt()}%",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors[i % colors.size],
-                                fontFamily = JetBrainsMono
-                            )
-                        }
+                        // Doar eticheta: cifrele trăiesc în secțiunea VOLUME, nu aici.
+                        Text(axes[i], fontSize = 12.sp, color = textSecondary)
                     }
                 }
             }
@@ -1228,10 +1514,7 @@ private fun RadarCard(
 @Composable
 private fun VolumeByMuscleCard(
     muscles: List<MuscleVolumeUi>,
-    cardBg: Color,
-    cardBorder: Color,
     textPrimary: Color,
-    textSecondary: Color,
     p: AppPalette
 ) {
     if (muscles.isEmpty()) return
@@ -1254,7 +1537,7 @@ private fun VolumeByMuscleCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(m.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
-                            Text("${m.kg} kg", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = m.color, fontFamily = JetBrainsMono)
+                            Text("${m.kg} kg", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = m.color, fontFamily = JetBrainsMono)
                         }
                         Spacer(Modifier.height(5.dp))
                         Box(
@@ -1269,7 +1552,7 @@ private fun VolumeByMuscleCard(
                         Spacer(Modifier.height(3.dp))
                         Text(
                             "${(m.pct * 100).toInt()}%",
-                            fontSize = 8.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 0.5.sp,
                             color = m.color.copy(alpha = 0.6f),
                             fontFamily = JetBrainsMono
@@ -1288,37 +1571,32 @@ private fun TopExerciseCard(
     exercise: String?,
     onHistory: (String) -> Unit,
     strings: Strings,
-    cardBg: Color,
-    cardBorder: Color,
     textPrimary: Color,
     textSecondary: Color,
-    textTertiary: Color,
     accent: Color,
     p: AppPalette
 ) {
-    AppGlassCard(p = p, cornerRadius = 18.dp) {
+    AppGlassCard(p = p, cornerRadius = 10.dp) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(p.pus),
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(p.cr),
                 contentAlignment = Alignment.Center
-            ) { Icon(androidx.compose.ui.res.painterResource(R.drawable.stat_star_laurel), null, tint = androidx.compose.ui.graphics.Color.Unspecified, modifier = Modifier.size(22.dp)) }
+            ) { Icon(androidx.compose.ui.res.painterResource(R.drawable.stat_star_laurel), null, tint = textSecondary, modifier = Modifier.size(22.dp)) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(strings.mostTrained.uppercase(), fontSize = 9.sp, letterSpacing = 1.sp, color = textTertiary)
-                Spacer(Modifier.height(2.dp))
-                Text(exercise ?: "--", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(exercise ?: "--", fontWeight = FontWeight.Medium, fontSize = 16.sp, color = textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (exercise != null) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         strings.exerciseHistory,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         color = accent,
                         modifier = Modifier.clickable { onHistory(exercise) }
                     )
                 }
             }
-            Box(Modifier.clip(RoundedCornerShape(8.dp)).background(p.pus).padding(6.dp)) {
-                Text(strings.top, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp, color = p.pu)
+            Box(Modifier.clip(RoundedCornerShape(4.dp)).background(p.cr).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Text(strings.top, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp, color = textSecondary)
             }
         }
     }
@@ -1328,48 +1606,59 @@ private fun TopExerciseCard(
 @Composable
 private fun PersonalBestsCard(
     pbs: List<PersonalBestUi>,
-    cardBg: Color,
-    cardBorder: Color,
+    isLbs: Boolean,
     textPrimary: Color,
     textSecondary: Color,
     textTertiary: Color,
     p: AppPalette
 ) {
     if (pbs.isEmpty()) return
-    AppGlassCard(p = p, cornerRadius = 18.dp) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            pbs.take(5).forEachIndexed { index, pb ->
-                Row(
+    val unit = if (isLbs) "lbs" else "kg"
+    // 5 + 20. Tabel, nu carduri în card: hairline între rânduri. Marcajul auriu
+    // apare doar pe recordurile din ultima lună — restul rândurilor rămân neutre.
+    Column(modifier = Modifier.fillMaxWidth()) {
+        pbs.take(5).forEach { pb ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        val hair = 1.dp.toPx()
+                        drawRect(
+                            color = p.bd,
+                            topLeft = Offset(0f, size.height - hair),
+                            size = Size(size.width, hair)
+                        )
+                        if (pb.isNew) {
+                            drawRect(
+                                color = GoldPR,
+                                topLeft = Offset(0f, size.height * 0.24f),
+                                size = Size(2.dp.toPx(), size.height * 0.52f)
+                            )
+                        }
+                    }
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(p.overlay(0.015f))
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .weight(1f)
+                        .padding(start = if (pb.isNew) 10.dp else 0.dp)
                 ) {
-                    Box(
-                        modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(pb.bg),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(androidx.compose.ui.res.painterResource(R.drawable.trophy_star), null, tint = androidx.compose.ui.graphics.Color.Unspecified, modifier = Modifier.size(17.dp)) }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(pb.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(1.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(pb.weight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = pb.color, fontFamily = JetBrainsMono)
-                            Text("× ${pb.reps}", fontSize = 11.sp, color = textSecondary, fontFamily = JetBrainsMono)
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Filled.CalendarMonth, null, tint = textTertiary, modifier = Modifier.size(9.dp))
-                            Text(pb.date, fontSize = 9.sp, color = textTertiary)
-                        }
-                    }
-                    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(pb.bg).padding(horizontal = 8.dp, vertical = 4.dp)) {
-                        Text("PB", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp, color = pb.color)
-                    }
+                    Text(pb.name, fontSize = 15.sp, fontWeight = FontWeight.Normal, color = textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "${pb.weight} $unit × ${pb.reps}",
+                        fontSize = 13.sp,
+                        color = if (pb.isNew) GoldPR else textSecondary,
+                        fontFamily = JetBrainsMono
+                    )
                 }
-                if (index != pbs.take(5).lastIndex) Spacer(Modifier.height(8.dp))
+                Text(
+                    pb.date,
+                    fontSize = 12.sp,
+                    color = textTertiary,
+                    fontFamily = JetBrainsMono
+                )
             }
         }
     }
@@ -1379,27 +1668,26 @@ private fun PersonalBestsCard(
 @Composable
 private fun WeeklyGoalsCard(
     goals: List<WeeklyGoalUi>,
-    cardBg: Color,
-    cardBorder: Color,
     textPrimary: Color,
     textSecondary: Color,
     p: AppPalette
 ) {
-    AppGlassCard(p = p, cornerRadius = 18.dp) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    // 20. Fără card în jur: obiectivele stau direct pe fundal, ca rândurile din ACTIVITY.
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             goals.forEach { g ->
                 val animatedPct by animateFloatAsState((g.pct / 100f).coerceIn(0f, 1f), tween(1400, easing = EaseOutCubic), label = g.name)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(g.name, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = textPrimary)
-                    Text("${g.pct}%", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = g.color, fontFamily = JetBrainsMono)
+                    Text(g.name, fontSize = 15.sp, fontWeight = FontWeight.Normal, color = textSecondary)
+                    Text("${g.pct}%", fontWeight = FontWeight.Medium, fontSize = 15.sp, color = textPrimary, fontFamily = JetBrainsMono)
                 }
                 Spacer(Modifier.height(7.dp))
                 Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(p.overlay(0.04f))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(animatedPct).clip(RoundedCornerShape(5.dp)).background(g.color))
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(g.current, fontFamily = JetBrainsMono, fontSize = 9.sp, color = textSecondary)
-                    Text(g.target, fontFamily = JetBrainsMono, fontSize = 9.sp, color = textSecondary)
+                    Text(g.current, fontFamily = JetBrainsMono, fontSize = 12.sp, color = textSecondary)
+                    Text(g.target, fontFamily = JetBrainsMono, fontSize = 12.sp, color = textSecondary)
                 }
                 if (g != goals.last()) Spacer(Modifier.height(16.dp))
             }
@@ -1407,10 +1695,191 @@ private fun WeeklyGoalsCard(
     }
 }
 
+// ── Exercise History Sheet ──────────────────────────────────
+private data class HistorySession(val date: Long, val sets: List<ExercitiuEntity>)
+
+/** O sesiune din istoricul unui exercițiu, deschisă din rândul din EXERCISES. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExerciseHistorySheet(
+    exerciseName: String,
+    userId: String,
+    isLbs: Boolean,
+    isDark: Boolean,
+    strings: Strings,
+    onDismiss: () -> Unit,
+    onDataChanged: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val palette = appPalette(isDark)
+    val unit = if (isLbs) "lbs" else "kg"
+    val factor = if (isLbs) 2.20462 else 1.0
+    var sessions by remember(exerciseName) { mutableStateOf<List<HistorySession>?>(null) }
+    // Ștergerea unei sesiuni din istoric: confirmare, apoi scoaterea seturilor din DB.
+    var pendingDelete by remember { mutableStateOf<HistorySession?>(null) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(exerciseName, userId, reloadKey) {
+        sessions = withContext(Dispatchers.IO) {
+            try {
+                val rows = AppDatabase.getDatabase(context)
+                    .exercitiuDao()
+                    .getHistoryWithDates(userId, exerciseName, "")
+                rows.groupBy { it.exercise.antrenamentId }
+                    .map { (_, group) ->
+                        HistorySession(group.first().antrenamentData, group.map { it.exercise })
+                    }
+                    .sortedByDescending { it.date }
+                    .take(20)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                emptyList()
+            }
+        }
+    }
+
+    val dateFmt = remember {
+        SimpleDateFormat("dd MMM yyyy", Locale(LanguageManager.getLanguage().ifEmpty { "en" }))
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = palette.bg) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp)
+        ) {
+            Text(
+                exerciseName,
+                fontFamily = EncodeSansSemiExpanded,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                color = palette.tp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            val list = sessions
+            if (list != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${list.size} ${strings.sessions}",
+                    fontFamily = JetBrainsMono,
+                    fontSize = 12.sp,
+                    letterSpacing = 1.sp,
+                    color = palette.tt
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            when {
+                list == null -> Unit
+                list.isEmpty() -> Text(strings.noDataYet, fontSize = 12.sp, color = palette.tt)
+                else -> LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    items(list) { session ->
+                        val best = session.sets.maxByOrNull { it.greutateKg }
+                        val volume = session.sets.sumOf { it.greutateKg * it.repetari } * factor
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .drawBehind {
+                                    val hair = 1.dp.toPx()
+                                    drawRect(
+                                        color = palette.bd,
+                                        topLeft = Offset(0f, size.height - hair),
+                                        size = Size(size.width, hair)
+                                    )
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    dateFmt.format(Date(session.date)),
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 12.sp,
+                                    color = palette.tp
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    "${session.sets.size} ${strings.sets}",
+                                    fontSize = 12.sp,
+                                    color = palette.tt
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    "${String.format(Locale.ROOT, "%.0f", (best?.greutateKg ?: 0.0) * factor)} $unit × ${best?.repetari ?: 0}",
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 13.sp,
+                                    color = palette.tp
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    "${String.format(Locale.ROOT, "%.0f", volume)} $unit ${strings.volumeLabel.lowercase()}",
+                                    fontSize = 12.sp,
+                                    color = palette.tt
+                                )
+                            }
+                            IconButton(onClick = { pendingDelete = session }) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = strings.delete,
+                                    tint = palette.rs,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pendingDelete?.let { session ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            containerColor = palette.card,
+            titleContentColor = palette.tp,
+            title = { Text("Delete this workout?", fontFamily = EncodeSansSemiExpanded, fontSize = 18.sp) },
+            text = {
+                Text(
+                    "${dateFmt.format(Date(session.date))} · ${session.sets.size} ${strings.sets} — ${exerciseName}",
+                    color = palette.ts,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDelete = null
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                try {
+                                    val db = AppDatabase.getDatabase(context)
+                                    // Reface și totalWeight-ul sesiunii + PR-ul, nu doar șterge rândurile.
+                                    AntrenamentRepository(db).deleteHistorySession(userId, exerciseName, session.sets)
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            reloadKey++
+                            onDataChanged()
+                        }
+                    }
+                ) {
+                    Text(strings.delete, color = palette.rs, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text("Cancel", color = palette.ts)
+                }
+            }
+        )
+    }
+}
+
 // ===HELPERS===
-private val muscleColors = listOf(
-    Color(0xFF2DD4A0), Color(0xFF4E8CFF), Color(0xFF9C6ADE), Color(0xFFF5A623), Color(0xFFFB7185), Color(0xFF22D3EE), Color(0xFFF97316), Color(0xFF34D399), Color(0xFFE879F9)
-)
 
 // Iconițe din onboarding pentru fiecare grupă musculară (PNG monocrom, tinted cu culoarea grupei)
 private fun muscleIconRes(group: String): Int = when (group) {
@@ -1427,28 +1896,76 @@ private fun muscleIconRes(group: String): Int = when (group) {
     else -> R.drawable.onboarding_strength
 }
 
-private fun buildHeatmapData(workouts: List<AntrenamentEntity>): List<Int> {
-    val now = Calendar.getInstance()
-    val dayStarts = (27 downTo 0).map { offset ->
-        Calendar.getInstance().apply {
-            timeInMillis = now.timeInMillis
-            add(Calendar.DAY_OF_YEAR, -offset)
+// ── Heatmap anual (stil GitHub) ──────────────────────────
+/** O celulă din grid-ul anual: număr de antrenamente + opțional eticheta lunii pe coloană. */
+internal data class YearHeatmapCell(val count: Int, val monthLabel: String? = null)
+
+/**
+ * Grid GitHub: 7 rânduri (Lun..Dum, luni-first) × coloane de săptămâni, pentru [year].
+ * Prima coloană e săptămâna care conține 1 ianuarie (poate include zile din anul precedent);
+ * ultima coloană acoperă până la 31 decembrie. Etichete de lună pe coloana primei zile 1..28 a lunii.
+ * Pur Kotlin + java.util.Calendar — testabil unitar prin jvmTest.
+ */
+internal fun buildYearHeatmap(workouts: List<AntrenamentEntity>, year: Int, today: Calendar = Calendar.getInstance()): List<List<YearHeatmapCell>> {
+    // Contor pe zi (dayOfYear + year) pentru anul cerut, doar din antrenamentele din acel an
+    val counts = HashMap<Long, Int>()
+    workouts.forEach { w ->
+        val wc = Calendar.getInstance().apply { timeInMillis = w.data }
+        if (wc.get(Calendar.YEAR) == year) {
+            val key = wc.get(Calendar.YEAR).toLong() * 1000 + wc.get(Calendar.DAY_OF_YEAR)
+            counts[key] = (counts[key] ?: 0) + 1
         }
     }
-    return dayStarts.map { day ->
-        val count = workouts.count {
-            val wc = Calendar.getInstance().apply { timeInMillis = it.data }
-            wc.get(Calendar.DAY_OF_YEAR) == day.get(Calendar.DAY_OF_YEAR) &&
-                    wc.get(Calendar.YEAR) == day.get(Calendar.YEAR)
-        }
-        count.coerceIn(0, 5)
+    fun countOn(day: Calendar): Int {
+        val key = day.get(Calendar.YEAR).toLong() * 1000 + day.get(Calendar.DAY_OF_YEAR)
+        return (counts[key] ?: 0).coerceIn(0, 5)
     }
+
+    val appLang = LanguageManager.getLanguage().ifEmpty { "en" }
+    val monthFmt = SimpleDateFormat("MMM", Locale(appLang))
+    val todayKey = today.get(Calendar.YEAR).toLong() * 1000 + today.get(Calendar.DAY_OF_YEAR)
+
+    // Colonița de start: prima zi (luni) a săptămânii care conține 1 ian [year]
+    val start = (Calendar.getInstance().apply {
+        clear()
+        set(year, Calendar.JANUARY, 1)
+    }).apply {
+        // du-te înapoi la LUNI (FIRST_DAY_OF_WEEK e duminică implicit în multe locale)
+        val dow = get(Calendar.DAY_OF_WEEK)
+        val back = ((dow - Calendar.MONDAY) + 7) % 7
+        add(Calendar.DAY_OF_YEAR, -back)
+    }
+
+    val weeks = mutableListOf<List<YearHeatmapCell>>()
+    val cursor = (start.clone() as Calendar)
+    val dec31 = (Calendar.getInstance().apply {
+        clear()
+        set(year, Calendar.DECEMBER, 31)
+    })
+    while (!cursor.after(dec31)) {
+        val week = ArrayList<YearHeatmapCell>(7)
+        for (d in 0 until 7) {
+            val inYear = cursor.get(Calendar.YEAR) == year
+            val future = (cursor.get(Calendar.YEAR).toLong() * 1000 + cursor.get(Calendar.DAY_OF_YEAR)) > todayKey
+            val label = if (inYear && cursor.get(Calendar.DAY_OF_MONTH) == 1 && cursor.get(Calendar.DAY_OF_MONTH) <= 28) monthFmt.format(cursor.time) else null
+            week.add(
+                YearHeatmapCell(
+                    count = if (inYear && !future) countOn(cursor) else -1,
+                    monthLabel = label
+                )
+            )
+            cursor.add(Calendar.DAY_OF_YEAR, 1)
+            if (cursor.get(Calendar.YEAR) > year) break
+        }
+        weeks.add(week)
+    }
+    return weeks
 }
 
 private fun formatKg(value: Double): String {
     return if (value >= 1000) "%.1fK".format(value / 1000) else "%.0f".format(value)
 }
 
-private fun formatChartValue(value: Double): String {
-    return if (value == value.toLong().toDouble()) value.toLong().toString() else String.format(java.util.Locale.ROOT, "%.1f", value)
-}
+// Numere fără zecimale, cu separator de mii (1,240) — coloanele rămân aliniate.
+private fun formatInt(value: Double): String =
+    String.format(Locale.ROOT, "%,d", value.toInt())

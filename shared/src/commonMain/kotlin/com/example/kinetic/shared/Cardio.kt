@@ -3,6 +3,7 @@ package com.example.kinetic.shared
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
@@ -15,7 +16,10 @@ import androidx.room.Update
  * Timestamp defaults removed (no clock in common code).
  */
 
-@Entity(tableName = "cardio_routes")
+@Entity(
+    tableName = "cardio_routes",
+    indices = [Index(value = ["userId", "startTime"]), Index("syncUuid")]
+)
 data class CardioRouteEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,
@@ -39,7 +43,10 @@ data class CardioSummary(
     val totalCalories: Double?
 )
 
-@Entity(tableName = "rest_days")
+@Entity(
+    tableName = "rest_days",
+    indices = [Index(value = ["userId", "date"]), Index("syncUuid")]
+)
 data class RestDayEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,
@@ -52,7 +59,14 @@ data class RestDayEntity(
     val updatedAt: Long
 )
 
-@Entity(tableName = "ai_chat_history")
+@Entity(
+    tableName = "ai_chat_history",
+    indices = [
+        Index(value = ["userId", "timestamp"]),
+        Index(value = ["userId", "sessionId", "timestamp"]),
+        Index("syncUuid")
+    ]
+)
 data class AiChatHistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,

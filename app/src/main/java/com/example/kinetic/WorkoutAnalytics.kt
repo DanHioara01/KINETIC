@@ -36,8 +36,45 @@ data class ExerciseDetail(
     val totalVolume: Double,
     val maxWeight: Double,
     val setsCount: Int,
-    val weightProgression: String  // e.g. "20 → 25 kg"
+    val weightProgression: String,  // e.g. "20 → 25 kg"
+    // Ultimele 8 ședințe în ordine cronologică: greutatea maximă din sesiune
+    // (sau totalul de repetări, la exercițiile cu greutate corporală).
+    val weightSeries: List<Double> = emptyList()
 )
+
+/**
+ * Normalizează orice variantă de nume de grupă musculară (RO/EN, cu/fără diacritice,
+ * majuscule diferite) la cheia internă canonică din DataProvider.grupeMusculare.
+ *
+ * De ce e nevoie: unele antrenamente au fost salvate cu numele afișat în engleză
+ * (ex. "Neck & Traps" în loc de cheia internă "Gat & Trapezi"), iar Stats le afișa
+ * ca două grupe separate — dubluri. Normalizarea le unește la citire și la scriere.
+ */
+internal fun normalizeMuscleGroupKey(raw: String): String {
+    val key = raw.trim()
+        // Unele înregistrări vechi au fost salvate cu nume escapat HTML: "Gat &amp; Trapezi".
+        .replace("&amp;", "&")
+        .lowercase()
+        .replace('ă', 'a').replace('â', 'a').replace('î', 'i')
+        .replace('ș', 's').replace('ş', 's')
+        .replace('ț', 't').replace('ţ', 't')
+    return when {
+        key == "piept" || key == "chest" -> "Piept"
+        key == "spate" || key == "back" -> "Spate"
+        key == "umeri" || key == "shoulders" -> "Umeri"
+        key == "biceps" -> "Biceps"
+        key == "triceps" -> "Triceps"
+        key == "abdomen" || key == "core" -> "Abdomen"
+        key == "picioare" || key == "legs" || key == "thighs" || key == "coapse" -> "Picioare"
+        key == "fese" || key == "fesieri" || key == "glutes" -> "Fese"
+        key == "gambe" || key == "calves" -> "Gambe"
+        key == "antebrate" || key == "antebrat" || key == "forearms" -> "Antebrate"
+        key == "gat & trapezi" || key == "gat si trapezi" ||
+            key == "neck & traps" || key == "neck and traps" || key == "traps" -> "Gat & Trapezi"
+        key == "cardio" -> "Cardio"
+        else -> raw.trim()
+    }
+}
 
 fun computeMuscleGroupAnalytics(
     workouts: List<AntrenamentEntity>,
@@ -49,8 +86,10 @@ fun computeMuscleGroupAnalytics(
     for (w in workouts) {
         val workoutExercises = exercises.filter { it.antrenamentId == w.id }
         val vol = workoutExercises.sumOf { it.greutateKg * it.repetari }
-        groupVolumes[w.grupaMusculara] = (groupVolumes[w.grupaMusculara] ?: 0.0) + vol
-        groupSessions[w.grupaMusculara] = (groupSessions[w.grupaMusculara] ?: 0) + 1
+        // Variantele de nume (ex. "Neck & Traps" vs "Gat & Trapezi") se unesc într-una singură.
+        val group = normalizeMuscleGroupKey(w.grupaMusculara)
+        groupVolumes[group] = (groupVolumes[group] ?: 0.0) + vol
+        groupSessions[group] = (groupSessions[group] ?: 0) + 1
     }
 
     val totalVolume = groupVolumes.values.sum()
@@ -61,7 +100,12 @@ fun computeMuscleGroupAnalytics(
             sessions = groupSessions[group] ?: 0,
             percentage = if (totalVolume > 0) (volume / totalVolume * 100) else 0.0
         )
-    }.sortedByDescending { it.volume }
+    }
+        // Grupele cu volum 0 (grupă logată fără seturi) nu aduc informație și produceau
+        // rânduri „0 kg" în Stats și puncte moarte în radar. Filtrul stă aici, în sursa
+        // comună, ca toate ecranele care folosesc analiza să vadă aceleași grupe.
+        .filter { it.volume > 0 }
+        .sortedByDescending { it.volume }
 }
 
 fun computeWeeklyProgress(
@@ -163,8 +207,10 @@ fun computePersonalBests(
 }
 
 fun computeExerciseDetails(
-    exercises: List<ExercitiuEntity>
+    exercises: List<ExercitiuEntity>,
+    workouts: List<AntrenamentEntity> = emptyList()
 ): List<ExerciseDetail> {
+    val workoutDates = workouts.associate { it.id to it.data }
     return exercises.groupBy { it.numeExercitiu }.map { (name, sets) ->
         val totalReps = sets.sumOf { it.repetari }
         val totalVolume = sets.sumOf { it.greutateKg * it.repetari }
@@ -175,13 +221,24 @@ fun computeExerciseDetails(
         } else if (uniqueWeights.size == 1) {
             "${uniqueWeights.first().toInt()} kg"
         } else "0 kg"
+        val weightSeries = sets.groupBy { it.antrenamentId }
+            .mapNotNull { (workoutId, sessionSets) ->
+                val date = workoutDates[workoutId] ?: return@mapNotNull null
+                val topSet = sessionSets.maxOfOrNull { it.greutateKg } ?: 0.0
+                val value = if (topSet > 0.0) topSet else sessionSets.sumOf { it.repetari }.toDouble()
+                date to value
+            }
+            .sortedBy { it.first }
+            .map { it.second }
+            .takeLast(8)
         ExerciseDetail(
             name = name,
             totalReps = totalReps,
             totalVolume = totalVolume,
             maxWeight = maxWeight,
             setsCount = sets.size,
-            weightProgression = weightProgression
+            weightProgression = weightProgression,
+            weightSeries = weightSeries
         )
     }.sortedByDescending { it.totalVolume }
 }

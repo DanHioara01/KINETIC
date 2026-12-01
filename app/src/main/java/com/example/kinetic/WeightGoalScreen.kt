@@ -19,7 +19,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.components.AppGlassCard
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.KineticPageAppBar
+import com.example.kinetic.ui.components.SectionTitle
 import com.example.kinetic.ui.theme.AppPalette
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.*
@@ -80,10 +83,7 @@ fun WeightGoalScreen(
     val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
 
     Scaffold(
-        topBar = {
-            KineticAppBar(onBack = onBack)
-        },
-        containerColor = p.bg
+        containerColor = Color.Transparent
     ) { padding ->
         Column(
             modifier = Modifier
@@ -93,6 +93,11 @@ fun WeightGoalScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            InPageTopActions(
+                onBack = onBack,
+                onMenuClick = onMenuClick,
+                horizontalPadding = 0.dp
+            )
             Spacer(modifier = Modifier.height(4.dp))
 
             AppGlassCard(
@@ -165,11 +170,11 @@ fun WeightGoalScreen(
                     contentPadding = PaddingValues(20.dp)
                 ) {
                     Column {
-                        Text(
-                            strings.weightEvolution ?: "Weight Evolution",
-                            color = p.tp,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                        SectionTitle(
+                            p = p,
+                            text = strings.weightEvolution ?: "Weight Evolution",
+                            topPadding = 0.dp,
+                            bottomPadding = 8.dp
                         )
                         Text(
                             "${weightHistory.size} ${strings.measurements ?: "measurements"}",
@@ -183,8 +188,8 @@ fun WeightGoalScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(200.dp),
-                            lineColor = Color(0xFF6C63FF),
-                            dotColor = Color(0xFF6C63FF)
+                            lineColor = p.ac,
+                            dotColor = p.ac
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
@@ -303,8 +308,12 @@ fun WeightGoalScreen(
                     contentPadding = PaddingValues(20.dp)
                 ) {
                     Column {
-                        Text(strings.goalDetails ?: "Goal details", color = p.tp, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Spacer(modifier = Modifier.height(12.dp))
+                        SectionTitle(
+                            p = p,
+                            text = strings.goalDetails ?: "Goal details",
+                            topPadding = 0.dp,
+                            bottomPadding = 4.dp
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -329,13 +338,13 @@ fun WeightGoalScreen(
                     onClick = { showSetGoal = true },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(RedButtonGradient, RoundedCornerShape(12.dp)),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                        .background(buttonBg(isDark), RoundedCornerShape(12.dp)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, tint = Color.White)
+                    Icon(Icons.Default.Edit, contentDescription = null, tint = buttonText(isDark))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.editGoal ?: "Edit goal", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(strings.editGoal ?: "Edit goal", color = buttonText(isDark), fontWeight = FontWeight.Bold)
                 }
             } else {
                 AppGlassCard(
@@ -364,19 +373,18 @@ fun WeightGoalScreen(
                     onClick = { showSetGoal = true },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(RedButtonGradient, RoundedCornerShape(12.dp)),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                        .background(buttonBg(isDark), RoundedCornerShape(12.dp)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = Color.White)
+                    Icon(Icons.Default.Add, contentDescription = null, tint = buttonText(isDark))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.setGoal ?: "Set Goal", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(strings.setGoal ?: "Set Goal", color = buttonText(isDark), fontWeight = FontWeight.Bold)
                 }
             }
 
             if (goalHistory.size > 1) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(strings.pastGoals ?: "Past Goals", color = p.tp, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                SectionTitle(p = p, text = strings.pastGoals ?: "Past Goals")
                 goalHistory.filter { !it.isActive }.forEach { goal ->
                     AppGlassCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -404,7 +412,7 @@ fun WeightGoalScreen(
                             Icon(
                                 Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = Color(0xFF2E7D32),
+                                tint = p.gn,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -542,11 +550,11 @@ fun SetGoalDialog(
                     val daysInt = days.toIntOrNull() ?: 30
                     onSave(target, daysInt)
                 },
-                modifier = Modifier.background(RedButtonGradient, RoundedCornerShape(10.dp)),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                modifier = Modifier.background(buttonBg(isDark), RoundedCornerShape(10.dp)),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                 shape = RoundedCornerShape(10.dp)
             ) {
-                Text(strings.save ?: "Save", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(strings.save ?: "Save", color = buttonText(isDark), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

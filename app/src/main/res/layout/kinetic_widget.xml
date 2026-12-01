@@ -15,7 +15,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="KINETIC"
-            android:textColor="#FFFFFF"
+            android:textColor="#F5EDDA"
             android:textSize="13sp"
             android:textStyle="bold" />
         <FrameLayout
@@ -41,13 +41,13 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="16sp"
-                    android:textColor="#34AADC" />
+                    android:textColor="#EC0123" />
                 <TextView
                     android:id="@+id/widget_water"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="1250"
-                    android:textColor="#FFFFFF"
+                    android:textColor="#F5EDDA"
                     android:textSize="22sp"
                     android:textStyle="bold"
                     android:maxLines="1" />
@@ -56,7 +56,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="/ 2600 ml"
-                    android:textColor="#99FFFFFF"
+                    android:textColor="#99F5EDDA"
                     android:textSize="11sp"
                     android:maxLines="1" />
             </LinearLayout>

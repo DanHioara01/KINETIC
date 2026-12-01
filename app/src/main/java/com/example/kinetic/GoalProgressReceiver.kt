@@ -22,17 +22,34 @@ class GoalProgressReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        createNotificationChannel(context)
-        showNotification(context)
-        scheduleDaily(context)
+        // Work off the main thread: a short sensor read + Room insert are needed
+        // before the notification can be composed.
+        val appContext = context.applicationContext
+        val pending = goAsync()
+        Thread {
+            try {
+                // Fresh sensor read so the number matches the app even when the
+                // periodic steps worker was deferred by Doze/battery optimization.
+                TodaySteps.refreshPedometerFromSensor(appContext)
+                createNotificationChannel(appContext)
+                showNotification(appContext)
+            } catch (_: Exception) {
+            } finally {
+                try {
+                    scheduleDaily(appContext)
+                } finally {
+                    pending.finish()
+                }
+            }
+        }.start()
     }
 
     private fun showNotification(context: Context) {
         val strings = LanguageManager.getStrings(context)
-        val upm = UserProfileManager(context)
-        val prefs = PreferencesManager(context, upm)
-        val currentSteps = prefs.getTodaySteps()
-        val goal = prefs.getStepGoal().coerceAtLeast(1)
+        // Same combined total as the dashboard and the widget (pedometer + GPS routes).
+        val snapshot = TodaySteps.resolve(context)
+        val currentSteps = snapshot.steps
+        val goal = snapshot.goal
         val percent = (currentSteps * 100f / goal).toInt().coerceAtMost(100)
         val contentText = strings.goalProgressText
             .replace("__PERCENT__", percent.toString())
@@ -64,7 +81,7 @@ class GoalProgressReceiver : BroadcastReceiver() {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
             // Also add to in-app messages
             val db = AppDatabase.getDatabase(context)
-            MessagesHelper.addGeneric(db.messageDao(), "Goal progress", contentText, "SUCCESS")
+            MessagesHelper.addGeneric(db.messageDao(), strings.goalProgressTitle, contentText, "SUCCESS")
         } catch (_: SecurityException) { }
     }
 

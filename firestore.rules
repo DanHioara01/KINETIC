@@ -1,0 +1,60 @@
+rules_version = '2';
+//
+// Reguli Firestore pentru KINETIC.
+//
+// ATENȚIE: acest fișier NU se aplică automat — trebuie publicat cu
+//   firebase deploy --only firestore:rules
+// sau lipit în Firebase Console → Firestore → Rules. Verifică întâi pe un
+// proiect de test: regulile greșite blochează aplicația imediat.
+//
+// Model de date: fiecare utilizator are documentul users/{uid} și subcolecții
+// (onboarding, bodyMetrics, settings...). Doar proprietarul scrie; citirea
+// profilului de bază este permisă utilizatorilor autentificați (feed, prieteni).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /users/{userId} {
+      // Profil public (nume, poză) pentru feed/prieteni — doar cu cont.
+      allow read: if isSignedIn();
+
+      // Scriere: doar proprietarul, și nu poate schimba identitatea documentului.
+      allow create, update: if isOwner(userId)
+        && request.resource.data.userId == userId;
+      allow delete: if isOwner(userId);
+
+      // Subcolecții (onboarding, bodyMetrics, settings, etc.): strict proprietarul.
+      match /{document=**} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // Conversații (chat live între utilizatori): doar participanții au acces.
+    match /conversations/{convId} {
+        allow read, create, update: if isSignedIn()
+            && (request.auth.uid in resource.data.participants || request.auth.uid in request.resource.data.participants);
+        match /messages/{messageId} {
+            allow read: if isSignedIn()
+                && request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participants;
+            allow create: if isSignedIn()
+                && request.resource.data.senderId == request.auth.uid
+                && request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participants;
+            allow update: if isSignedIn()
+                && request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participants;
+            allow delete: if false;
+        }
+    }
+
+    // Orice altă cale: refuzat implicit.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

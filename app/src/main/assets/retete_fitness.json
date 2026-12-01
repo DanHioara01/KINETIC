@@ -1,0 +1,3359 @@
+{
+ "retete": [
+  {
+   "id": 1,
+   "nume": "Ovăz cu banană",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 10,
+   "calorii": 422,
+   "proteine_g": 18.0,
+   "carbohidrati_g": 72.6,
+   "grasimi_g": 8.4,
+   "alergeni": [
+    "Gluten (contaminare încrucișată)",
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ovăz",
+     "cantitate_g": 60
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Banane",
+     "cantitate_g": 100
+    }
+   ],
+   "instructiuni": [
+    "Fierbe ovăzul în lapte la foc mic 5-7 minute, amestecând constant.",
+    "Adaugă banană peste terci și servește cald."
+   ]
+  },
+  {
+   "id": 2,
+   "nume": "Ovăz cu afine",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 10,
+   "calorii": 379,
+   "proteine_g": 17.5,
+   "carbohidrati_g": 60.8,
+   "grasimi_g": 8.4,
+   "alergeni": [
+    "Gluten (contaminare încrucișată)",
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ovăz",
+     "cantitate_g": 60
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Afine",
+     "cantitate_g": 80
+    }
+   ],
+   "instructiuni": [
+    "Fierbe ovăzul în lapte la foc mic 5-7 minute, amestecând constant.",
+    "Adaugă afine peste terci și servește cald."
+   ]
+  },
+  {
+   "id": 3,
+   "nume": "Ovăz cu căpșuni",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 10,
+   "calorii": 365,
+   "proteine_g": 17.6,
+   "carbohidrati_g": 57.3,
+   "grasimi_g": 8.4,
+   "alergeni": [
+    "Gluten (contaminare încrucișată)",
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ovăz",
+     "cantitate_g": 60
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Căpșuni",
+     "cantitate_g": 100
+    }
+   ],
+   "instructiuni": [
+    "Fierbe ovăzul în lapte la foc mic 5-7 minute, amestecând constant.",
+    "Adaugă căpșuni peste terci și servește cald."
+   ]
+  },
+  {
+   "id": 4,
+   "nume": "Ovăz cu mere",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 10,
+   "calorii": 385,
+   "proteine_g": 17.2,
+   "carbohidrati_g": 63.6,
+   "grasimi_g": 8.3,
+   "alergeni": [
+    "Gluten (contaminare încrucișată)",
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ovăz",
+     "cantitate_g": 60
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Mere",
+     "cantitate_g": 100
+    }
+   ],
+   "instructiuni": [
+    "Fierbe ovăzul în lapte la foc mic 5-7 minute, amestecând constant.",
+    "Adaugă mere peste terci și servește cald."
+   ]
+  },
+  {
+   "id": 5,
+   "nume": "Ovăz cu migdale",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 10,
+   "calorii": 420,
+   "proteine_g": 20.1,
+   "carbohidrati_g": 52.9,
+   "grasimi_g": 15.6,
+   "alergeni": [
+    "Gluten (contaminare încrucișată)",
+    "Lactate",
+    "Fructe cu coajă lemnoasă"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ovăz",
+     "cantitate_g": 60
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Migdale",
+     "cantitate_g": 15
+    }
+   ],
+   "instructiuni": [
+    "Fierbe ovăzul în lapte la foc mic 5-7 minute, amestecând constant.",
+    "Adaugă migdale peste terci și servește cald."
+   ]
+  },
+  {
+   "id": 6,
+   "nume": "Ovăz cu unt de arahide",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 10,
+   "calorii": 422,
+   "proteine_g": 20.7,
+   "carbohidrati_g": 52.6,
+   "grasimi_g": 15.6,
+   "alergeni": [
+    "Gluten (contaminare încrucișată)",
+    "Lactate",
+    "Arahide"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ovăz",
+     "cantitate_g": 60
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Unt de arahide",
+     "cantitate_g": 15
+    }
+   ],
+   "instructiuni": [
+    "Fierbe ovăzul în lapte la foc mic 5-7 minute, amestecând constant.",
+    "Adaugă unt de arahide peste terci și servește cald."
+   ]
+  },
+  {
+   "id": 7,
+   "nume": "Ovăz cu miere",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 10,
+   "calorii": 379,
+   "proteine_g": 17.0,
+   "carbohidrati_g": 61.9,
+   "grasimi_g": 8.1,
+   "alergeni": [
+    "Gluten (contaminare încrucișată)",
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ovăz",
+     "cantitate_g": 60
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Miere",
+     "cantitate_g": 15
+    }
+   ],
+   "instructiuni": [
+    "Fierbe ovăzul în lapte la foc mic 5-7 minute, amestecând constant.",
+    "Adaugă miere peste terci și servește cald."
+   ]
+  },
+  {
+   "id": 8,
+   "nume": "Ovăz cu semințe de chia",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 10,
+   "calorii": 382,
+   "proteine_g": 18.6,
+   "carbohidrati_g": 53.8,
+   "grasimi_g": 11.2,
+   "alergeni": [
+    "Gluten (contaminare încrucișată)",
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ovăz",
+     "cantitate_g": 60
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Semințe de chia",
+     "cantitate_g": 10
+    }
+   ],
+   "instructiuni": [
+    "Fierbe ovăzul în lapte la foc mic 5-7 minute, amestecând constant.",
+    "Adaugă semințe de chia peste terci și servește cald."
+   ]
+  },
+  {
+   "id": 9,
+   "nume": "Omletă cu spanac",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 12,
+   "calorii": 166,
+   "proteine_g": 14.4,
+   "carbohidrati_g": 2.9,
+   "grasimi_g": 11.2,
+   "alergeni": [
+    "Ouă"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ouă întregi",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Spanac",
+     "cantitate_g": 50
+    }
+   ],
+   "instructiuni": [
+    "Bate ouăle și condimentează după gust.",
+    "Călește ingredientele suplimentare 2-3 minute, apoi adaugă ouăle bătute.",
+    "Gătește la foc mic până se leagă omleta și servește imediat."
+   ]
+  },
+  {
+   "id": 10,
+   "nume": "Omletă cu ardei gras",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 12,
+   "calorii": 174,
+   "proteine_g": 13.6,
+   "carbohidrati_g": 4.7,
+   "grasimi_g": 11.2,
+   "alergeni": [
+    "Ouă"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ouă întregi",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ardei gras",
+     "cantitate_g": 60
+    }
+   ],
+   "instructiuni": [
+    "Bate ouăle și condimentează după gust.",
+    "Călește ingredientele suplimentare 2-3 minute, apoi adaugă ouăle bătute.",
+    "Gătește la foc mic până se leagă omleta și servește imediat."
+   ]
+  },
+  {
+   "id": 11,
+   "nume": "Omletă cu ciuperci",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 12,
+   "calorii": 168,
+   "proteine_g": 14.9,
+   "carbohidrati_g": 3.1,
+   "grasimi_g": 11.2,
+   "alergeni": [
+    "Ouă"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ouă întregi",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ciuperci",
+     "cantitate_g": 60
+    }
+   ],
+   "instructiuni": [
+    "Bate ouăle și condimentează după gust.",
+    "Călește ingredientele suplimentare 2-3 minute, apoi adaugă ouăle bătute.",
+    "Gătește la foc mic până se leagă omleta și servește imediat."
+   ]
+  },
+  {
+   "id": 12,
+   "nume": "Omletă din albușuri cu roșii",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 12,
+   "calorii": 140,
+   "proteine_g": 18.0,
+   "carbohidrati_g": 3.6,
+   "grasimi_g": 5.8,
+   "alergeni": [
+    "Ouă"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ouă întregi",
+     "cantitate_g": 50
+    },
+    {
+     "nume": "Albuș de ou",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Roșii",
+     "cantitate_g": 60
+    }
+   ],
+   "instructiuni": [
+    "Bate ouăle și condimentează după gust.",
+    "Călește ingredientele suplimentare 2-3 minute, apoi adaugă ouăle bătute.",
+    "Gătește la foc mic până se leagă omleta și servește imediat."
+   ]
+  },
+  {
+   "id": 13,
+   "nume": "Omletă cu feta și roșii",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 12,
+   "calorii": 243,
+   "proteine_g": 17.6,
+   "carbohidrati_g": 4.3,
+   "grasimi_g": 17.4,
+   "alergeni": [
+    "Ouă",
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ouă întregi",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Brânză feta",
+     "cantitate_g": 30
+    },
+    {
+     "nume": "Roșii",
+     "cantitate_g": 50
+    }
+   ],
+   "instructiuni": [
+    "Bate ouăle și condimentează după gust.",
+    "Călește ingredientele suplimentare 2-3 minute, apoi adaugă ouăle bătute.",
+    "Gătește la foc mic până se leagă omleta și servește imediat."
+   ]
+  },
+  {
+   "id": 14,
+   "nume": "Ouă cu pâine integrală și avocado",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 12,
+   "calorii": 383,
+   "proteine_g": 21.8,
+   "carbohidrati_g": 30.2,
+   "grasimi_g": 20.5,
+   "alergeni": [
+    "Ouă",
+    "Gluten"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ouă întregi",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Pâine integrală",
+     "cantitate_g": 60
+    },
+    {
+     "nume": "Avocado",
+     "cantitate_g": 50
+    }
+   ],
+   "instructiuni": [
+    "Bate ouăle și condimentează după gust.",
+    "Călește ingredientele suplimentare 2-3 minute, apoi adaugă ouăle bătute.",
+    "Gătește la foc mic până se leagă omleta și servește imediat."
+   ]
+  },
+  {
+   "id": 15,
+   "nume": "Bol de iaurt grecesc cu afine și migdale",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 222,
+   "proteine_g": 22.7,
+   "carbohidrati_g": 20.6,
+   "grasimi_g": 6.0,
+   "alergeni": [
+    "Lactate",
+    "Fructe cu coajă lemnoasă"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Iaurt grecesc",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Afine",
+     "cantitate_g": 80
+    },
+    {
+     "nume": "Migdale",
+     "cantitate_g": 10
+    }
+   ],
+   "instructiuni": [
+    "Amestecă toate ingredientele într-un bol sau blender, în funcție de rețetă.",
+    "Servește imediat, rece."
+   ]
+  },
+  {
+   "id": 16,
+   "nume": "Bol de iaurt grecesc cu banană și nuci",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 305,
+   "proteine_g": 23.4,
+   "carbohidrati_g": 32.3,
+   "grasimi_g": 10.8,
+   "alergeni": [
+    "Lactate",
+    "Fructe cu coajă lemnoasă"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Iaurt grecesc",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Banane",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Nuci",
+     "cantitate_g": 15
+    }
+   ],
+   "instructiuni": [
+    "Amestecă toate ingredientele într-un bol sau blender, în funcție de rețetă.",
+    "Servește imediat, rece."
+   ]
+  },
+  {
+   "id": 17,
+   "nume": "Bol de iaurt grecesc cu miere și chia",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 227,
+   "proteine_g": 21.8,
+   "carbohidrati_g": 27.8,
+   "grasimi_g": 3.9,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Iaurt grecesc",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Miere",
+     "cantitate_g": 20
+    },
+    {
+     "nume": "Semințe de chia",
+     "cantitate_g": 10
+    }
+   ],
+   "instructiuni": [
+    "Amestecă toate ingredientele într-un bol sau blender, în funcție de rețetă.",
+    "Servește imediat, rece."
+   ]
+  },
+  {
+   "id": 18,
+   "nume": "Brânză cottage cu căpșuni",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 228,
+   "proteine_g": 22.7,
+   "carbohidrati_g": 14.5,
+   "grasimi_g": 8.9,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Brânză cottage",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Căpșuni",
+     "cantitate_g": 100
+    }
+   ],
+   "instructiuni": [
+    "Amestecă toate ingredientele într-un bol sau blender, în funcție de rețetă.",
+    "Servește imediat, rece."
+   ]
+  },
+  {
+   "id": 19,
+   "nume": "Brânză cottage cu mere și scorțișoară",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 255,
+   "proteine_g": 22.4,
+   "carbohidrati_g": 23.2,
+   "grasimi_g": 8.8,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Brânză cottage",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Mere",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Scorțișoară",
+     "cantitate_g": 3
+    }
+   ],
+   "instructiuni": [
+    "Amestecă toate ingredientele într-un bol sau blender, în funcție de rețetă.",
+    "Servește imediat, rece."
+   ]
+  },
+  {
+   "id": 20,
+   "nume": "Smoothie proteic cu banană",
+   "categorie": "Mic dejun",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 334,
+   "proteine_g": 33.6,
+   "carbohidrati_g": 38.5,
+   "grasimi_g": 7.3,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Pudră proteică (whey)",
+     "cantitate_g": 30
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 250
+    },
+    {
+     "nume": "Banane",
+     "cantitate_g": 100
+    }
+   ],
+   "instructiuni": [
+    "Amestecă toate ingredientele într-un bol sau blender, în funcție de rețetă.",
+    "Servește imediat, rece."
+   ]
+  },
+  {
+   "id": 21,
+   "nume": "Piept de pui cu Orez brun și morcovi",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 544,
+   "proteine_g": 51.3,
+   "carbohidrati_g": 47.5,
+   "grasimi_g": 15.1,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de pui",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Orez brun fiert",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Morcovi",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de pui la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară orez brun fiert conform instrucțiunilor.",
+    "Călește sau abureşte morcovi 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 22,
+   "nume": "Piept de pui cu Cartof dulce și dovlecei",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 464,
+   "proteine_g": 50.1,
+   "carbohidrati_g": 33.1,
+   "grasimi_g": 13.9,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de pui",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartof dulce copt",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Dovlecei",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de pui la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară cartof dulce copt conform instrucțiunilor.",
+    "Călește sau abureşte dovlecei 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 23,
+   "nume": "Piept de pui cu Quinoa fiartă și ciuperci",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 520,
+   "proteine_g": 56.2,
+   "carbohidrati_g": 34.8,
+   "grasimi_g": 16.6,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de pui",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Quinoa fiartă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Ciuperci",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de pui la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară quinoa fiartă conform instrucțiunilor.",
+    "Călește sau abureşte ciuperci 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 24,
+   "nume": "Piept de pui cu Paste integrale și broccoli",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 538,
+   "proteine_g": 56.8,
+   "carbohidrati_g": 44.5,
+   "grasimi_g": 15.5,
+   "alergeni": [
+    "Gluten"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Piept de pui",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Paste integrale fierte",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Broccoli",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de pui la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară paste integrale fierte conform instrucțiunilor.",
+    "Călește sau abureşte broccoli 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 25,
+   "nume": "Piept de pui cu Cartofi și ardei gras",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 465,
+   "proteine_g": 50.5,
+   "carbohidrati_g": 31.5,
+   "grasimi_g": 13.9,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de pui",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartofi copți",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Ardei gras",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de pui la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară cartofi copți conform instrucțiunilor.",
+    "Călește sau abureşte ardei gras 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 26,
+   "nume": "Piept de curcan cu Orez brun și morcovi",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 499,
+   "proteine_g": 49.8,
+   "carbohidrati_g": 47.5,
+   "grasimi_g": 11.2,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de curcan",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Orez brun fiert",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Morcovi",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de curcan la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară orez brun fiert conform instrucțiunilor.",
+    "Călește sau abureşte morcovi 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 27,
+   "nume": "Piept de curcan cu Cartof dulce și dovlecei",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 419,
+   "proteine_g": 48.6,
+   "carbohidrati_g": 33.1,
+   "grasimi_g": 9.9,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de curcan",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartof dulce copt",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Dovlecei",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de curcan la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară cartof dulce copt conform instrucțiunilor.",
+    "Călește sau abureşte dovlecei 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 28,
+   "nume": "Piept de curcan cu Quinoa fiartă și ciuperci",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 475,
+   "proteine_g": 54.7,
+   "carbohidrati_g": 34.8,
+   "grasimi_g": 12.6,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de curcan",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Quinoa fiartă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Ciuperci",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de curcan la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară quinoa fiartă conform instrucțiunilor.",
+    "Călește sau abureşte ciuperci 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 29,
+   "nume": "Piept de curcan cu Paste integrale și broccoli",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 493,
+   "proteine_g": 55.3,
+   "carbohidrati_g": 44.5,
+   "grasimi_g": 11.6,
+   "alergeni": [
+    "Gluten"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Piept de curcan",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Paste integrale fierte",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Broccoli",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de curcan la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară paste integrale fierte conform instrucțiunilor.",
+    "Călește sau abureşte broccoli 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 30,
+   "nume": "Piept de curcan cu Cartofi și ardei gras",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 420,
+   "proteine_g": 49.0,
+   "carbohidrati_g": 31.5,
+   "grasimi_g": 9.9,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de curcan",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartofi copți",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Ardei gras",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de curcan la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară cartofi copți conform instrucțiunilor.",
+    "Călește sau abureşte ardei gras 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 31,
+   "nume": "Somon cu Orez brun și morcovi",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 608,
+   "proteine_g": 34.8,
+   "carbohidrati_g": 47.5,
+   "grasimi_g": 29.2,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Somon",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Orez brun fiert",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Morcovi",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește somon la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară orez brun fiert conform instrucțiunilor.",
+    "Călește sau abureşte morcovi 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 32,
+   "nume": "Somon cu Cartof dulce și dovlecei",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 529,
+   "proteine_g": 33.6,
+   "carbohidrati_g": 33.1,
+   "grasimi_g": 27.9,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Somon",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartof dulce copt",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Dovlecei",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește somon la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară cartof dulce copt conform instrucțiunilor.",
+    "Călește sau abureşte dovlecei 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 33,
+   "nume": "Somon cu Quinoa fiartă și ciuperci",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 585,
+   "proteine_g": 39.7,
+   "carbohidrati_g": 34.8,
+   "grasimi_g": 30.7,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Somon",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Quinoa fiartă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Ciuperci",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește somon la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară quinoa fiartă conform instrucțiunilor.",
+    "Călește sau abureşte ciuperci 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 34,
+   "nume": "Somon cu Paste integrale și broccoli",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 603,
+   "proteine_g": 40.3,
+   "carbohidrati_g": 44.5,
+   "grasimi_g": 29.5,
+   "alergeni": [
+    "Pește",
+    "Gluten"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Somon",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Paste integrale fierte",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Broccoli",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește somon la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară paste integrale fierte conform instrucțiunilor.",
+    "Călește sau abureşte broccoli 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 35,
+   "nume": "Somon cu Cartofi și ardei gras",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 529,
+   "proteine_g": 34.0,
+   "carbohidrati_g": 31.5,
+   "grasimi_g": 27.9,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Somon",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartofi copți",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Ardei gras",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește somon la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară cartofi copți conform instrucțiunilor.",
+    "Călește sau abureşte ardei gras 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 36,
+   "nume": "Ton în apă cu Orez brun și morcovi",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 470,
+   "proteine_g": 43.8,
+   "carbohidrati_g": 47.5,
+   "grasimi_g": 11.2,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ton în apă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Orez brun fiert",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Morcovi",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește ton în apă la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară orez brun fiert conform instrucțiunilor.",
+    "Călește sau abureşte morcovi 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 37,
+   "nume": "Ton în apă cu Cartof dulce și dovlecei",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 391,
+   "proteine_g": 42.6,
+   "carbohidrati_g": 33.1,
+   "grasimi_g": 9.9,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ton în apă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartof dulce copt",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Dovlecei",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește ton în apă la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară cartof dulce copt conform instrucțiunilor.",
+    "Călește sau abureşte dovlecei 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 38,
+   "nume": "Ton în apă cu Quinoa fiartă și ciuperci",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 447,
+   "proteine_g": 48.7,
+   "carbohidrati_g": 34.8,
+   "grasimi_g": 12.6,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ton în apă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Quinoa fiartă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Ciuperci",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește ton în apă la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară quinoa fiartă conform instrucțiunilor.",
+    "Călește sau abureşte ciuperci 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 39,
+   "nume": "Ton în apă cu Paste integrale și broccoli",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 465,
+   "proteine_g": 49.3,
+   "carbohidrati_g": 44.5,
+   "grasimi_g": 11.6,
+   "alergeni": [
+    "Pește",
+    "Gluten"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ton în apă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Paste integrale fierte",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Broccoli",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește ton în apă la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară paste integrale fierte conform instrucțiunilor.",
+    "Călește sau abureşte broccoli 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 40,
+   "nume": "Ton în apă cu Cartofi și ardei gras",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 391,
+   "proteine_g": 43.0,
+   "carbohidrati_g": 31.5,
+   "grasimi_g": 9.9,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ton în apă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartofi copți",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Ardei gras",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește ton în apă la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară cartofi copți conform instrucțiunilor.",
+    "Călește sau abureşte ardei gras 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 41,
+   "nume": "Carne de vită slabă cu Orez brun și morcovi",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 671,
+   "proteine_g": 43.8,
+   "carbohidrati_g": 47.5,
+   "grasimi_g": 32.2,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Carne de vită slabă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Orez brun fiert",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Morcovi",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește carne de vită slabă la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară orez brun fiert conform instrucțiunilor.",
+    "Călește sau abureşte morcovi 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 42,
+   "nume": "Carne de vită slabă cu Cartof dulce și dovlecei",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 592,
+   "proteine_g": 42.6,
+   "carbohidrati_g": 33.1,
+   "grasimi_g": 30.9,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Carne de vită slabă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartof dulce copt",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Dovlecei",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește carne de vită slabă la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară cartof dulce copt conform instrucțiunilor.",
+    "Călește sau abureşte dovlecei 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 43,
+   "nume": "Carne de vită slabă cu Quinoa fiartă și ciuperci",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 648,
+   "proteine_g": 48.7,
+   "carbohidrati_g": 34.8,
+   "grasimi_g": 33.7,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Carne de vită slabă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Quinoa fiartă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Ciuperci",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește carne de vită slabă la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară quinoa fiartă conform instrucțiunilor.",
+    "Călește sau abureşte ciuperci 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 44,
+   "nume": "Carne de vită slabă cu Paste integrale și broccoli",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 666,
+   "proteine_g": 49.3,
+   "carbohidrati_g": 44.5,
+   "grasimi_g": 32.5,
+   "alergeni": [
+    "Gluten"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Carne de vită slabă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Paste integrale fierte",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Broccoli",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește carne de vită slabă la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară paste integrale fierte conform instrucțiunilor.",
+    "Călește sau abureşte broccoli 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 45,
+   "nume": "Carne de vită slabă cu Cartofi și ardei gras",
+   "categorie": "Prânz",
+   "portii": 1,
+   "timp_preparare_min": 25,
+   "calorii": 592,
+   "proteine_g": 43.0,
+   "carbohidrati_g": 31.5,
+   "grasimi_g": 30.9,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Carne de vită slabă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartofi copți",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Ardei gras",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 8
+    }
+   ],
+   "instructiuni": [
+    "Gătește carne de vită slabă la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară cartofi copți conform instrucțiunilor.",
+    "Călește sau abureşte ardei gras 5 minute cu ulei de măsline.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 46,
+   "nume": "Cod (pește alb) cu Cartof dulce și ceapă",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 328,
+   "proteine_g": 30.2,
+   "carbohidrati_g": 35.3,
+   "grasimi_g": 7.3,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Cod (pește alb)",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartof dulce copt",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Ceapă",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește cod (pește alb) în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară cartof dulce copt separat.",
+    "Adaugă ceapă proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 47,
+   "nume": "Cod (pește alb) cu Linte fiartă și ardei gras",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 358,
+   "proteine_g": 39.7,
+   "carbohidrati_g": 32.0,
+   "grasimi_g": 7.9,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Cod (pește alb)",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Linte fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Ardei gras",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește cod (pește alb) în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară linte fiartă separat.",
+    "Adaugă ardei gras proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 48,
+   "nume": "Cod (pește alb) cu Năut și spanac",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 412,
+   "proteine_g": 41.5,
+   "carbohidrati_g": 38.7,
+   "grasimi_g": 10.8,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Cod (pește alb)",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Năut fiert",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Spanac",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește cod (pește alb) în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară năut fiert separat.",
+    "Adaugă spanac proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 49,
+   "nume": "Cod (pește alb) cu Fasole neagră fiartă și roșii",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 366,
+   "proteine_g": 39.5,
+   "carbohidrati_g": 35.1,
+   "grasimi_g": 7.9,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Cod (pește alb)",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Fasole neagră fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Roșii",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește cod (pește alb) în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară fasole neagră fiartă separat.",
+    "Adaugă roșii proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 50,
+   "nume": "Cod (pește alb) cu Quinoa fiartă și castraveți",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 347,
+   "proteine_g": 33.4,
+   "carbohidrati_g": 30.9,
+   "grasimi_g": 9.6,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Cod (pește alb)",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Quinoa fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Castraveți",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește cod (pește alb) în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară quinoa fiartă separat.",
+    "Adaugă castraveți proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 51,
+   "nume": "Tofu cu Cartof dulce și ceapă",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 319,
+   "proteine_g": 15.2,
+   "carbohidrati_g": 38.2,
+   "grasimi_g": 13.4,
+   "alergeni": [
+    "Soia"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Tofu",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartof dulce copt",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Ceapă",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește tofu în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară cartof dulce copt separat.",
+    "Adaugă ceapă proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 52,
+   "nume": "Tofu cu Linte fiartă și ardei gras",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 349,
+   "proteine_g": 24.7,
+   "carbohidrati_g": 34.9,
+   "grasimi_g": 14.0,
+   "alergeni": [
+    "Soia"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Tofu",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Linte fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Ardei gras",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește tofu în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară linte fiartă separat.",
+    "Adaugă ardei gras proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 53,
+   "nume": "Tofu cu Năut și spanac",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 403,
+   "proteine_g": 26.5,
+   "carbohidrati_g": 41.6,
+   "grasimi_g": 17.0,
+   "alergeni": [
+    "Soia"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Tofu",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Năut fiert",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Spanac",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește tofu în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară năut fiert separat.",
+    "Adaugă spanac proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 54,
+   "nume": "Tofu cu Fasole neagră fiartă și roșii",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 357,
+   "proteine_g": 24.5,
+   "carbohidrati_g": 38.0,
+   "grasimi_g": 14.0,
+   "alergeni": [
+    "Soia"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Tofu",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Fasole neagră fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Roșii",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește tofu în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară fasole neagră fiartă separat.",
+    "Adaugă roșii proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 55,
+   "nume": "Tofu cu Quinoa fiartă și castraveți",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 338,
+   "proteine_g": 18.4,
+   "carbohidrati_g": 33.8,
+   "grasimi_g": 15.8,
+   "alergeni": [
+    "Soia"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Tofu",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Quinoa fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Castraveți",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește tofu în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară quinoa fiartă separat.",
+    "Adaugă castraveți proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 56,
+   "nume": "Creveți cu Cartof dulce și ceapă",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 353,
+   "proteine_g": 39.2,
+   "carbohidrati_g": 35.6,
+   "grasimi_g": 6.7,
+   "alergeni": [
+    "Crustacee"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Creveți",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartof dulce copt",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Ceapă",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește creveți în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară cartof dulce copt separat.",
+    "Adaugă ceapă proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 57,
+   "nume": "Creveți cu Linte fiartă și ardei gras",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 383,
+   "proteine_g": 48.7,
+   "carbohidrati_g": 32.3,
+   "grasimi_g": 7.3,
+   "alergeni": [
+    "Crustacee"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Creveți",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Linte fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Ardei gras",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește creveți în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară linte fiartă separat.",
+    "Adaugă ardei gras proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 58,
+   "nume": "Creveți cu Năut și spanac",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 438,
+   "proteine_g": 50.5,
+   "carbohidrati_g": 39.0,
+   "grasimi_g": 10.2,
+   "alergeni": [
+    "Crustacee"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Creveți",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Năut fiert",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Spanac",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește creveți în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară năut fiert separat.",
+    "Adaugă spanac proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 59,
+   "nume": "Creveți cu Fasole neagră fiartă și roșii",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 391,
+   "proteine_g": 48.5,
+   "carbohidrati_g": 35.4,
+   "grasimi_g": 7.3,
+   "alergeni": [
+    "Crustacee"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Creveți",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Fasole neagră fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Roșii",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește creveți în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară fasole neagră fiartă separat.",
+    "Adaugă roșii proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 60,
+   "nume": "Creveți cu Quinoa fiartă și castraveți",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 373,
+   "proteine_g": 42.4,
+   "carbohidrati_g": 31.2,
+   "grasimi_g": 9.0,
+   "alergeni": [
+    "Crustacee"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Creveți",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Quinoa fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Castraveți",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește creveți în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară quinoa fiartă separat.",
+    "Adaugă castraveți proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 61,
+   "nume": "Piept de pui cu Cartof dulce și ceapă",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 452,
+   "proteine_g": 49.7,
+   "carbohidrati_g": 35.3,
+   "grasimi_g": 11.6,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de pui",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartof dulce copt",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Ceapă",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de pui în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară cartof dulce copt separat.",
+    "Adaugă ceapă proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 62,
+   "nume": "Piept de pui cu Linte fiartă și ardei gras",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 482,
+   "proteine_g": 59.2,
+   "carbohidrati_g": 32.0,
+   "grasimi_g": 12.2,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de pui",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Linte fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Ardei gras",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de pui în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară linte fiartă separat.",
+    "Adaugă ardei gras proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 63,
+   "nume": "Piept de pui cu Năut și spanac",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 537,
+   "proteine_g": 61.0,
+   "carbohidrati_g": 38.7,
+   "grasimi_g": 15.2,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de pui",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Năut fiert",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Spanac",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de pui în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară năut fiert separat.",
+    "Adaugă spanac proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 64,
+   "nume": "Piept de pui cu Fasole neagră fiartă și roșii",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 490,
+   "proteine_g": 59.0,
+   "carbohidrati_g": 35.1,
+   "grasimi_g": 12.2,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de pui",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Fasole neagră fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Roșii",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de pui în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară fasole neagră fiartă separat.",
+    "Adaugă roșii proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 65,
+   "nume": "Piept de pui cu Quinoa fiartă și castraveți",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 472,
+   "proteine_g": 52.9,
+   "carbohidrati_g": 30.9,
+   "grasimi_g": 14.0,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de pui",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Quinoa fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Castraveți",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de pui în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară quinoa fiartă separat.",
+    "Adaugă castraveți proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 66,
+   "nume": "Piept de curcan cu Cartof dulce și ceapă",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 407,
+   "proteine_g": 48.2,
+   "carbohidrati_g": 35.3,
+   "grasimi_g": 7.7,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de curcan",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartof dulce copt",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Ceapă",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de curcan în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară cartof dulce copt separat.",
+    "Adaugă ceapă proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 67,
+   "nume": "Piept de curcan cu Linte fiartă și ardei gras",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 437,
+   "proteine_g": 57.7,
+   "carbohidrati_g": 32.0,
+   "grasimi_g": 8.3,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de curcan",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Linte fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Ardei gras",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de curcan în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară linte fiartă separat.",
+    "Adaugă ardei gras proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 68,
+   "nume": "Piept de curcan cu Năut și spanac",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 492,
+   "proteine_g": 59.5,
+   "carbohidrati_g": 38.7,
+   "grasimi_g": 11.3,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de curcan",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Năut fiert",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Spanac",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de curcan în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară năut fiert separat.",
+    "Adaugă spanac proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 69,
+   "nume": "Piept de curcan cu Fasole neagră fiartă și roșii",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 445,
+   "proteine_g": 57.5,
+   "carbohidrati_g": 35.1,
+   "grasimi_g": 8.3,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de curcan",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Fasole neagră fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Roșii",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de curcan în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară fasole neagră fiartă separat.",
+    "Adaugă roșii proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 70,
+   "nume": "Piept de curcan cu Quinoa fiartă și castraveți",
+   "categorie": "Cină",
+   "portii": 1,
+   "timp_preparare_min": 30,
+   "calorii": 427,
+   "proteine_g": 51.4,
+   "carbohidrati_g": 30.9,
+   "grasimi_g": 10.1,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de curcan",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Quinoa fiartă",
+     "cantitate_g": 130
+    },
+    {
+     "nume": "Castraveți",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Ulei de măsline",
+     "cantitate_g": 6
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de curcan în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară quinoa fiartă separat.",
+    "Adaugă castraveți proaspăt sau ușor călit.",
+    "Asamblează farfuria și servește cald sau la temperatura camerei."
+   ]
+  },
+  {
+   "id": 71,
+   "nume": "Mere cu unt de arahide",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 196,
+   "proteine_g": 5.5,
+   "carbohidrati_g": 25.0,
+   "grasimi_g": 10.3,
+   "alergeni": [
+    "Arahide"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Mere",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Unt de arahide",
+     "cantitate_g": 20
+    }
+   ],
+   "instructiuni": [
+    "Spală mărul, scoate sâmburii și taie-l felii.",
+    "Întinde untul de arahide pe felii și servește."
+   ]
+  },
+  {
+   "id": 72,
+   "nume": "Iaurt grecesc cu migdale",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 175,
+   "proteine_g": 18.1,
+   "carbohidrati_g": 8.7,
+   "grasimi_g": 8.1,
+   "alergeni": [
+    "Lactate",
+    "Fructe cu coajă lemnoasă"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Iaurt grecesc",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Migdale",
+     "cantitate_g": 15
+    }
+   ],
+   "instructiuni": [
+    "Amestecă iaurtul grecesc cu migdalele într-un bol.",
+    "Servește ca gustare între mese."
+   ]
+  },
+  {
+   "id": 73,
+   "nume": "Brânză cottage cu castraveți",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 159,
+   "proteine_g": 17.1,
+   "carbohidrati_g": 8.0,
+   "grasimi_g": 6.5,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Brânză cottage",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Castraveți",
+     "cantitate_g": 80
+    }
+   ],
+   "instructiuni": [
+    "Taie castraveții bucăți mici și amestecă-i cu brânza cottage.",
+    "Condimentează cu sare și piper după gust."
+   ]
+  },
+  {
+   "id": 74,
+   "nume": "Banană cu unt de arahide",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 195,
+   "proteine_g": 5.1,
+   "carbohidrati_g": 30.6,
+   "grasimi_g": 7.9,
+   "alergeni": [
+    "Arahide"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Banane",
+     "cantitate_g": 120
+    },
+    {
+     "nume": "Unt de arahide",
+     "cantitate_g": 15
+    }
+   ],
+   "instructiuni": [
+    "Taie banana felii.",
+    "Întinde untul de arahide peste banană și servește."
+   ]
+  },
+  {
+   "id": 75,
+   "nume": "Ouă fierte tari (2 buc)",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 155,
+   "proteine_g": 13.0,
+   "carbohidrati_g": 1.1,
+   "grasimi_g": 11.0,
+   "alergeni": [
+    "Ouă"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ouă întregi",
+     "cantitate_g": 100
+    }
+   ],
+   "instructiuni": [
+    "Fierbe ouăle 10 minute, apoi răcește-le sub jet de apă rece și curăță coaja.",
+    "Servește ca gustare între mese."
+   ]
+  },
+  {
+   "id": 76,
+   "nume": "Pumn de migdale",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 174,
+   "proteine_g": 6.3,
+   "carbohidrati_g": 6.6,
+   "grasimi_g": 15.0,
+   "alergeni": [
+    "Fructe cu coajă lemnoasă"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Migdale",
+     "cantitate_g": 30
+    }
+   ],
+   "instructiuni": [
+    "Nu necesită preparare: consumă direct ca gustare între mese."
+   ]
+  },
+  {
+   "id": 77,
+   "nume": "Pumn de nuci",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 196,
+   "proteine_g": 4.5,
+   "carbohidrati_g": 4.2,
+   "grasimi_g": 19.5,
+   "alergeni": [
+    "Fructe cu coajă lemnoasă"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Nuci",
+     "cantitate_g": 30
+    }
+   ],
+   "instructiuni": [
+    "Nu necesită preparare: consumă direct ca gustare între mese."
+   ]
+  },
+  {
+   "id": 78,
+   "nume": "Shake proteic simplu",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 220,
+   "proteine_g": 30.8,
+   "carbohidrati_g": 13.0,
+   "grasimi_g": 6.0,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Pudră proteică (whey)",
+     "cantitate_g": 30
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 200
+    }
+   ],
+   "instructiuni": [
+    "Pune pudra proteică și laptele în blender.",
+    "Mixează 30-60 de secunde până obții o compoziție omogenă.",
+    "Servește imediat, rece."
+   ]
+  },
+  {
+   "id": 79,
+   "nume": "Iaurt grecesc cu afine",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 128,
+   "proteine_g": 12.7,
+   "carbohidrati_g": 18.3,
+   "grasimi_g": 0.8,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Afine",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Iaurt grecesc",
+     "cantitate_g": 120
+    }
+   ],
+   "instructiuni": [
+    "Amestecă iaurtul grecesc cu afinele într-un bol.",
+    "Servește ca gustare între mese."
+   ]
+  },
+  {
+   "id": 80,
+   "nume": "Ton pe pâine integrală",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 215,
+   "proteine_g": 31.2,
+   "carbohidrati_g": 16.4,
+   "grasimi_g": 2.4,
+   "alergeni": [
+    "Pește",
+    "Gluten"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ton în apă",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Pâine integrală",
+     "cantitate_g": 40
+    }
+   ],
+   "instructiuni": [
+    "Scurge tonul și amestecă-l cu puțin iaurt sau maioneză (opțional).",
+    "Întinde amestecul pe pâinea integrală și servește."
+   ]
+  },
+  {
+   "id": 81,
+   "nume": "Căpșuni cu brânză cottage",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 146,
+   "proteine_g": 12.1,
+   "carbohidrati_g": 15.0,
+   "grasimi_g": 4.8,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Căpșuni",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Brânză cottage",
+     "cantitate_g": 100
+    }
+   ],
+   "instructiuni": [
+    "Spală căpșunile și taie-le în jumătăți.",
+    "Amestecă-le cu brânza cottage și servește."
+   ]
+  },
+  {
+   "id": 82,
+   "nume": "Năut condimentat la cuptor",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 246,
+   "proteine_g": 13.4,
+   "carbohidrati_g": 40.5,
+   "grasimi_g": 3.9,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Năut fiert",
+     "cantitate_g": 150
+    }
+   ],
+   "instructiuni": [
+    "Condimentează năutul fiert cu paprika, sare și puțin ulei de măsline.",
+    "Coace năutul la 200°C timp de 20-25 de minute până devine crocant."
+   ]
+  },
+  {
+   "id": 83,
+   "nume": "Toast cu avocado",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 227,
+   "proteine_g": 6.8,
+   "carbohidrati_g": 23.6,
+   "grasimi_g": 13.4,
+   "alergeni": [
+    "Gluten"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Avocado",
+     "cantitate_g": 80
+    },
+    {
+     "nume": "Pâine integrală",
+     "cantitate_g": 40
+    }
+   ],
+   "instructiuni": [
+    "Prăjește pâinea integrală până devine aurie.",
+    "Zdrobește avocado cu furculiță, adaugă sare și zeamă de lămâie, apoi întinde-l pe pâine."
+   ]
+  },
+  {
+   "id": 84,
+   "nume": "Budincă de chia cu lapte și miere",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 252,
+   "proteine_g": 11.1,
+   "carbohidrati_g": 28.7,
+   "grasimi_g": 11.8,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Semințe de chia",
+     "cantitate_g": 25
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Miere",
+     "cantitate_g": 10
+    }
+   ],
+   "instructiuni": [
+    "Amestecă semințele de chia cu laptele și mierea într-un bol.",
+    "Lasă budinca la frigider minim 2 ore, până se îngroașă.",
+    "Servește imediat, rece."
+   ]
+  },
+  {
+   "id": 85,
+   "nume": "Brânză feta cu roșii",
+   "categorie": "Gustare",
+   "portii": 1,
+   "timp_preparare_min": 5,
+   "calorii": 176,
+   "proteine_g": 9.3,
+   "carbohidrati_g": 6.4,
+   "grasimi_g": 12.8,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Brânză feta",
+     "cantitate_g": 60
+    },
+    {
+     "nume": "Roșii",
+     "cantitate_g": 100
+    }
+   ],
+   "instructiuni": [
+    "Taie roșiile și brânza feta în bucăți mici.",
+    "Amestecă-le cu puțin ulei de măsline, oregano și sare."
+   ]
+  },
+  {
+   "id": 86,
+   "nume": "Shake proteic cu banană",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 334,
+   "proteine_g": 33.6,
+   "carbohidrati_g": 38.5,
+   "grasimi_g": 7.3,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Pudră proteică (whey)",
+     "cantitate_g": 30
+    },
+    {
+     "nume": "Banane",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 250
+    }
+   ],
+   "instructiuni": [
+    "Pune pudra proteică, banana și laptele în blender.",
+    "Mixează 30-60 de secunde până obții o compoziție omogenă.",
+    "Consumă în intervalul de 30-60 minute după antrenament pentru refacere optimă."
+   ]
+  },
+  {
+   "id": 87,
+   "nume": "Piept de pui cu orez alb",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 508,
+   "proteine_g": 51.9,
+   "carbohidrati_g": 56.0,
+   "grasimi_g": 6.0,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de pui",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Orez alb fiert",
+     "cantitate_g": 200
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de pui în tigaie sau la cuptor, condimentat după gust.",
+    "Așază pieptul de pui peste orezul fiert și servește.",
+    "Consumă în intervalul de 30-60 minute după antrenament pentru refacere optimă."
+   ]
+  },
+  {
+   "id": 88,
+   "nume": "Ouă cu pâine integrală",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 381,
+   "proteine_g": 27.3,
+   "carbohidrati_g": 26.2,
+   "grasimi_g": 18.5,
+   "alergeni": [
+    "Ouă",
+    "Gluten"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ouă întregi",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Pâine integrală",
+     "cantitate_g": 60
+    }
+   ],
+   "instructiuni": [
+    "Bate ouăle și condimentează după gust.",
+    "Gătește la foc mic până se leagă omleta și servește imediat.",
+    "Servește pe pâinea integrală prăjită."
+   ]
+  },
+  {
+   "id": 89,
+   "nume": "Ton cu orez alb",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 334,
+   "proteine_g": 35.2,
+   "carbohidrati_g": 42.0,
+   "grasimi_g": 1.6,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Ton în apă",
+     "cantitate_g": 120
+    },
+    {
+     "nume": "Orez alb fiert",
+     "cantitate_g": 150
+    }
+   ],
+   "instructiuni": [
+    "Scurge tonul și amestecă-l cu orezul fiert.",
+    "Adaugă puțin ulei de măsline, sare și piper, apoi servește.",
+    "Consumă în intervalul de 30-60 minute după antrenament pentru refacere optimă."
+   ]
+  },
+  {
+   "id": 90,
+   "nume": "Iaurt grecesc cu miere și banană",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 268,
+   "proteine_g": 21.2,
+   "carbohidrati_g": 46.6,
+   "grasimi_g": 1.1,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Iaurt grecesc",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Miere",
+     "cantitate_g": 20
+    },
+    {
+     "nume": "Banane",
+     "cantitate_g": 100
+    }
+   ],
+   "instructiuni": [
+    "Amestecă iaurtul grecesc cu mierea și banana feliată.",
+    "Servește imediat, rece."
+   ]
+  },
+  {
+   "id": 91,
+   "nume": "Shake proteic cu ovăz",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 414,
+   "proteine_g": 39.2,
+   "carbohidrati_g": 46.0,
+   "grasimi_g": 9.5,
+   "alergeni": [
+    "Lactate",
+    "Gluten (contaminare încrucișată)"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Pudră proteică (whey)",
+     "cantitate_g": 30
+    },
+    {
+     "nume": "Ovăz",
+     "cantitate_g": 50
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 200
+    }
+   ],
+   "instructiuni": [
+    "Pune toate ingredientele în blender.",
+    "Mixează 30-60 de secunde până obții o compoziție omogenă.",
+    "Consumă în intervalul de 30-60 minute după antrenament pentru refacere optimă."
+   ]
+  },
+  {
+   "id": 92,
+   "nume": "Curcan cu cartof dulce",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 374,
+   "proteine_g": 48.2,
+   "carbohidrati_g": 40.0,
+   "grasimi_g": 1.7,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Piept de curcan",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartof dulce copt",
+     "cantitate_g": 200
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de curcan la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară cartof dulce copt conform instrucțiunilor.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 93,
+   "nume": "Somon cu orez brun",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 496,
+   "proteine_g": 33.9,
+   "carbohidrati_g": 37.5,
+   "grasimi_g": 21.0,
+   "alergeni": [
+    "Pește"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Somon",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Orez brun fiert",
+     "cantitate_g": 150
+    }
+   ],
+   "instructiuni": [
+    "Gătește somon la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară orez brun fiert conform instrucțiunilor.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 94,
+   "nume": "Brânză cottage cu afine",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 253,
+   "proteine_g": 22.7,
+   "carbohidrati_g": 20.8,
+   "grasimi_g": 8.9,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Brânză cottage",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Afine",
+     "cantitate_g": 100
+    }
+   ],
+   "instructiuni": [
+    "Amestecă brânza cottage cu afinele într-un bol.",
+    "Consumă în intervalul de 30-60 minute după antrenament pentru refacere optimă."
+   ]
+  },
+  {
+   "id": 95,
+   "nume": "Creveți cu orez alb",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 344,
+   "proteine_g": 40.0,
+   "carbohidrati_g": 42.3,
+   "grasimi_g": 0.9,
+   "alergeni": [
+    "Crustacee"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Creveți",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Orez alb fiert",
+     "cantitate_g": 150
+    }
+   ],
+   "instructiuni": [
+    "Gătește creveți în tigaie sau la cuptor, condimentat după gust.",
+    "Amestecă creveții cu orezul fiert și servește.",
+    "Consumă în intervalul de 30-60 minute după antrenament pentru refacere optimă."
+   ]
+  },
+  {
+   "id": 96,
+   "nume": "Vită slabă cu cartofi copți",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 529,
+   "proteine_g": 43.0,
+   "carbohidrati_g": 34.0,
+   "grasimi_g": 22.7,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Carne de vită slabă",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Cartofi copți",
+     "cantitate_g": 200
+    }
+   ],
+   "instructiuni": [
+    "Gătește carne de vită slabă la grătar sau tigaie antiaderentă, 6-8 minute pe fiecare parte.",
+    "Prepară cartofi copți conform instrucțiunilor.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 97,
+   "nume": "Albușuri cu pâine integrală",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 252,
+   "proteine_g": 29.8,
+   "carbohidrati_g": 26.0,
+   "grasimi_g": 2.4,
+   "alergeni": [
+    "Ouă",
+    "Gluten"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Albuș de ou",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Pâine integrală",
+     "cantitate_g": 60
+    }
+   ],
+   "instructiuni": [
+    "Bate albușurile și condimentează după gust.",
+    "Gătește albușurile în tigaie antiaderentă la foc mic până se încheagă.",
+    "Servește pe pâinea integrală prăjită."
+   ]
+  },
+  {
+   "id": 98,
+   "nume": "Tofu cu quinoa",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 294,
+   "proteine_g": 18.6,
+   "carbohidrati_g": 34.4,
+   "grasimi_g": 10.0,
+   "alergeni": [
+    "Soia"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Tofu",
+     "cantitate_g": 150
+    },
+    {
+     "nume": "Quinoa fiartă",
+     "cantitate_g": 150
+    }
+   ],
+   "instructiuni": [
+    "Gătește tofu în tigaie sau la cuptor, condimentat după gust.",
+    "Prepară quinoa fiartă conform instrucțiunilor.",
+    "Combină toate componentele pe farfurie și servește."
+   ]
+  },
+  {
+   "id": 99,
+   "nume": "Shake proteic cu căpșuni",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 252,
+   "proteine_g": 31.5,
+   "carbohidrati_g": 20.7,
+   "grasimi_g": 6.3,
+   "alergeni": [
+    "Lactate"
+   ],
+   "ingrediente": [
+    {
+     "nume": "Pudră proteică (whey)",
+     "cantitate_g": 30
+    },
+    {
+     "nume": "Căpșuni",
+     "cantitate_g": 100
+    },
+    {
+     "nume": "Lapte 2%",
+     "cantitate_g": 200
+    }
+   ],
+   "instructiuni": [
+    "Pune toate ingredientele în blender.",
+    "Mixează 30-60 de secunde până obții o compoziție omogenă.",
+    "Consumă în intervalul de 30-60 minute după antrenament pentru refacere optimă."
+   ]
+  },
+  {
+   "id": 100,
+   "nume": "Linte cu pui",
+   "categorie": "Post-antrenament",
+   "portii": 1,
+   "timp_preparare_min": 15,
+   "calorii": 397,
+   "proteine_g": 49.0,
+   "carbohidrati_g": 40.0,
+   "grasimi_g": 4.4,
+   "alergeni": [],
+   "ingrediente": [
+    {
+     "nume": "Linte fiartă",
+     "cantitate_g": 200
+    },
+    {
+     "nume": "Piept de pui",
+     "cantitate_g": 100
+    }
+   ],
+   "instructiuni": [
+    "Gătește piept de pui în tigaie sau la cuptor, condimentat după gust.",
+    "Amestecă puiul cu lintea fiartă și servește.",
+    "Consumă în intervalul de 30-60 minute după antrenament pentru refacere optimă."
+   ]
+  }
+ ],
+ "total": 100
+}

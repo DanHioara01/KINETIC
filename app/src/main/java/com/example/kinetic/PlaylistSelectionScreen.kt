@@ -30,11 +30,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.components.GlassCard
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.theme.DarkBackground
 import com.example.kinetic.ui.theme.LightBackground
-import com.example.kinetic.ui.theme.RedButtonGradient
+import com.example.kinetic.ui.theme.buttonBg
+import com.example.kinetic.ui.theme.buttonText
 import coil.compose.rememberAsyncImagePainter
 import androidx.compose.ui.res.painterResource
+import com.example.kinetic.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,10 +48,10 @@ fun PlaylistSelectionScreen(
     onPlaylistSelected: (SpotifyPlaylist) -> Unit
 ) {
     val surfaceBg = if (isDark) DarkBackground else LightBackground
-    val textPrimary = if (isDark) Color.White else Color(0xFF1A1A1A)
-    val textSecondary = if (isDark) Color(0xFFB3B3B3) else Color(0xFF6A6A6A)
-    val cardBg = if (isDark) Color(0xFF1E1E1E) else Color.White
-    val accent = Color(0xFF1DB954)
+    val textPrimary = if (isDark) Color.White else InputBgFocused
+    val textSecondary = if (isDark) TextGraySoft else TextGrayDeep
+    val cardBg = if (isDark) DarkCard else Color.White
+    val accent = SpotifyGreen
 
     var playlists by remember { mutableStateOf<List<SpotifyPlaylist>>(emptyList()) }
     val coroutineScope = rememberCoroutineScope()
@@ -123,31 +126,15 @@ fun PlaylistSelectionScreen(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        strings.selectPlaylist,
-                        color = textPrimary,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            painterResource(R.drawable.ic_back_arrow),
-                            contentDescription = strings.back,
-                            tint = textPrimary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = surfaceBg
-                )
-            )
-        },
-        containerColor = surfaceBg
+        containerColor = Color.Transparent
     ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            InPageTopActions(onBack = onBack)
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
         when {
             authChecked && !isAuthorized -> {
                 Box(
@@ -184,12 +171,12 @@ fun PlaylistSelectionScreen(
                                 val authIntent = SpotifyManager.buildAuthIntent(context)
                                 authLauncher.launch(authIntent)
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
-                            shape = RoundedCornerShape(24.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
-                                .background(RedButtonGradient, RoundedCornerShape(24.dp))
+                                .background(buttonBg(isDark), RoundedCornerShape(8.dp))
                         ) {
                             Image(
                                 painter = rememberAsyncImagePainter(
@@ -201,7 +188,7 @@ fun PlaylistSelectionScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 strings.loginWithSpotify,
-                                color = Color.White,
+                                color = buttonText(isDark),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -216,7 +203,7 @@ fun PlaylistSelectionScreen(
                                 openSpotifyApp(context)
                             },
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
@@ -327,6 +314,8 @@ fun PlaylistSelectionScreen(
                         )
                     }
                 }
+            }
+        }
             }
         }
     }

@@ -112,7 +112,7 @@ class FirestoreHelper {
             db.collection("users").document(userId).delete().await()
         } catch (_: Exception) {}
         try {
-            val collections = listOf("profile", "onboarding", "bodyMetrics", "waterIntake", "settings", "workouts", "badges", "social")
+                val collections = listOf("profile", "onboarding", "bodyMetrics", "waterIntake", "settings", "workouts", "badges", "social", "subscription", "adUnlocks")
             for (col in collections) {
                 try {
                     db.collection("users").document(userId).collection(col).get().await().documents.forEach { it.reference.delete().await() }

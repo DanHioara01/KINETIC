@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.theme.*
+import com.example.kinetic.ui.components.InPageTopActions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,18 +49,7 @@ fun PricingScreen(
     val lifetime = pricingOptions.firstOrNull { it.tier == SubscriptionTier.PRO_LIFETIME }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(strings.subscription, fontWeight = FontWeight.Bold, color = textPrimary) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_back_arrow), contentDescription = null, tint = textPrimary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = surfaceBg)
-            )
-        },
-        containerColor = surfaceBg
+        containerColor = Color.Transparent
     ) { padding ->
         Column(
             modifier = Modifier
@@ -69,6 +59,7 @@ fun PricingScreen(
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            InPageTopActions(onBack = onBack, horizontalPadding = 0.dp)
             Spacer(Modifier.height(12.dp))
             Icon(Icons.Filled.WorkspacePremium, contentDescription = null, tint = gold, modifier = Modifier.size(56.dp))
             Spacer(Modifier.height(10.dp))
@@ -184,7 +175,7 @@ fun PricingScreen(
             Text(
                 strings.cancelAnytime,
                 color = textSecondary,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 24.dp)
             )
@@ -225,7 +216,7 @@ private fun PricingCard(
                                                 .background(badgeColor.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
-                    Text(badge, color = badgeColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(badge, color = badgeColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(10.dp))
             }
@@ -258,16 +249,16 @@ private fun PricingCard(
                     enabled = buttonEnabled,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(RedButtonGradient, RoundedCornerShape(12.dp)),
+                        .background(buttonBg(isDark), RoundedCornerShape(12.dp)),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.Transparent,
-                        contentColor = Color.White,
+                        contentColor = buttonText(isDark),
                         disabledContainerColor = cardBorder,
                         disabledContentColor = if (isDark) Color.White.copy(alpha = 0.6f) else LightTextSecondary
                     ),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text(buttonText, color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(buttonText, color = buttonText(isDark), fontWeight = FontWeight.Bold)
                 }
             }
         }

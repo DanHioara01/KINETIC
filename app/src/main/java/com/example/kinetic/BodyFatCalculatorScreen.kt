@@ -16,7 +16,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.components.AppGlassCard
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.KineticPageAppBar
+import com.example.kinetic.ui.components.SectionTitle
 import com.example.kinetic.ui.theme.AppPalette
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.*
@@ -118,10 +121,7 @@ fun BodyFatCalculatorScreen(
     val category = result?.let { getBodyFatCategory(gender, it) } ?: ""
 
     Scaffold(
-        topBar = {
-            KineticAppBar(onBack = onBack)
-        },
-        containerColor = p.bg
+        containerColor = Color.Transparent
     ) { padding ->
         Column(
             modifier = Modifier
@@ -131,6 +131,11 @@ fun BodyFatCalculatorScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            InPageTopActions(
+                onBack = onBack,
+                onMenuClick = onMenuClick,
+                horizontalPadding = 0.dp
+            )
             Spacer(modifier = Modifier.height(4.dp))
 
             AppGlassCard(
@@ -343,13 +348,13 @@ fun BodyFatCalculatorScreen(
                 onClick = { showResult = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(RedButtonGradient, RoundedCornerShape(12.dp)),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                    .background(buttonBg(isDark), RoundedCornerShape(12.dp)),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Icon(Icons.Default.Calculate, contentDescription = null, tint = Color.White)
+                Icon(Icons.Default.Calculate, contentDescription = null, tint = buttonText(isDark))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(strings.calculate ?: "Calculate", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(strings.calculate ?: "Calculate", color = buttonText(isDark), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
 
             if (showResult && result != null) {
@@ -359,20 +364,25 @@ fun BodyFatCalculatorScreen(
                     cornerRadius = 16.dp
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
-                        Text(strings.estimatedBodyFat ?: "Estimated Body Fat", color = p.tp, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Spacer(modifier = Modifier.height(8.dp))
+                        SectionTitle(
+                            p = p,
+                            text = strings.estimatedBodyFat ?: "Estimated Body Fat",
+                            topPadding = 0.dp,
+                            bottomPadding = 8.dp
+                        )
                         Text(
                             "${String.format(java.util.Locale.ROOT, "%.1f", result)}%",
                             color = p.ac,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = JetBrainsMono,
                             fontSize = 32.sp
                         )
                         Text(
                             category,
                             color = when {
-                                category.contains("Athlete", true) || category.contains("Fitness", true) -> Color(0xFF2E7D32)
-                                category.contains("Average", true) -> Color(0xFFFFA000)
-                                else -> Color(0xFFE53935)
+                                category.contains("Athlete", true) || category.contains("Fitness", true) -> p.gn
+                                category.contains("Average", true) -> p.am
+                                else -> p.ac
                             },
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium

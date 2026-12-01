@@ -1,86 +1,42 @@
 package com.example.kinetic
 
 import android.app.AlarmManager
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import com.example.kinetic.MessagesHelper
 import java.util.Calendar
 
+/**
+ * Memento-ul de serie (19:00).
+ *
+ * Nu mai postează o notificare proprie: actualizează notificarea unică de agendă
+ * ([DailyAgendaNotifier]), care afișează deja seria curentă.
+ */
 class StreakReminderReceiver : BroadcastReceiver() {
 
     companion object {
-        const val CHANNEL_ID = "streak_reminders"
-        const val NOTIFICATION_ID = 8802
         const val REQUEST_CODE = 8802
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        createNotificationChannel(context)
-        showNotification(context)
+        DailyAgendaNotifier.show(context)
+        try {
+            val db = AppDatabase.getDatabase(context)
+            MessagesHelper.addStreakMessage(db.messageDao(), currentStreak(context))
+        } catch (_: Exception) {
+        }
         scheduleDaily(context)
     }
 
-    private fun showNotification(context: Context) {
-        val strings = LanguageManager.getStrings(context)
-
-        val upm = UserProfileManager(context)
-        val userId = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
-        val currentStreak = if (userId.isNotEmpty()) {
-            try {
-                val db = AppDatabase.getDatabase(context)
-                kotlinx.coroutines.runBlocking { db.streakDao().getForUser(userId) }?.currentStreak ?: 0
-            } catch (_: Exception) { 0 }
-        } else 0
-        val contentText = strings.streakReminderText.replace("__STREAK__", currentStreak.toString())
-
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("open_dashboard", true)
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            NOTIFICATION_ID,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(strings.streakReminderTitle)
-            .setContentText(contentText)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setContentIntent(pendingIntent)
-            .setAutoCancel(true)
-            .build()
-
-        try {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
-            // Also add to in-app messages
+    private fun currentStreak(context: Context): Int {
+        val userId = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return 0
+        return try {
             val db = AppDatabase.getDatabase(context)
-            MessagesHelper.addStreakMessage(db.messageDao(), currentStreak)
-        } catch (_: SecurityException) { }
-    }
-
-    private fun createNotificationChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                LanguageManager.getStrings(context).streakChannelName,
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Daily reminder to train and maintain your streak"
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 300, 200, 300)
-            }
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+            kotlinx.coroutines.runBlocking { db.streakDao().getForUser(userId) }?.currentStreak ?: 0
+        } catch (_: Exception) {
+            0
         }
     }
 

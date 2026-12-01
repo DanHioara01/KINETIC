@@ -15,8 +15,8 @@ import com.example.kinetic.ui.theme.*
 
 fun getRecoveryPillColor(level: Double): Color {
     return when {
-        level < 0.3 -> Color(0xFF4CAF50)
-        level < 0.6 -> Color(0xFFFF9800)
+        level < 0.3 -> RecoveryGreen
+        level < 0.6 -> RecoveryOrange
         else -> Volcanico
     }
 }
@@ -32,8 +32,8 @@ fun getRecoveryBodyAlpha(level: Double): Float {
 
 fun getRecoveryBodyColor(level: Double): Color {
     return when {
-        level < 0.3 -> Color(0xFF4CAF50)
-        level < 0.6 -> Color(0xFFFF9800)
+        level < 0.3 -> RecoveryGreen
+        level < 0.6 -> RecoveryOrange
         else -> Volcanico
     }
 }
@@ -152,6 +152,7 @@ fun BodyAnatomyMapSimple(
     recoveryMap: Map<String, Double>,
     onGroupClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
+    isDark: Boolean = false,
     strings: Strings = LanguageManager.getStrings(LocalContext.current)
 ) {
     Box(
@@ -168,7 +169,9 @@ fun BodyAnatomyMapSimple(
                 painter = painterResource(R.drawable.body_anatomy),
                 contentDescription = strings.bodyAnatomy,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.FillBounds
+                contentScale = ContentScale.FillBounds,
+                // Dark: silueta albă (#2A2A2A -> White); light: neschimbat.
+                colorFilter = if (isDark) ColorFilter.tint(Color.White) else null
             )
 
             muscleGroupRegions.forEach { region ->
@@ -182,6 +185,97 @@ fun BodyAnatomyMapSimple(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.FillBounds,
                     colorFilter = if (alpha > 0f) ColorFilter.tint(color.copy(alpha = alpha)) else ColorFilter.tint(Color.Transparent)
+                )
+            }
+        }
+    }
+}
+
+// ---------- Mod „tinte ale zilei": evidentiaza doar grupele de antrenat ----------
+// Regiunile din muscleGroupRegions sunt cheiate in romana („Piept", „Umeri", ...),
+// iar TodayWorkout.muscleGroups vine cu chei englezesti („chest", „shoulders", ...).
+// „arms" acopera biceps + triceps, „legs" acopera cvadriceps + ischioamblandzi
+// (ambele traiesc sub „Picioare"), exact ca in pplSplit.
+private val targetRegionAliases = mapOf(
+    "chest" to listOf("Piept"),
+    "piept" to listOf("Piept"),
+    "back" to listOf("Spate"),
+    "spate" to listOf("Spate"),
+    "shoulders" to listOf("Umeri"),
+    "umeri" to listOf("Umeri"),
+    "biceps" to listOf("Biceps"),
+    "triceps" to listOf("Triceps"),
+    "forearms" to listOf("Antebrate"),
+    "antebrate" to listOf("Antebrate"),
+    "abs" to listOf("Abdomen"),
+    "core" to listOf("Abdomen"),
+    "abdomen" to listOf("Abdomen"),
+    "legs" to listOf("Picioare"),
+    "quads" to listOf("Picioare"),
+    "thighs" to listOf("Picioare"),
+    "coapse" to listOf("Picioare"),
+    "hamstrings" to listOf("Picioare"),
+    "picioare" to listOf("Picioare"),
+    "glutes" to listOf("Fese"),
+    "fese" to listOf("Fese"),
+    "fesieri" to listOf("Fese"),
+    "calves" to listOf("Gambe"),
+    "gambe" to listOf("Gambe"),
+    "arms" to listOf("Biceps", "Triceps"),
+    "brațe" to listOf("Biceps", "Triceps"),
+    "brate" to listOf("Biceps", "Triceps"),
+    "traps" to listOf("Gat & Trapezi"),
+    "trapezi" to listOf("Gat & Trapezi"),
+    "gat" to listOf("Gat & Trapezi"),
+    "gat & trapezi" to listOf("Gat & Trapezi"),
+    "neck & traps" to listOf("Gat & Trapezi")
+)
+
+/**
+ * Anatomie pentru „tintele zilei": evidentiaza doar grupele din [highlights]
+ * (chei EN sau RO), fiecare cu culoarea proprie — restul siluetei ramane neutru.
+ * Layout identic cu BodyAnatomyMapSimple, deci aceeasi pereche fata + spate.
+ */
+@Composable
+fun BodyAnatomyTargets(
+    highlights: Map<String, Color>,
+    modifier: Modifier = Modifier,
+    contentDescription: String = "body anatomy",
+    isDark: Boolean = false
+) {
+    val colorByRegion = remember(highlights) {
+        buildMap {
+            highlights.forEach { (group, color) ->
+                targetRegionAliases[group.trim().lowercase()]?.forEach { region -> put(region, color) }
+            }
+        }
+    }
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .aspectRatio(SVG_VIEWPORT_W / SVG_VIEWPORT_H),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.body_anatomy),
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds,
+                // Dark: silueta albă; light: neschimbat (varianta default).
+                colorFilter = if (isDark) ColorFilter.tint(Color.White) else null
+            )
+            muscleGroupRegions.forEach { region ->
+                val color = colorByRegion[region.group]
+                Image(
+                    painter = painterResource(region.overlayRes),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds,
+                    colorFilter = if (color != null) ColorFilter.tint(color.copy(alpha = 0.85f)) else ColorFilter.tint(Color.Transparent)
                 )
             }
         }

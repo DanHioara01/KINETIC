@@ -1,5 +1,6 @@
 package com.example.kinetic
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -22,7 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.components.AppGlassCard
-import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.theme.AppPalette
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.*
@@ -58,10 +59,7 @@ fun LeaderboardScreen(
     val displayEntries = if (showFriendsOnly) friendEntries else allEntries
 
     Scaffold(
-        containerColor = p.bg,
-        topBar = {
-            KineticAppBar(onBack = onBackClick)
-        }
+        containerColor = Color.Transparent
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -69,6 +67,10 @@ fun LeaderboardScreen(
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp)
         ) {
+            InPageTopActions(
+                onBack = onBackClick,
+                horizontalPadding = 0.dp
+            )
             Spacer(Modifier.height(4.dp))
             Text(strings.leaderboard.uppercase(), color = p.ts, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
 
@@ -115,7 +117,8 @@ fun LeaderboardScreen(
                     title = strings.noDataYet,
                     subtitle = strings.keepTraining,
                     textPrimary = p.tp,
-                    textSecondary = p.ts
+                    textSecondary = p.ts,
+                    isDark = isDark
                 )
             } else {
                 LazyColumn(
@@ -168,20 +171,18 @@ fun LeaderboardScreen(
                                         model = photoToShow,
                                         contentDescription = null,
                                         contentScale = ContentScale.Crop,
+                                        placeholder = painterResource(id = R.drawable.img_default_avatar),
+                                        error = painterResource(id = R.drawable.img_default_avatar),
+                                        fallback = painterResource(id = R.drawable.img_default_avatar),
                                         modifier = Modifier.size(42.dp).clip(CircleShape).border(2.dp, p.ac.copy(alpha = 0.3f), CircleShape)
                                     )
                                 } else {
-                                    Box(
-                                        modifier = Modifier.size(42.dp).background(p.ac.copy(alpha = 0.15f), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            entry.name.take(1).uppercase(),
-                                            color = p.ac,
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
+                                    Image(
+                                        painter = painterResource(id = R.drawable.img_default_avatar),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(42.dp).clip(CircleShape)
+                                    )
                                 }
                                 Spacer(Modifier.width(12.dp))
 

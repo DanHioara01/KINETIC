@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.kinetic.ui.components.AppGlassCard
-import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.theme.AppPalette
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.*
@@ -60,28 +60,31 @@ fun BiometricChartScreen(
     }
 
     Scaffold(
-        topBar = {
-            KineticAppBar(onBack = onBack)
-        },
-        containerColor = p.bg
+        containerColor = Color.Transparent
     ) { padding ->
-        if (entries.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(strings.noMeasurements, color = p.ts)
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = AppConstants.BOTTOM_NAV_PADDING),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            InPageTopActions(onBack = onBack)
+            if (entries.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(strings.noMeasurements, color = p.ts)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = AppConstants.BOTTOM_NAV_PADDING),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                 if (weightData.size >= 2) {
                     item {
                         ChartCard(
@@ -135,6 +138,7 @@ fun BiometricChartScreen(
                 }
 
                 item { Spacer(modifier = Modifier.height(16.dp)) }
+                }
             }
         }
     }

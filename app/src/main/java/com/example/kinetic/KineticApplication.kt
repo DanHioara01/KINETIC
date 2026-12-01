@@ -31,8 +31,7 @@ class KineticApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        org.osmdroid.config.Configuration.getInstance().load(this, getSharedPreferences("osmdroid", MODE_PRIVATE))
-        org.osmdroid.config.Configuration.getInstance().userAgentValue = "KineticGPS/1.0 (Android; $packageName; fitness-app)"
+        AppHolder.context = this
 
         // KMP shared: SQLite driver context + Firebase token bridge + GPS tracker
         com.example.kinetic.shared.initKineticShared(this)
@@ -41,12 +40,13 @@ class KineticApplication : Application(), ImageLoaderFactory {
         com.example.kinetic.shared.initNotifiers()
 
         // Monetization: RevenueCat (billing) + AdMob (rewarded ads)
-        revenueCatManager.initialize(REVENUECAT_API_KEY)
+        revenueCatManager.initialize(BuildConfig.REVENUECAT_API_KEY)
         adUnlockManager.initialize()
 
         backgroundSync(this)
         schedulePeriodicSync()
         scheduleStepsSync()
+        scheduleUpdateCheck()
     }
 
     private fun schedulePeriodicSync() {
@@ -68,6 +68,19 @@ class KineticApplication : Application(), ImageLoaderFactory {
         )
     }
 
+
+
+    private fun scheduleUpdateCheck() {
+        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        val req = PeriodicWorkRequestBuilder<UpdateCheckWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "kinetic_update_check",
+            ExistingPeriodicWorkPolicy.KEEP,
+            req
+        )
+    }
     private fun scheduleStepsSync() {
         // Keeps today's steps fresh for the home-screen widget while the app is closed.
         // 15 minutes is the smallest interval WorkManager allows for periodic work.
@@ -107,8 +120,6 @@ class KineticApplication : Application(), ImageLoaderFactory {
     }
 
     companion object {
-        private const val REVENUECAT_API_KEY = "test_sZihURArrrNglOatWoBhwCYDQCN"
-
         @Volatile private var instance: KineticApplication? = null
         fun get(): KineticApplication? = instance
     }

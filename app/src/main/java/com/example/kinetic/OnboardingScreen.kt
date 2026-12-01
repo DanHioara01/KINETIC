@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -17,10 +18,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,11 +48,17 @@ fun OnboardingScreen(
     var activityLevel by remember { mutableStateOf("sedentary") }
     var experience by remember { mutableStateOf("") }
     var equipment by remember { mutableStateOf("") }
+    var customEquipTags by remember { mutableStateOf(setOf<String>()) }
     var sessionsPerWeek by remember { mutableIntStateOf(3) }
     var selectedDays by remember { mutableStateOf(setOf<String>()) }
     var limitations by remember { mutableStateOf("") }
     var selectedGroups by remember { mutableStateOf(setOf<String>()) }
     var showValidationError by remember { mutableStateOf(false) }
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        Analytics.logOnce(context, "onboarding_started", "onboarding_started")
+    }
 
     val accent = AccentRed
     val bg = DarkBackground
@@ -61,7 +72,7 @@ fun OnboardingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bg)
+            .background(Color.Transparent)
     ) {
         Column(
             modifier = Modifier
@@ -74,17 +85,19 @@ fun OnboardingScreen(
 
             Text(
                 "KINETIC",
-                fontSize = 28.sp,
-                letterSpacing = 8.sp,
-                color = textPrimary,
-                fontFamily = Varien
+                fontSize = 20.sp,
+                letterSpacing = 4.sp,
+                color = Cream,
+                fontFamily = Varien,
+                fontWeight = FontWeight.W900
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 strings.appTagline,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 letterSpacing = 3.sp,
-                color = textSecondary
+                color = textSecondary,
+                fontFamily = JetBrainsMono
             )
 
             Spacer(Modifier.height(20.dp))
@@ -119,7 +132,14 @@ fun OnboardingScreen(
                     when (currentStep) {
                         0 -> GoalStep(
                             selectedGoal = goal,
-                            onSelect = { goal = it },
+                            // Pasul 1 e scurt: alegerea goal-ului trece direct mai departe,
+                            // fără un tap suplimentar pe „Next”.
+                            onSelect = {
+                                goal = it
+                                showValidationError = false
+                                Analytics.log("onboarding_step_completed", mapOf("step" to 1))
+                                step = 1
+                            },
                             strings = strings,
                             accent = accent,
                             cardBg = cardBg,
@@ -166,6 +186,8 @@ fun OnboardingScreen(
                         4 -> EquipmentStep(
                             selected = equipment,
                             onSelect = { equipment = it },
+                            customTags = customEquipTags,
+                            onCustomTagsChange = { customEquipTags = it },
                             strings = strings,
                             accent = accent,
                             cardBg = cardBg,
@@ -235,12 +257,13 @@ fun OnboardingScreen(
 
                 Button(
                     onClick = {
+                        val finalEquipment = if (equipment == "custom") "custom|" + customEquipTags.sorted().joinToString("|") else equipment
                         val isValid = when (step) {
                             0 -> goal.isNotEmpty()
                             1 -> gender.isNotEmpty() && age in 16..70
                             2 -> activityLevel.isNotEmpty()
                             3 -> experience.isNotEmpty()
-                            4 -> equipment.isNotEmpty()
+                            4 -> equipment.isNotEmpty() && (equipment != "custom" || customEquipTags.isNotEmpty())
                             5 -> true
                             6 -> selectedGroups.isNotEmpty()
                             else -> true
@@ -251,13 +274,15 @@ fun OnboardingScreen(
                         }
                         showValidationError = false
                         if (step < totalSteps - 1) {
+                            Analytics.log("onboarding_step_completed", mapOf("step" to step + 1))
                             step++
                         } else {
+                            Analytics.log("onboarding_completed")
                             onProfileComplete(
                                 UserOnboardingProfile(
                                     goal = goal,
                                     experience = experience,
-                                    equipment = equipment,
+                                    equipment = finalEquipment,
                                     sessionsPerWeek = sessionsPerWeek,
                                     selectedDays = selectedDays.toList(),
                                     limitations = limitations,
@@ -274,15 +299,15 @@ fun OnboardingScreen(
                     modifier = Modifier
                         .then(if (step > 0) Modifier.weight(1f) else Modifier.fillMaxWidth())
                         .height(50.dp)
-                        .background(RedButtonGradient, RoundedCornerShape(14.dp)),
+                        .background(buttonBg(true), RoundedCornerShape(14.dp)),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(true)),
                     enabled = true
                 ) {
                     Text(
                         if (step == totalSteps - 1) strings.finish else strings.next,
                         letterSpacing = 2.sp,
-                        color = Color.White
+                        color = buttonText(true)
                     )
                 }
             }
@@ -301,11 +326,12 @@ fun OnboardingScreen(
             if (step > 0 || step == 0) {
                 Spacer(Modifier.height(12.dp))
                 TextButton(onClick = {
+                    val finalEquipment = if (equipment == "custom") "custom|" + customEquipTags.sorted().joinToString("|") else equipment
                     onProfileComplete(
                         UserOnboardingProfile(
                             goal = goal.ifEmpty { "maintenance" },
                             experience = experience.ifEmpty { "beginner" },
-                            equipment = equipment.ifEmpty { "full_gym" },
+                            equipment = finalEquipment.ifEmpty { "full_gym" },
                             sessionsPerWeek = sessionsPerWeek,
                             selectedDays = selectedDays.toList(),
                             limitations = limitations,
@@ -427,16 +453,41 @@ private fun BodyStep(
         IconButton(onClick = { if (age > 16) onAgeChange(age - 1) }) {
             Icon(Icons.Default.Remove, contentDescription = strings.decrease, tint = textPrimary)
         }
-        Box(
+        var ageText by remember { mutableStateOf(age.toString()) }
+        LaunchedEffect(age) {
+            if (ageText.toIntOrNull() != age) ageText = age.toString()
+        }
+        OutlinedTextField(
+            value = ageText,
+            onValueChange = { raw ->
+                val digits = raw.filter { it.isDigit() }.take(2)
+                ageText = digits
+                digits.toIntOrNull()?.let { if (it in 16..70) onAgeChange(it) }
+            },
             modifier = Modifier
                 .weight(1f)
-                .height(60.dp)
-                                .background(cardBg, RoundedCornerShape(14.dp))
-                .border(1.dp, border, RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("$age", fontSize = 28.sp, color = accent, fontWeight = FontWeight.Bold, fontFamily = JetBrainsMono)
-        }
+                .onFocusChanged { if (!it.isFocused) ageText = age.toString() },
+            singleLine = true,
+            textStyle = TextStyle(
+                fontSize = 28.sp,
+                color = accent,
+                fontWeight = FontWeight.Bold,
+                fontFamily = JetBrainsMono,
+                textAlign = TextAlign.Center
+            ),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next
+            ),
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = accent,
+                unfocusedBorderColor = border,
+                focusedContainerColor = cardBg,
+                unfocusedContainerColor = cardBg,
+                cursorColor = accent
+            )
+        )
         IconButton(onClick = { if (age < 70) onAgeChange(age + 1) }) {
             Icon(Icons.Default.Add, contentDescription = strings.increase, tint = textPrimary)
         }
@@ -484,16 +535,53 @@ private fun BodyStep(
         IconButton(onClick = { if (weight > 30f) onWeightChange(weight - 1f) }) {
             Icon(Icons.Default.Remove, contentDescription = strings.decrease, tint = textPrimary)
         }
-        Box(
+        var weightText by remember { mutableStateOf(String.format(java.util.Locale.ROOT, "%.1f", weight)) }
+        LaunchedEffect(weight) {
+            val typed = weightText.replace(',', '.').toFloatOrNull()
+            if (typed == null || kotlin.math.abs(typed - weight) > 0.05f) {
+                weightText = String.format(java.util.Locale.ROOT, "%.1f", weight)
+            }
+        }
+        OutlinedTextField(
+            value = weightText,
+            onValueChange = { raw ->
+                var cleaned = raw.replace(',', '.').filter { it.isDigit() || it == '.' }
+                val firstDot = cleaned.indexOf('.')
+                if (firstDot >= 0) {
+                    cleaned = cleaned.substring(0, firstDot + 1) +
+                        cleaned.substring(firstDot + 1).replace(".", "")
+                }
+                cleaned = cleaned.take(5)
+                weightText = cleaned
+                cleaned.toFloatOrNull()?.let { if (it in 30f..200f) onWeightChange(it) }
+            },
             modifier = Modifier
                 .weight(1f)
-                .height(60.dp)
-                                .background(cardBg, RoundedCornerShape(14.dp))
-                .border(1.dp, border, RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(String.format(java.util.Locale.ROOT, "%.1f kg", weight), fontSize = 24.sp, color = accent, fontWeight = FontWeight.Bold, fontFamily = JetBrainsMono)
-        }
+                .onFocusChanged {
+                    if (!it.isFocused) weightText = String.format(java.util.Locale.ROOT, "%.1f", weight)
+                },
+            singleLine = true,
+            textStyle = TextStyle(
+                fontSize = 24.sp,
+                color = accent,
+                fontWeight = FontWeight.Bold,
+                fontFamily = JetBrainsMono,
+                textAlign = TextAlign.Center
+            ),
+            suffix = { Text("kg", color = textSecondary, fontSize = 12.sp) },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Decimal,
+                imeAction = ImeAction.Next
+            ),
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = accent,
+                unfocusedBorderColor = border,
+                focusedContainerColor = cardBg,
+                unfocusedContainerColor = cardBg,
+                cursorColor = accent
+            )
+        )
         IconButton(onClick = { if (weight < 200f) onWeightChange(weight + 1f) }) {
             Icon(Icons.Default.Add, contentDescription = strings.increase, tint = textPrimary)
         }
@@ -511,16 +599,46 @@ private fun BodyStep(
         IconButton(onClick = { if (height > 100f) onHeightChange(height - 1f) }) {
             Icon(Icons.Default.Remove, contentDescription = strings.decrease, tint = textPrimary)
         }
-        Box(
+        var heightText by remember { mutableStateOf(String.format(java.util.Locale.ROOT, "%.0f", height)) }
+        LaunchedEffect(height) {
+            if (heightText.toIntOrNull()?.toFloat() != height) {
+                heightText = String.format(java.util.Locale.ROOT, "%.0f", height)
+            }
+        }
+        OutlinedTextField(
+            value = heightText,
+            onValueChange = { raw ->
+                val digits = raw.filter { it.isDigit() }.take(3)
+                heightText = digits
+                digits.toIntOrNull()?.let { if (it in 100..230) onHeightChange(it.toFloat()) }
+            },
             modifier = Modifier
                 .weight(1f)
-                .height(60.dp)
-                                .background(cardBg, RoundedCornerShape(14.dp))
-                .border(1.dp, border, RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(String.format(java.util.Locale.ROOT, "%.0f cm", height), fontSize = 24.sp, color = accent, fontWeight = FontWeight.Bold, fontFamily = JetBrainsMono)
-        }
+                .onFocusChanged {
+                    if (!it.isFocused) heightText = String.format(java.util.Locale.ROOT, "%.0f", height)
+                },
+            singleLine = true,
+            textStyle = TextStyle(
+                fontSize = 24.sp,
+                color = accent,
+                fontWeight = FontWeight.Bold,
+                fontFamily = JetBrainsMono,
+                textAlign = TextAlign.Center
+            ),
+            suffix = { Text("cm", color = textSecondary, fontSize = 12.sp) },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Done
+            ),
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = accent,
+                unfocusedBorderColor = border,
+                focusedContainerColor = cardBg,
+                unfocusedContainerColor = cardBg,
+                cursorColor = accent
+            )
+        )
         IconButton(onClick = { if (height < 230f) onHeightChange(height + 1f) }) {
             Icon(Icons.Default.Add, contentDescription = strings.increase, tint = textPrimary)
         }
@@ -571,7 +689,7 @@ private fun ActivityStep(
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(level.label, style = MaterialTheme.typography.titleMedium, color = if (isSelected) accent else textPrimary)
-                Text(level.desc, fontSize = 11.sp, color = textSecondary)
+                Text(level.desc, fontSize = 12.sp, color = textSecondary)
             }
             if (isSelected) {
                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
@@ -627,7 +745,7 @@ private fun ExperienceStep(
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(level.label, style = MaterialTheme.typography.titleMedium, color = if (isSelected) accent else textPrimary)
-                Text(level.desc, fontSize = 11.sp, color = textSecondary)
+                Text(level.desc, fontSize = 12.sp, color = textSecondary)
             }
             if (isSelected) {
                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
@@ -636,10 +754,13 @@ private fun ExperienceStep(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EquipmentStep(
     selected: String,
     onSelect: (String) -> Unit,
+    customTags: Set<String>,
+    onCustomTagsChange: (Set<String>) -> Unit,
     strings: Strings,
     accent: Color,
     cardBg: Color,
@@ -647,11 +768,12 @@ private fun EquipmentStep(
     textSecondary: Color,
     border: Color
 ) {
-    data class Equip(val key: String, val label: String, @androidx.annotation.DrawableRes val iconRes: Int, val desc: String)
+    data class Equip(val key: String, val label: String, @androidx.annotation.DrawableRes val iconRes: Int?, val desc: String, val vector: ImageVector? = null)
     val options = remember(strings) { listOf(
         Equip("home_no_equipment", strings.homeNoEquip, R.drawable.onboarding_strength, strings.homeNoEquipDesc),
         Equip("home_dumbbells", strings.homeDumbbells, R.drawable.onboarding_dumbbells, strings.homeDumbbellsDesc),
-        Equip("full_gym", strings.fullGym, R.drawable.onboarding_full_gym, strings.fullGymDesc)
+        Equip("full_gym", strings.fullGym, R.drawable.onboarding_full_gym, strings.fullGymDesc),
+        Equip("custom", strings.customEquip.ifBlank { "Custom" }, null, strings.customEquipDesc.ifBlank { "Pick exactly what you have" }, Icons.Default.Tune)
     ) }
 
     Text(
@@ -676,19 +798,72 @@ private fun EquipmentStep(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = equip.iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(28.dp),
-                colorFilter = if (isSelected) ColorFilter.tint(accent) else ColorFilter.tint(textSecondary)
-            )
+            if (equip.iconRes != null) {
+                Image(
+                    painter = painterResource(id = equip.iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                    colorFilter = if (isSelected) ColorFilter.tint(accent) else ColorFilter.tint(textSecondary)
+                )
+            } else if (equip.vector != null) {
+                Icon(
+                    equip.vector,
+                    contentDescription = null,
+                    tint = if (isSelected) accent else textSecondary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(equip.label, style = MaterialTheme.typography.titleMedium, color = if (isSelected) accent else textPrimary)
-                Text(equip.desc, fontSize = 11.sp, color = textSecondary)
+                Text(equip.desc, fontSize = 12.sp, color = textSecondary)
             }
             if (isSelected) {
                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+            }
+        }
+    }
+    // Selector multi-select pentru CUSTOM: tag-uri din catalog (fara Bodyweight,
+    // inclus automat) — traducere cu fallback brut.
+    if (selected == "custom") {
+        Spacer(Modifier.height(12.dp))
+        if (customTags.isEmpty()) {
+            Text(
+                strings.customPickHint.ifBlank { "Pick at least one equipment" },
+                fontSize = 12.sp,
+                color = accent,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        val allTags = remember {
+            DataProvider.exercitiiPeGrupa.values.flatten().map { it.equipment }
+                .filter { it.isNotBlank() && it != "Bodyweight" }.distinct().sorted()
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            allTags.forEach { tag ->
+                val sel = tag in customTags
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (sel) accent else Color.Transparent)
+                        .border(1.dp, if (sel) accent else textSecondary.copy(alpha = 0.3f), RoundedCornerShape(50))
+                        .clickable { onCustomTagsChange(if (sel) customTags - tag else customTags + tag) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        LanguageManager.translateEquipment(tag, strings),
+                        fontSize = 12.sp,
+                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                        color = if (sel) Color.White else textSecondary
+                    )
+                }
             }
         }
     }
@@ -797,7 +972,7 @@ private fun FrequencyStep(
                         canSelect -> textPrimary
                         else -> textSecondary.copy(alpha = 0.4f)
                     },
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                 )
             }
@@ -842,7 +1017,7 @@ private fun MuscleGroupStep(
     val groups = remember(strings) { listOf(
         MuscleGroup("fullbody", strings.fullBody, R.drawable.onboarding_full_body),
         MuscleGroup("chest", strings.chest, R.drawable.onboarding_chest),
-        MuscleGroup("back", strings.back, R.drawable.onboarding_back),
+        MuscleGroup("back", strings.backMuscle, R.drawable.onboarding_back),
         MuscleGroup("legs", strings.legs, R.drawable.onboarding_legs),
         MuscleGroup("shoulders", strings.shoulders, R.drawable.onboarding_shoulders),
         MuscleGroup("arms", strings.arms, R.drawable.onboarding_arms),

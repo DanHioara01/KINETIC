@@ -17,10 +17,21 @@ class SyncRepository(
 
     suspend fun saveAntrenament(antrenament: AntrenamentEntity, exercises: List<ExercitiuEntity>): Long {
         return withContext(Dispatchers.IO) {
+            SyncStateStore.set(SyncStatus.SYNCING)
             val uuid = antrenament.syncUuid.ifEmpty { AppConstants.generateUuid() }
             val now = System.currentTimeMillis()
             val withUuid = antrenament.copy(syncUuid = uuid, updatedAt = now)
-            val localId = db.antrenamentDao().insert(withUuid)
+            // Dedupe pe syncUuid: un retry după un push eșuat actualizează rândul
+            // existent în loc să creeze o copie locală.
+            val existing = db.antrenamentDao().getByUuid(uuid)
+            val localId = if (existing != null) {
+                db.antrenamentDao().upsertByUuid(withUuid.copy(id = existing.id))
+                // Retry pe același uuid: înlocuim seriile vechi, ca să nu le duplicăm.
+                db.exercitiuDao().deleteForAntrenament(existing.id)
+                existing.id
+            } else {
+                db.antrenamentDao().insert(withUuid)
+            }
 
             for (ex in exercises) {
                 val exUuid = ex.syncUuid.ifEmpty { AppConstants.generateUuid() }
@@ -58,10 +69,37 @@ class SyncRepository(
                         "updatedAt" to now
                     ))
                 }
+                preferencesManager.removePendingSync(uuid)
+                refreshStatusAfterSync()
             } catch (e: Exception) {
+                preferencesManager.enqueuePendingSync(uuid)
+                SyncStateStore.markPending(preferencesManager.getPendingSyncUuids().size)
                 e.printStackTrace()
             }
             localId
+        }
+    }
+
+    /** Împinge doar meta-ul unui antrenament existent (ex: durata sesiunii). */
+    suspend fun pushAntrenamentMeta(antrenament: AntrenamentEntity) = withContext(Dispatchers.IO) {
+        try {
+            api.upsertAntrenament(mapOf(
+                "uuid" to antrenament.syncUuid,
+                "userId" to antrenament.userId,
+                "grupaMusculara" to antrenament.grupaMusculara,
+                "data" to antrenament.data,
+                "notes" to antrenament.notes,
+                "totalWeight" to antrenament.totalWeight,
+                "durationMs" to antrenament.durationMs,
+                "updatedAt" to System.currentTimeMillis()
+            ))
+            refreshStatusAfterSync()
+        } catch (e: Exception) {
+            if (antrenament.syncUuid.isNotBlank()) {
+                preferencesManager.enqueuePendingSync(antrenament.syncUuid)
+                SyncStateStore.markPending(preferencesManager.getPendingSyncUuids().size)
+            }
+            e.printStackTrace()
         }
     }
 
@@ -73,8 +111,9 @@ class SyncRepository(
                 val serverData = api.syncAntrenamente(userId, since)
                 Log.d("SyncRepository", "syncAntrenamente: got ${serverData.size} items from server")
                 for (item in serverData) {
-                    db.antrenamentDao().upsertByUuid(AntrenamentEntity(
-                        syncUuid = item["uuid"] as? String ?: continue,
+                    val uuid = item["uuid"] as? String ?: continue
+                    val incoming = AntrenamentEntity(
+                        syncUuid = uuid,
                         userId = item["userId"] as? String ?: userId,
                         grupaMusculara = item["grupaMusculara"] as? String ?: "",
                         data = (item["data"] as? Number)?.toLong() ?: 0L,
@@ -82,7 +121,13 @@ class SyncRepository(
                         totalWeight = (item["totalWeight"] as? Number)?.toDouble() ?: 0.0,
                         durationMs = (item["durationMs"] as? Number)?.toLong() ?: 0L,
                         updatedAt = (item["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
-                    ))
+                    )
+                    // Last-write-wins explicit: nu suprascriem o editare locală mai nouă
+                    // care încă nu a ajuns pe server.
+                    val local = db.antrenamentDao().getByUuid(uuid)
+                    if (local == null || incoming.updatedAt >= local.updatedAt) {
+                        db.antrenamentDao().upsertByUuid(incoming)
+                    }
                 }
                 preferencesManager.setLastSyncTimestamp("antrenamente", System.currentTimeMillis())
             } catch (e: Exception) {
@@ -101,8 +146,10 @@ class SyncRepository(
                     val antrenamentUuid = item["antrenamentUuid"] as? String ?: continue
                     val antrenament = db.antrenamentDao().getByUuid(antrenamentUuid) ?: continue
                     val pulledName = item["numeExercitiu"] as? String ?: ""
+                    val setUuid = item["uuid"] as? String ?: continue
+                    val existing = db.exercitiuDao().getByUuid(setUuid)
                     db.exercitiuDao().upsertByUuid(ExercitiuEntity(
-                        syncUuid = item["uuid"] as? String ?: continue,
+                        syncUuid = setUuid,
                         antrenamentId = antrenament.id,
                         numeExercitiu = pulledName,
                         exerciseId = (item["exerciseId"] as? String)?.takeIf { it.isNotBlank() } ?: exerciseIdFor(pulledName),
@@ -112,6 +159,9 @@ class SyncRepository(
                         setType = (item["setType"] as? String)?.takeIf { it.isNotBlank() } ?: "working",
                         rpe = (item["rpe"] as? Number)?.toInt() ?: 0,
                         notes = item["notes"] as? String ?: "",
+                        createdAt = existing?.createdAt?.takeIf { it > 0 }
+                            ?: (item["createdAt"] as? Number)?.toLong()?.takeIf { it > 0 }
+                            ?: antrenament.data,
                         updatedAt = (item["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     ))
                 }
@@ -714,6 +764,7 @@ class SyncRepository(
 
     suspend fun syncAllFromServer(userId: String) {
         withContext(Dispatchers.IO) {
+            SyncStateStore.set(SyncStatus.SYNCING)
             try {
                 syncAntrenamenteFromServer(userId)
                 syncExercitiiFromServer(userId)
@@ -727,8 +778,10 @@ class SyncRepository(
                 syncFoodFromServer(userId)
                 syncCardioFromServer(userId)
                 syncRestDaysFromServer(userId)
+                refreshStatusAfterSync()
             } catch (e: Exception) {
                 MessagesHelper.addSyncFailed(db.messageDao())
+                markSyncFailure(e)
                 e.printStackTrace()
             }
         }
@@ -736,7 +789,19 @@ class SyncRepository(
 
     suspend fun pushAllToServer(userId: String) {
         withContext(Dispatchers.IO) {
+            SyncStateStore.set(SyncStatus.SYNCING)
             try {
+                // 1. Reîncercăm întâi ce a eșuat anterior (uuid deja setat).
+                for (uuid in preferencesManager.getPendingSyncUuids()) {
+                    val w = db.antrenamentDao().getByUuid(uuid)
+                    if (w == null) {
+                        preferencesManager.removePendingSync(uuid)
+                        continue
+                    }
+                    pushWorkoutWithExercises(w)
+                    preferencesManager.removePendingSync(uuid)
+                }
+
                 val unsyncedRecoveries = db.muscleRecoveryDao().getUnsynced().filter { it.userId == userId }
                 Log.d("SyncRepository", "pushAllToServer: unsynced recoveries=${unsyncedRecoveries.size}")
                 for (recovery in unsyncedRecoveries) {
@@ -769,10 +834,46 @@ class SyncRepository(
                         ))
                     }
                 }
+                refreshStatusAfterSync()
             } catch (e: Exception) {
+                markSyncFailure(e)
                 e.printStackTrace()
             }
         }
+    }
+
+    /** Împinge un antrenament deja salvat local (folosit de coada de retry). */
+    private suspend fun pushWorkoutWithExercises(w: AntrenamentEntity) {
+        val uuid = w.syncUuid.ifEmpty { return }
+        val now = System.currentTimeMillis()
+        db.antrenamentDao().upsertByUuid(w.copy(updatedAt = now))
+        api.upsertAntrenament(mapOf(
+            "uuid" to uuid, "userId" to w.userId, "grupaMusculara" to w.grupaMusculara,
+            "data" to w.data, "notes" to w.notes, "totalWeight" to w.totalWeight,
+            "durationMs" to w.durationMs, "updatedAt" to now
+        ))
+        for (ex in db.exercitiuDao().getForAntrenament(w.id)) {
+            val exUuid = ex.syncUuid.ifEmpty { AppConstants.generateUuid() }
+            db.exercitiuDao().upsertByUuid(ex.copy(syncUuid = exUuid, updatedAt = now))
+            api.upsertExercitiu(mapOf(
+                "uuid" to exUuid, "antrenamentUuid" to uuid, "numeExercitiu" to ex.numeExercitiu,
+                "exerciseId" to (ex.exerciseId.ifEmpty { exerciseIdFor(ex.numeExercitiu) }),
+                "setIndex" to ex.setIndex, "greutateKg" to ex.greutateKg, "repetari" to ex.repetari,
+                "setType" to ex.setType, "rpe" to ex.rpe,
+                "notes" to ex.notes, "updatedAt" to now
+            ))
+        }
+    }
+
+    private fun refreshStatusAfterSync() {
+        val pending = preferencesManager.getPendingSyncUuids().size
+        if (pending > 0) SyncStateStore.markPending(pending) else SyncStateStore.markSynced()
+    }
+
+    private fun markSyncFailure(e: Exception) {
+        SyncStateStore.set(
+            if (e is java.io.IOException) SyncStatus.OFFLINE else SyncStatus.ERROR
+        )
     }
 
     /**
@@ -802,7 +903,12 @@ class SyncRepository(
                 )
                 for (table in tables) {
                     try {
-                        sql.execSQL("UPDATE $table SET userId = '$newUserId' WHERE userId = '$oldUserId'")
+                        // Parametrizat: valorile vin din Firebase UID, dar nu se mai
+                        // interpolează în SQL (tipar de SQL injection).
+                        sql.execSQL(
+                            "UPDATE $table SET userId = ? WHERE userId = ?",
+                            arrayOf(newUserId, oldUserId)
+                        )
                     } catch (_: Exception) {
                         // Table may not have a userId column — skip silently
                     }
@@ -828,6 +934,9 @@ class SyncRepository(
 
     suspend fun initialSync(userId: String) {
         Log.d("SyncRepository", "initialSync: starting for userId=$userId")
+        SyncStateStore.set(SyncStatus.SYNCING)
+        // Reconciliază la login: urcă întâi ce e local (inclusiv coada de retry),
+        // apoi coboară diferențele de pe server.
         pushAllToServer(userId)
         Log.d("SyncRepository", "initialSync: pushAllToServer done, starting syncAllFromServer")
         syncAllFromServer(userId)
@@ -845,7 +954,10 @@ class SyncRepository(
                     "workoutCount" to workoutCount.toString()
                 ))
             }
-        } catch (_: Exception) {}
+            refreshStatusAfterSync()
+        } catch (e: Exception) {
+            markSyncFailure(e)
+        }
     }
 
     /**

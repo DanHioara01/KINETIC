@@ -3,6 +3,7 @@ package com.example.kinetic.shared
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
@@ -16,7 +17,10 @@ import androidx.room.Update
  * Timestamp defaults removed (no clock in common code).
  */
 
-@Entity(tableName = "food_entries")
+@Entity(
+    tableName = "food_entries",
+    indices = [Index(value = ["userId", "timestamp"]), Index("syncUuid")]
+)
 data class FoodEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,

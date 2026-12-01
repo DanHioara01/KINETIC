@@ -42,15 +42,17 @@ window.KineticSidebar = function KineticSidebar(opts) {
       '</button>' +
     '</div>' +
     '<nav class="nav" aria-label="Navigare principală">' +
+      item('home', 'home.html', 'pulse', 'Acasă', false) +
       item('jurnal', 'index.html', 'pulse', 'Jurnal de antrenamente', false) +
       item('detaliu', 'antrenament.html?id=' + encodeURIComponent(firstWorkoutId), 'list', 'Detaliu antrenament', false) +
-      item('statistici', '#', 'bars', 'Statistici', true) +
-      item('apa', '#', 'drop', 'Apă', true) +
-      item('profil', '#', 'user', 'Profil', true) +
+      item('profil', 'profile.html', 'user', 'Profil client', false) +
+      item('admin', 'admin.html', 'bars', 'Panou admin', false) +
+      item('statistici', 'statistici.html', 'bars', 'Statistici', false) +
+      item('apa', 'apa.html', 'drop', 'Apă', false) +
     '</nav>' +
     '<div class="sidebar-foot">' +
       '<span class="k">Sursă date</span>' +
-      'Array mock în <b>js/data.js</b> — se înlocuiește cu API-ul în Laboratorul 6.' +
+      'Array mock în <b>js/data.js</b> — se înlocuiește cu API-ul în Laboratorul 7.' +
     '</div>'
   );
 };

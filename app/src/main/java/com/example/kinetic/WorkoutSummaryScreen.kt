@@ -1,4 +1,4 @@
-package com.example.kinetic
+﻿package com.example.kinetic
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.components.AppGlassCard
+import com.example.kinetic.ui.components.MicroLabel
 import com.example.kinetic.ui.theme.*
 import com.example.kinetic.ui.theme.JetBrainsMono
 
@@ -45,7 +46,7 @@ fun WorkoutSummaryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(p.bg)
+            .background(Color.Transparent)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -53,15 +54,8 @@ fun WorkoutSummaryScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            accent.copy(alpha = 0.8f),
-                            accent.copy(alpha = 0.4f)
-                        )
-                    )
-                )
+                .clip(RoundedCornerShape(8.dp))
+                .background(DarkCard)
                 .padding(24.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -69,21 +63,25 @@ fun WorkoutSummaryScreen(
                 Icon(
                     Icons.Default.CheckCircle,
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(48.dp)
+                    tint = com.example.kinetic.ui.theme.Ember,
+                    modifier = Modifier.size(44.dp)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
+                MicroLabel("SESSION COMPLETE", color = Cream.copy(alpha = 0.7f))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     strings.workoutCompleted ?: "Workout Completed!",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
+                    color = Cream,
+                    fontWeight = FontWeight.W900,
                     fontSize = 22.sp
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    LanguageManager.translateMuscleGroup(workout.grupaMusculara, strings),
-                    color = Color.White.copy(alpha = 0.8f),
-                    fontSize = 16.sp
+                    LanguageManager.translateMuscleGroup(workout.grupaMusculara, strings).uppercase(),
+                    color = com.example.kinetic.ui.theme.TanGoldDial,
+                    fontSize = 12.sp,
+                    fontFamily = JetBrainsMono,
+                    letterSpacing = 1.5.sp
                 )
             }
         }
@@ -188,7 +186,7 @@ fun WorkoutSummaryScreen(
                         Text(pr.exerciseName, color = p.tp, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(
                             "${String.format(java.util.Locale.ROOT, "%.1f", pr.weight)} kg x ${pr.reps}",
-                            color = Color(0xFFFFC107),
+                            color = com.example.kinetic.ui.theme.BadgeTierGold,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                             fontFamily = JetBrainsMono
@@ -240,11 +238,11 @@ fun WorkoutSummaryScreen(
             onClick = onDismiss,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(RedButtonGradient, RoundedCornerShape(12.dp)),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                .background(PearlButtonGradient, RoundedCornerShape(12.dp)),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = PearlButtonTextColor),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Text(strings.done ?: "Done", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(strings.done ?: "Done", color = PearlButtonTextColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -275,20 +273,26 @@ fun SummaryStatCard(
                 icon,
                 contentDescription = null,
                 tint = accent,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 value,
                 color = p.tp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 fontSize = 18.sp,
                 fontFamily = JetBrainsMono
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                label,
+                label.uppercase(),
                 color = p.ts,
-                fontSize = 11.sp
+                fontSize = 12.sp,
+                fontFamily = JetBrainsMono,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 1.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

@@ -28,7 +28,7 @@ class FoodItemSeeder(private val db: AppDatabase, private val context: Context) 
         val dao = db.foodItemDao()
         val prefs = context.getSharedPreferences("food_seed_prefs", Context.MODE_PRIVATE)
         val seededVersion = prefs.getInt("seed_version", 0)
-        if (seededVersion >= SEED_VERSION) return@withContext
+        if (seededVersion >= SEED_VERSION && dao.count() > 0) return@withContext
         dao.deleteAll()
         dao.insertAll(FOOD_ITEMS)
         prefs.edit().putInt("seed_version", SEED_VERSION).apply()

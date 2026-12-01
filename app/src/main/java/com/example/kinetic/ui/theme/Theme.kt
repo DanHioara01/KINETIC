@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import com.example.kinetic.ThemeMode
 
 /**
@@ -27,19 +28,77 @@ fun KineticTheme(themeMode: ThemeMode = ThemeMode.SYSTEM, content: @Composable (
     }
 
     // Culori directe, fără lerp animat: instant, zero recompuneri la comutare.
-    val colorScheme = lightColorScheme(
-        primary = Volcanico,
-        secondary = Purple,
-        tertiary = Purple,
-        background = if (isDark) DarkBackground else LightBackground,
-        surface = if (isDark) DarkSurface else LightSurface,
-        surfaceVariant = if (isDark) DarkCard else LightCard,
-        onBackground = if (isDark) TextWarmWhite else LightTextPrimary,
-        onSurface = if (isDark) TextWarmWhite else LightTextPrimary,
-        onSurfaceVariant = if (isDark) TextGrayRed else LightTextSecondary,
-        outline = if (isDark) DarkDivider else LightDividerGray,
-        error = if (isDark) Volcanico else VolcanicoDark
-    )
+    val k = Kinetic.colors(isDark)
+    val colorScheme = if (isDark) {
+        // Înainte se folosea lightColorScheme și în dark: componentele Material care
+        // nu sunt desenate manual (dialoguri, text field-uri, snackbar, ripple,
+        // selecție de text) primeau suprafețe albe și text închis peste fundalul
+        // negru. Acum fiecare temă are schema ei.
+        darkColorScheme(
+            primary = k.accent,
+            onPrimary = Color.White,
+            primaryContainer = k.accent.copy(alpha = 0.22f),
+            onPrimaryContainer = k.t1,
+            secondary = k.t1,
+            onSecondary = k.bg,
+            secondaryContainer = k.s3,
+            onSecondaryContainer = k.t1,
+            tertiary = k.warn,
+            onTertiary = Color(0xFF1A1200),
+            tertiaryContainer = k.warn.copy(alpha = 0.20f),
+            onTertiaryContainer = k.t1,
+            // Transparent: fundalul e culoarea plată globală (AppBackground) pictată
+            // la rădăcina din MainActivity — orice Scaffold/Surface implicit devine
+            // fereastră spre ea, nu un strat opac peste el.
+            background = Color.Transparent,
+            onBackground = k.t1,
+            surface = k.s2,
+            onSurface = k.t1,
+            surfaceVariant = k.s1,
+            onSurfaceVariant = k.t2,
+            surfaceTint = k.accent,
+            inverseSurface = k.t1,
+            inverseOnSurface = k.bg,
+            error = k.accent,
+            onError = Color.White,
+            errorContainer = k.accent.copy(alpha = 0.22f),
+            onErrorContainer = k.t1,
+            outline = k.hairStrong,
+            outlineVariant = k.hair,
+            scrim = Color.Black
+        )
+    } else {
+        lightColorScheme(
+            primary = k.accent,
+            onPrimary = Color.White,
+            primaryContainer = k.accent.copy(alpha = 0.12f),
+            onPrimaryContainer = k.t1,
+            secondary = k.t1,
+            onSecondary = Color.White,
+            secondaryContainer = k.s3,
+            onSecondaryContainer = k.t1,
+            tertiary = k.warn,
+            onTertiary = Color.White,
+            tertiaryContainer = k.warn.copy(alpha = 0.14f),
+            onTertiaryContainer = k.t1,
+            background = Color.Transparent,
+            onBackground = k.t1,
+            surface = if (isDark) k.s2 else Color.White,
+            onSurface = k.t1,
+            surfaceVariant = if (isDark) k.s1 else Color.White,
+            onSurfaceVariant = k.t2,
+            surfaceTint = k.accent,
+            inverseSurface = k.t1,
+            inverseOnSurface = Color.White,
+            error = k.accent,
+            onError = Color.White,
+            errorContainer = k.accent.copy(alpha = 0.12f),
+            onErrorContainer = k.t1,
+            outline = k.hairStrong,
+            outlineVariant = k.hair,
+            scrim = Color.Black
+        )
+    }
 
     CompositionLocalProvider(
         LocalThemeProgress provides if (isDark) 1f else 0f,

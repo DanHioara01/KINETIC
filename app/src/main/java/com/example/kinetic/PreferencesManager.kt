@@ -49,6 +49,14 @@ class PreferencesManager(
 
     fun isLoggedIn(): Boolean = sessionPrefs.getBoolean("logged_in", false)
     fun setLoggedIn(value: Boolean) { sessionPrefs.edit().putBoolean("logged_in", value).apply() }
+
+    /**
+     * „Ține-mă minte”: când e oprit, sesiunea nu supraviețuiește închiderii aplicației —
+     * la următoarea lansare contul e delogat (vezi MainActivity). Implicit e pornit,
+     * ca să nu schimbe comportamentul conturilor existente.
+     */
+    fun isRememberMe(): Boolean = sessionPrefs.getBoolean("remember_me", true)
+    fun setRememberMe(value: Boolean) { sessionPrefs.edit().putBoolean("remember_me", value).apply() }
     fun getLoginMethod(): String = sessionPrefs.getString("login_method", "") ?: ""
     fun setLoginMethod(method: String) { sessionPrefs.edit().putString("login_method", method).apply() }
     fun getGuestKey(): String = sessionPrefs.getString("guest_key", "") ?: ""
@@ -65,6 +73,14 @@ class PreferencesManager(
             .putBoolean("logged_in", false)
             .putString("login_method", "")
             .apply()
+    }
+
+    /**
+     * Șterge complet bucket-ul per-cont (temă, onboarding, apă, greutate, pași...).
+     * Se apelează DOAR când contul e șters definitiv — nu confunda cu clearSession().
+     */
+    fun clearUserData(userId: String) {
+        context.getSharedPreferences("user_data_$userId", Context.MODE_PRIVATE).edit().clear().apply()
     }
 
     // ---------- Theme / language / units (now per-account) ----------
@@ -96,6 +112,12 @@ class PreferencesManager(
 
     fun isOnboardingComplete(): Boolean = userPrefs().getBoolean("onboarding_complete", false)
     fun setOnboardingComplete(value: Boolean) { userPrefs().edit().putBoolean("onboarding_complete", value).apply() }
+
+    // Pop-up-ul de MFA se afișează o singură dată per cont (după înregistrare,
+    // înainte de onboarding). Fie că utilizatorul îl activează, fie că sare peste,
+    // marcăm pasul ca văzut ca să nu reapăra la fiecare deschidere.
+    fun isMfaPromptDone(): Boolean = userPrefs().getBoolean("mfa_prompt_done", false)
+    fun setMfaPromptDone(value: Boolean) { userPrefs().edit().putBoolean("mfa_prompt_done", value).apply() }
     fun getFitnessGoal(): String = userPrefs().getString("fitness_goal", "") ?: ""
     fun setFitnessGoal(goal: String) { userPrefs().edit().putString("fitness_goal", goal).apply() }
 
@@ -188,35 +210,6 @@ class PreferencesManager(
     fun getStepGoal(): Int = userPrefs().getInt("step_goal", 7000)
     fun setStepGoal(goal: Int) { userPrefs().edit().putInt("step_goal", goal).apply() }
 
-    // ---------- Sleep (manual, pentru Readiness) ----------
-
-    fun getSleepHours(): Double = userPrefs().getFloat("sleep_hours_last", 7.5f).toDouble()
-    fun setSleepHours(hours: Double) { userPrefs().edit().putFloat("sleep_hours_last", hours.toFloat().coerceIn(0f, 12f)).apply() }
-    fun getSleepQuality(): Int = userPrefs().getInt("sleep_quality_last", 3)
-    fun setSleepQuality(quality: Int) { userPrefs().edit().putInt("sleep_quality_last", quality.coerceIn(1, 5)).apply() }
-
-    // ---------- Readiness score history (7 days) ----------
-    fun saveReadinessScore(score: Int) {
-        val dayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-        userPrefs().edit().putInt("readiness_$dayKey", score.coerceIn(0, 100)).apply()
-    }
-
-    fun getReadinessHistory7Days(): List<Pair<String, Int>> {
-        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-        val dayFmt = java.text.SimpleDateFormat("EEE", java.util.Locale(java.util.Locale.US.language))
-        val result = mutableListOf<Pair<String, Int>>()
-        val p = userPrefs()
-        for (i in 6 downTo 0) {
-            val c = java.util.Calendar.getInstance()
-            c.add(java.util.Calendar.DAY_OF_YEAR, -i)
-            val key = fmt.format(c.time)
-            val score = p.getInt("readiness_$key", -1)
-            val dayName = dayFmt.format(c.time).take(2)
-            result.add(dayName to score)
-        }
-        return result
-    }
-
     fun getTodaySteps(): Int {
         val dayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
         return userPrefs().getInt("steps_$dayKey", 0)
@@ -289,6 +282,27 @@ class PreferencesManager(
             totalDuration = p.getLong("cardio_cache_dur_$dayKey", 0L),
             totalCalories = p.getFloat("cardio_cache_cal_$dayKey", 0f).toDouble()
         )
+    }
+
+    // ---------- Calorie target (per-account; Calculatorul Metabolic scrie aici) ----------
+
+    /** țintă calorică personalizată (kcal/zi). 0 = nu e setată (se folosește calculul automatic). */
+    fun getCustomCalorieTarget(): Int = userPrefs().getInt("calorie_target_custom", 0)
+
+    fun setCustomCalorieTarget(kcal: Int) {
+        userPrefs().edit().putInt("calorie_target_custom", kcal.coerceIn(0, 10000)).apply()
+    }
+
+    /** Procent grăsime corporală salvat din Calculatorul Metabolic (0 = necunoscut). */
+    fun getUserBodyFatPercent(): Float = userPrefs().getFloat("user_body_fat", 0f)
+
+    fun setUserBodyFatPercent(percent: Float) {
+        userPrefs().edit().putFloat("user_body_fat", percent.coerceIn(0f, 70f)).apply()
+    }
+
+    /** Nivel de activitate granular (inclusiv "lightly_active" din Calculatorul Metabolic). */
+    fun setGranularActivityLevel(level: String) {
+        userPrefs().edit().putString("activity_level", level).apply()
     }
 
     // ---------- Water intake (per-account) ----------
@@ -469,10 +483,57 @@ class PreferencesManager(
     // intentionally stay in the device-wide session bucket rather than per-account storage.
 
     fun getServerUrl(): String = sessionPrefs.getString("server_url", "") ?: ""
-    fun setServerUrl(url: String) { sessionPrefs.edit().putString("server_url", url).apply() }
+    fun setServerUrl(url: String) {
+        val cleaned = url.trim().trimEnd('/')
+        // Doar HTTPS: interceptorul atașează token-ul Firebase fiecărei cereri, deci
+        // un host nesigur ar primi identitatea utilizatorului. Orice valoare care nu
+        // e HTTPS este ignorată (se revine la serverul implicit).
+        val safe = if (cleaned.startsWith("https://")) cleaned else ""
+        sessionPrefs.edit().putString("server_url", safe).apply()
+    }
 
-    fun getAiApiKey(): String = sessionPrefs.getString("ai_api_key", "") ?: ""
-    fun setAiApiKey(key: String) { sessionPrefs.edit().putString("ai_api_key", key).apply() }
+    // Cheia API a utilizatorului e criptată cu o cheie din Android Keystore
+    // (SecureStore); în fișierul de preferințe rămâne doar ciphertext.
+    fun getAiApiKey(): String =
+        SecureStore.decrypt(context, sessionPrefs.getString("ai_api_key", "") ?: "")
+
+    fun setAiApiKey(key: String) {
+        sessionPrefs.edit().putString("ai_api_key", SecureStore.encrypt(context, key)).apply()
+    }
+
+    // Cheile Gemini/Groq nu mai există în aplicație — scanarea foto trece prin backend.
+
+    fun getPhotoScanDay(): String = sessionPrefs.getString("photo_scan_day", "") ?: ""
+    fun getPhotoScanCount(): Int = sessionPrefs.getInt("photo_scan_count", 0)
+    fun canPhotoScan(limit: Int = 10): Boolean {
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        if (getPhotoScanDay() != today) return true
+        return getPhotoScanCount() < limit
+    }
+    fun recordPhotoScan() {
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        if (getPhotoScanDay() != today) {
+            sessionPrefs.edit().putString("photo_scan_day", today).putInt("photo_scan_count", 1).apply()
+        } else {
+            sessionPrefs.edit().putInt("photo_scan_count", getPhotoScanCount() + 1).apply()
+        }
+    }
+
+    // Ultima scanare reușită (per cont) — permite „refolosește ultima scanare" fără
+    // un nou apel către provider. JSON mic: nume + macro + timestamp + remaining.
+    fun getLastPhotoScan(): String = userPrefs().getString("last_photo_scan", "") ?: ""
+    fun setLastPhotoScan(json: String) { userPrefs().edit().putString("last_photo_scan", json).apply() }
+
+    // Mese favorite (JSON per masă) — reutilizabile dintr-un tap, fără scanare nouă.
+    fun getFavoriteMeals(): List<String> =
+        (userPrefs().getStringSet("favorite_meals", emptySet()) ?: emptySet()).toList()
+
+    fun addFavoriteMeal(json: String) {
+        if (json.isBlank()) return
+        val current = (userPrefs().getStringSet("favorite_meals", emptySet()) ?: emptySet()).toMutableSet()
+        current.add(json)
+        userPrefs().edit().putStringSet("favorite_meals", current).apply()
+    }
 
     fun getGoogleOAuthClientId(): String = sessionPrefs.getString("google_oauth_client_id", "") ?: ""
     fun setGoogleOAuthClientId(id: String) { sessionPrefs.edit().putString("google_oauth_client_id", id).apply() }
@@ -481,6 +542,132 @@ class PreferencesManager(
     fun isWelcomeSoundEnabled(): Boolean = sessionPrefs.getBoolean("welcome_sound_enabled", true)
     fun setWelcomeSoundEnabled(enabled: Boolean) { sessionPrefs.edit().putBoolean("welcome_sound_enabled", enabled).apply() }
 
+    // ---------- Analytics (o singură dată per instalare) ----------
+    fun hasLoggedAnalyticsEvent(key: String): Boolean =
+        sessionPrefs.getBoolean("analytics_$key", false)
+
+    fun markAnalyticsEventLogged(key: String) {
+        sessionPrefs.edit().putBoolean("analytics_$key", true).apply()
+    }
+
+    // ---------- Workout session (per day, reset a doua zi) ----------
+    // Cronometrul sesiunii + seturile bifate persista la restart in ziua curenta.
+    private fun sessionDayKey(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+
+    fun getSessionStartMs(): Long = userPrefs().getLong("session_start_${sessionDayKey()}", 0L)
+    fun setSessionStartMs(ts: Long) { userPrefs().edit().putLong("session_start_${sessionDayKey()}", ts).apply() }
+    fun clearSessionStart() { userPrefs().edit().remove("session_start_${sessionDayKey()}").apply() }
+
+    fun getCompletedSets(): Set<String> =
+        userPrefs().getStringSet("completed_sets_${sessionDayKey()}", emptySet()) ?: emptySet()
+
+    fun toggleCompletedSet(key: String) {
+        val dayKey = "completed_sets_${sessionDayKey()}"
+        val current = userPrefs().getStringSet(dayKey, emptySet())?.toMutableSet() ?: mutableSetOf()
+        if (!current.add(key)) current.remove(key)
+        userPrefs().edit().putStringSet(dayKey, current).apply()
+    }
+
+    // ---------- Pauza dintre seturi (per zi) ----------
+    // Nu ținem un contor în memorie: salvăm momentul de final, iar UI-ul derivă
+    // secundele rămase. Așa pauza supraviețuiește morții procesului și o alarmă
+    // poate anunța finalul chiar cu aplicația închisă.
+    fun getRestEndAtMs(): Long = userPrefs().getLong("rest_end_at_${sessionDayKey()}", 0L)
+    fun setRestEndAtMs(endAtMs: Long) { userPrefs().edit().putLong("rest_end_at_${sessionDayKey()}", endAtMs).apply() }
+    fun clearRestEndAtMs() { userPrefs().edit().remove("rest_end_at_${sessionDayKey()}").apply() }
+
+    fun getRestDurationSec(): Int = userPrefs().getInt("rest_duration_sec", 90).coerceIn(15, 600)
+    fun setRestDurationSec(sec: Int) { userPrefs().edit().putInt("rest_duration_sec", sec.coerceIn(15, 600)).apply() }
+
+    // ---------- Ciornă de sesiune (serii + notiță) per exercițiu ----------
+    // Serializare compactă „greutate|repetari|tip|rpe;…". Cheia include ziua, deci
+    // o ciornă veche nu e restaurată a doua zi.
+    private fun draftKey(prefix: String, exerciseName: String): String =
+        "${prefix}_${sessionDayKey()}_${exerciseName.lowercase()}"
+
+    fun getDraftSets(exerciseName: String): List<SetEntry> {
+        val raw = userPrefs().getString(draftKey("draft_sets", exerciseName), "") ?: ""
+        if (raw.isBlank()) return emptyList()
+        return raw.split(';').mapNotNull { part ->
+            val f = part.split('|')
+            if (f.size < 2) return@mapNotNull null
+            val weight = f[0].toDoubleOrNull() ?: return@mapNotNull null
+            val reps = f[1].toIntOrNull() ?: return@mapNotNull null
+            val type = f.getOrNull(2)?.takeIf { it.isNotBlank() } ?: SetTypes.WORKING
+            val rpe = f.getOrNull(3)?.toIntOrNull() ?: 0
+            SetEntry(weight, reps, type, rpe)
+        }
+    }
+
+    fun setDraftSets(exerciseName: String, sets: List<SetEntry>) {
+        val raw = sets.joinToString(";") { "${it.greutateKg}|${it.repetari}|${it.setType}|${it.rpe}" }
+        userPrefs().edit().putString(draftKey("draft_sets", exerciseName), raw).apply()
+    }
+
+    fun clearDraftSets(exerciseName: String) {
+        userPrefs().edit().remove(draftKey("draft_sets", exerciseName)).apply()
+    }
+
+    fun getDraftNote(exerciseName: String): String =
+        userPrefs().getString(draftKey("draft_note", exerciseName), "") ?: ""
+
+    fun setDraftNote(exerciseName: String, note: String) {
+        userPrefs().edit().putString(draftKey("draft_note", exerciseName), note).apply()
+    }
+
+    fun clearDraftNote(exerciseName: String) {
+        userPrefs().edit().remove(draftKey("draft_note", exerciseName)).apply()
+    }
+
+    // ---------- Coadă de sincronizare (per cont) ----------
+    // Un push eșuat nu se mai pierde: uuid-ul rămâne aici până când reușește,
+    // iar la login / următorul sync este reîncercat.
+    fun getPendingSyncUuids(): List<String> =
+        (userPrefs().getString("pending_sync_workouts", "") ?: "")
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+
+    fun enqueuePendingSync(uuid: String) {
+        if (uuid.isBlank()) return
+        val current = getPendingSyncUuids().toMutableSet()
+        if (current.add(uuid)) {
+            userPrefs().edit().putString("pending_sync_workouts", current.joinToString(",")).apply()
+        }
+    }
+
+    fun removePendingSync(uuid: String) {
+        val current = getPendingSyncUuids().toMutableSet()
+        if (current.remove(uuid)) {
+            userPrefs().edit().putString("pending_sync_workouts", current.joinToString(",")).apply()
+        }
+    }
+
+    fun clearPendingSync() {
+        userPrefs().edit().remove("pending_sync_workouts").apply()
+    }
+
+    /** Zile cu cel puțin o serie bifată (istoric complet, toate zilele). */
+    fun countActiveTrainingDays(): Int {
+        var count = 0
+        for ((key, value) in userPrefs().all) {
+            if (key.startsWith("completed_sets_") && (value as? Set<*>)?.isNotEmpty() == true) count++
+        }
+        return count
+    }
+
+    // ---------- Starea de azi (per day, reset a doua zi) ----------
+    // Starea aleasă în „How do you feel” ajustează antrenamentul zilei curente:
+    // obosit → volum mai mic, energic → o serie în plus + țintă de PR.
+    fun getTodayMood(): Int = userPrefs().getInt("mood_${sessionDayKey()}", MOOD_NORMAL)
+
+    fun setTodayMood(mood: Int) {
+        userPrefs().edit()
+            .putInt("mood_${sessionDayKey()}", mood.coerceIn(MOOD_TIRED, MOOD_ENERGIC))
+            .apply()
+    }
+
     // ---------- Migration ----------
 
     /**
@@ -488,6 +675,17 @@ class PreferencesManager(
      * user's per-account bucket. Safe to call multiple times — once migrated, the old file's
      * "migrated" flag is set and subsequent calls are no-ops.
      */
+    companion object {
+        /** „Obosit” — volum redus la antrenamentul de azi. */
+        const val MOOD_TIRED = 1
+
+        /** „Normal” — antrenamentul standard. */
+        const val MOOD_NORMAL = 2
+
+        /** „Energic” — o serie în plus + țintă de PR pe exercițiul principal. */
+        const val MOOD_ENERGIC = 3
+    }
+
     fun migrateLegacyDataIfNeeded() {
         val legacy = context.getSharedPreferences("theme_prefs", Context.MODE_PRIVATE)
         val migrated = legacy.getBoolean("migrated_to_per_user", false)

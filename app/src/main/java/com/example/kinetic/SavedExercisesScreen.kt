@@ -24,7 +24,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.kinetic.ui.components.AppGlassCard
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.KineticPageAppBar
+import com.example.kinetic.ui.components.SectionTitle
 import com.example.kinetic.ui.theme.AppPalette
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.*
@@ -85,19 +88,22 @@ fun SavedExercisesScreen(
     val p = appPalette(isDark)
 
     Scaffold(
-        topBar = {
-            KineticAppBar(onBack = onBackClick)
-        },
-        containerColor = p.bg
+        containerColor = Color.Transparent
     ) { paddingValues ->
         if (favoriteExercises.isEmpty()) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center
+                    .padding(paddingValues)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                InPageTopActions(onBack = onBackClick, onMenuClick = onMenuClick)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         Icons.Default.BookmarkBorder,
                         contentDescription = null,
@@ -119,22 +125,29 @@ fun SavedExercisesScreen(
                     )
                 }
             }
+        }
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = AppConstants.BOTTOM_NAV_PADDING),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = AppConstants.BOTTOM_NAV_PADDING),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item {
+                    InPageTopActions(
+                        onBack = onBackClick,
+                        onMenuClick = onMenuClick,
+                        horizontalPadding = 0.dp
+                    )
+                }
                 favoriteExercises.forEach { (grupa, exercises) ->
                     item {
-                        Text(
+                        SectionTitle(
+                            p = p,
                             text = LanguageManager.translateMuscleGroup(grupa, strings),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = p.ac,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                            topPadding = 8.dp,
+                            bottomPadding = 4.dp
                         )
                     }
                     items(exercises) { item ->
@@ -202,7 +215,7 @@ fun SavedExercisesScreen(
                                         Text(
                                             text = "PR: ${summary.bestWeight.toInt()}kg × ${summary.bestReps}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFFD94848)
+                                            color = p.ac
                                         )
                                     }
                                     if (item.equipment.isNotBlank()) {

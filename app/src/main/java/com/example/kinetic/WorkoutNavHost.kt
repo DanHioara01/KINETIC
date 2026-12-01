@@ -56,7 +56,7 @@ fun WorkoutNavHost(
                 exercise = ExerciseDefinition(exerciseName, grupa),
                 grupaMusculara = grupa,
                 isLbs = isLbs,
-                isDark = isSystemInDarkTheme(),
+                isDark = isDark,
                 onBackClick = { navController.popBackStack() },
                 onOpenProgress = { name ->
                     navController.navigate(WorkoutRoutes.progress(name))

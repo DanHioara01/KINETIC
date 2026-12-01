@@ -1,10 +1,5 @@
 package com.example.kinetic
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,7 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.components.AppGlassCard
 import com.example.kinetic.ui.components.GlassCard
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.KineticPageAppBar
 import com.example.kinetic.ui.theme.*
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.AppPalette
@@ -51,6 +47,7 @@ import java.util.Calendar
 fun CalendarWorkoutScreen(
     isDark: Boolean,
     onBackClick: () -> Unit,
+    onMenuClick: () -> Unit = {},
     onWorkoutDeleted: () -> Unit = {},
     userId: String
 ) {
@@ -67,18 +64,6 @@ fun CalendarWorkoutScreen(
     var selectedDayWorkouts by remember { mutableStateOf<List<AntrenamentEntity>>(emptyList()) }
     var workoutGroupMap by remember { mutableStateOf<Map<Int, Set<String>>>(emptyMap()) }
     var deleteTrigger by remember { mutableIntStateOf(0) }
-
-    // Pulse animation for workout days
-    val pulseTransition = rememberInfiniteTransition(label = "dayPulse")
-    val pulseScale by pulseTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseScale"
-    )
 
     val monthNames = remember(strings) { listOf(
         strings.jan, strings.feb, strings.mar, strings.apr, strings.may, strings.jun,
@@ -128,16 +113,20 @@ fun CalendarWorkoutScreen(
     }
 
     Scaffold(
-        containerColor = p.bg,
-        topBar = {
-            KineticAppBar(onBack = onBackClick)
-        }
+        containerColor = Color.Transparent
     ) { paddingValues ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp),
-            contentPadding = PaddingValues(bottom = AppConstants.BOTTOM_NAV_PADDING),
+            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = AppConstants.BOTTOM_NAV_PADDING),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                InPageTopActions(
+                    onBack = onBackClick,
+                    onMenuClick = onMenuClick,
+                    horizontalPadding = 0.dp
+                )
+            }
             item {
                 AppGlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -215,10 +204,6 @@ fun CalendarWorkoutScreen(
                                                 .weight(1f)
                                                 .aspectRatio(1f)
                                                 .padding(2.dp)
-                                                .graphicsLayer {
-                                                    scaleX = if (hasWorkout && !isSelected) pulseScale else 1f
-                                                    scaleY = if (hasWorkout && !isSelected) pulseScale else 1f
-                                                }
                                                 .clip(CircleShape)
                                                 .then(
                                                     if (isSelected) Modifier.background(p.ac)
@@ -271,7 +256,8 @@ fun CalendarWorkoutScreen(
                             subtitle = "",
                             textPrimary = p.ac,
                             textSecondary = p.ts,
-                            accent = p.ac
+                            accent = p.ac,
+                            isDark = isDark
                         )
                     }
                 }

@@ -24,6 +24,7 @@ sealed class DrawerScreen(val route: String, val icon: ImageVector, val labelKey
     data object BodyFatCalculator : DrawerScreen("drawer_body_fat_calculator", Icons.Default.MonitorWeight, "bodyFatCalculator")
     data object Messages : DrawerScreen("drawer_messages", Icons.Default.MailOutline, "messages")
     data object WorkoutPlans : DrawerScreen("drawer_workout_plans", Icons.Default.FitnessCenter, "workoutPlans")
+    data object Contact : DrawerScreen("drawer_contact", Icons.Default.ContactSupport, "contact")
 }
 
 sealed class SubScreen(val route: String) {

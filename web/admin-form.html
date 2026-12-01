@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Formular admin · KINETIC</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="scrim"></div>
+  <aside id="sidebar-root"></aside>
+  <div class="shell">
+    <div id="header-root"></div>
+    <main class="content">
+      <div class="page-head">
+        <div class="eyebrow">KINETIC · admin</div>
+        <h1 class="page-title" id="form-title">Adaugă element</h1>
+        <p class="page-sub">Formular de adăugare/editare (date mock).</p>
+      </div>
+
+      <form class="form" id="admin-form" novalidate>
+        <div class="field">
+          <label for="tip">Tip element</label>
+          <select id="tip" name="tip">
+            <option value="utilizator">Utilizator</option>
+            <option value="antrenament">Antrenament</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="nume">Nume</label>
+          <input id="nume" name="nume" type="text" required placeholder="Nume">
+          <small class="field-error"></small>
+        </div>
+        <div class="field">
+          <label for="email">E-mail (dacă e utilizator)</label>
+          <input id="email" name="email" type="email" placeholder="nume@exemplu.com">
+          <small class="field-error"></small>
+        </div>
+        <div class="field">
+          <label for="grupa">Grupă musculară (dacă e antrenament)</label>
+          <input id="grupa" name="grupa" type="text" placeholder="Piept, Spate...">
+          <small class="field-error"></small>
+        </div>
+        <div class="field">
+          <label for="volum">Volum (kg)</label>
+          <input id="volum" name="volum" type="number" min="0" step="0.5" placeholder="0">
+          <small class="field-error"></small>
+        </div>
+        <div class="field">
+          <label for="note">Notițe</label>
+          <textarea id="note" name="note" rows="3" placeholder="Notițe..."></textarea>
+          <small class="field-error"></small>
+        </div>
+        <div class="actions">
+          <button class="btn primary" type="submit">Salvează</button>
+          <a class="btn ghost" href="admin.html">Anulează</a>
+        </div>
+      </form>
+    </main>
+    <div id="footer-root"></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/components/header.js"></script>
+  <script src="js/components/admin-sidebar.js"></script>
+  <script src="js/components/footer.js"></script>
+  <script src="js/components/admin-layout.js"></script>
+  <script src="js/components/modal.js"></script>
+  <script src="js/validation.js"></script>
+  <script>
+    (function () {
+      window.KineticAdminLayout.mount({ active: 'dashboard' });
+      var params = new URLSearchParams(window.location.search);
+      var id = params.get('id');
+      if (id) document.getElementById('form-title').textContent = 'Editează element';
+
+      var form = document.getElementById('admin-form');
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var rules = { nume: { required: true, minLength: 2, label: 'Numele' } };
+        var emailInput = form.querySelector('#email');
+        if (emailInput.value.trim()) {
+          rules.email = { email: true, label: 'E-mailul' };
+        }
+        if (!window.KineticValidate.attach(form, rules)) return;
+        window.KineticModal.alert({ title: 'Salvat', message: 'Element salvat (mock).', type: 'success' }).then(function () {
+          window.location.href = 'admin.html';
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

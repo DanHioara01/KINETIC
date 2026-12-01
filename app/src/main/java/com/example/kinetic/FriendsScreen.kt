@@ -1,6 +1,7 @@
 package com.example.kinetic
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +25,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.components.AppGlassCard
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.KineticPageAppBar
+import com.example.kinetic.ui.components.SectionTitle
+import com.example.kinetic.ui.components.SectionTitle
 import com.example.kinetic.ui.theme.*
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.AppPalette
@@ -45,8 +50,10 @@ fun FriendsScreen(
     isLbs: Boolean,
     strings: Strings,
     onBackClick: () -> Unit,
+    onMenuClick: () -> Unit = {},
     onOpenLeaderboard: () -> Unit,
-    onRequestsChanged: (Int) -> Unit = {}
+    onRequestsChanged: (Int) -> Unit = {},
+    onOpenFriendProfile: (String) -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val db = remember { AppDatabase.getDatabase(context) }
@@ -159,22 +166,7 @@ fun FriendsScreen(
     }
 
     Scaffold(
-        containerColor = p.bg,
-        topBar = {
-            KineticAppBar(
-                onBack = onBackClick,
-                actions = {
-                    IconButton(onClick = onOpenLeaderboard) {
-                        Icon(
-                            painterResource(R.drawable.ic_leaderboard_trophy),
-                            contentDescription = strings.leaderboard,
-                            tint = p.tp,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
-            )
-        }
+        containerColor = Color.Transparent
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -182,6 +174,21 @@ fun FriendsScreen(
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp)
         ) {
+            InPageTopActions(
+                onBack = onBackClick,
+                onMenuClick = onMenuClick,
+                horizontalPadding = 0.dp,
+                extraActions = {
+                    IconButton(onClick = onOpenLeaderboard) {
+                        Icon(
+                            painterResource(R.drawable.ic_leaderboard_trophy),
+                            contentDescription = strings.leaderboard,
+                            tint = p.tp,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            )
             LaunchedEffect(searchQuery) {
                 searchJob?.cancel()
                 if (searchQuery.trim().length >= 2) {
@@ -260,6 +267,7 @@ fun FriendsScreen(
                             socialRepository = socialRepository,
                             isLbs = isLbs,
                             strings = strings,
+                            isDark = isDark,
                             onSent = {
                                 requestSentMessage = "${strings.friendRequestSent}: $userName"
                                 searchQuery = ""
@@ -272,8 +280,7 @@ fun FriendsScreen(
 
             if (incomingRequests.isNotEmpty()) {
                 item {
-                    Spacer(Modifier.height(4.dp))
-                    Text(strings.incomingRequests.uppercase(), color = p.ts, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                    SectionTitle(p = p, text = strings.incomingRequests, topPadding = 4.dp, bottomPadding = 8.dp)
                 }
                 items(incomingRequests) { req ->
                     IncomingRequestCard(
@@ -296,14 +303,14 @@ fun FriendsScreen(
                                 onRequestsChanged(updated.size)
                             }
                         },
-                        strings = strings
+                        strings = strings,
+                        isDark = isDark
                     )
                 }
             }
 
             item {
-                Spacer(Modifier.height(4.dp))
-                Text(strings.yourFriends.uppercase(), color = p.ts, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                SectionTitle(p = p, text = strings.yourFriends, topPadding = 4.dp, bottomPadding = 8.dp)
             }
 
             val visibleFriends = friends.filter { it.friendId != currentUserId }.distinctBy { it.friendId }
@@ -318,7 +325,8 @@ fun FriendsScreen(
                             title = strings.noFriends,
                             subtitle = strings.feedEmpty,
                             textPrimary = p.tp,
-                            textSecondary = p.ts
+                            textSecondary = p.ts,
+                            isDark = isDark
                         )
                     }
                 }
@@ -333,7 +341,9 @@ fun FriendsScreen(
                 val wc = friendsVolume[friendId]?.second ?: 0
 
             AppGlassCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenFriendProfile(friendId) },
                     p = p,
                     cornerRadius = 14.dp
                 ) {
@@ -346,20 +356,18 @@ fun FriendsScreen(
                                 model = profile.photoUri,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(48.dp).clip(CircleShape).border(2.dp, p.ac.copy(alpha = 0.3f), CircleShape)
+                                placeholder = painterResource(id = R.drawable.img_default_avatar),
+                                error = painterResource(id = R.drawable.img_default_avatar),
+                                fallback = painterResource(id = R.drawable.img_default_avatar),
+                                modifier = Modifier.size(48.dp).clip(CircleShape)
                             )
                         } else {
-                            Box(
-                                modifier = Modifier.size(48.dp).background(p.ac.copy(alpha = 0.15f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                            Text(
-                                (profile?.name ?: "?").take(1).uppercase(),
-                                color = p.ac,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
+                            Image(
+                                painter = painterResource(id = R.drawable.img_default_avatar),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(48.dp).clip(CircleShape)
                             )
-                            }
                         }
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -430,6 +438,7 @@ private fun SearchResultCard(
     socialRepository: SocialRepository,
     isLbs: Boolean,
     strings: Strings,
+    isDark: Boolean,
     onSent: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -451,15 +460,20 @@ private fun SearchResultCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(42.dp).background(p.acs, CircleShape),
+                modifier = Modifier.size(42.dp).clip(CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(userName.take(1).uppercase(), color = p.ac, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Image(
+                    painter = painterResource(id = R.drawable.img_default_avatar),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(42.dp).clip(CircleShape)
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(userName, color = p.tp, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text("#${userProfileManager.getShortId(userId)}", color = p.ts, fontSize = 11.sp, fontFamily = JetBrainsMono)
+                Text("#${userProfileManager.getShortId(userId)}", color = p.ts, fontSize = 12.sp, fontFamily = JetBrainsMono)
             }
             if (!alreadyFriend) {
                 Button(
@@ -473,15 +487,15 @@ private fun SearchResultCard(
                         }
                     },
                     enabled = !sending,
-                    modifier = Modifier.background(RedButtonGradient, RoundedCornerShape(10.dp)),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                    modifier = Modifier.background(buttonBg(isDark), RoundedCornerShape(10.dp)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     if (sending) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(color = buttonText(isDark), modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else {
-                        Text(strings.sendRequest, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(strings.sendRequest, color = buttonText(isDark), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             } else {
@@ -499,7 +513,8 @@ private fun IncomingRequestCard(
     socialRepository: SocialRepository,
     onAccepted: () -> Unit,
     onRejected: () -> Unit,
-    strings: Strings
+    strings: Strings,
+    isDark: Boolean
 ) {
     val scope = rememberCoroutineScope()
     val shortId = userProfileManager.getShortId(request.userId)
@@ -541,20 +556,18 @@ private fun IncomingRequestCard(
                     model = photoUri,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(42.dp).clip(CircleShape).border(2.dp, p.ac.copy(alpha = 0.3f), CircleShape)
+                    placeholder = painterResource(id = R.drawable.img_default_avatar),
+                    error = painterResource(id = R.drawable.img_default_avatar),
+                    fallback = painterResource(id = R.drawable.img_default_avatar),
+                    modifier = Modifier.size(42.dp).clip(CircleShape)
                 )
             } else {
-                Box(
-                    modifier = Modifier.size(42.dp).background(p.acs, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        (profile?.name ?: "?").take(1).uppercase(),
-                        color = p.ac,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.img_default_avatar),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(42.dp).clip(CircleShape)
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -562,7 +575,7 @@ private fun IncomingRequestCard(
                 if (profileName != null) {
                     Text(profileName, color = p.tp, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Spacer(Modifier.height(2.dp))
-                    Text("#$shortId", color = p.ts, fontSize = 11.sp)
+                    Text("#$shortId", color = p.ts, fontSize = 12.sp)
                 } else {
                     Text("#$shortId", color = p.tp, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
@@ -575,14 +588,14 @@ private fun IncomingRequestCard(
                             onAccepted()
                         }
                     },
-                    modifier = Modifier.background(RedButtonGradient, RoundedCornerShape(10.dp)),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                    modifier = Modifier.background(buttonBg(isDark), RoundedCornerShape(10.dp)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Check, contentDescription = null, tint = buttonText(isDark), modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(strings.accept, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(strings.accept, color = buttonText(isDark), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 OutlinedButton(
                     onClick = {

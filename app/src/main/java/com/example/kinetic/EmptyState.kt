@@ -3,7 +3,9 @@ package com.example.kinetic
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import com.example.kinetic.ui.theme.RedButtonGradient
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.example.kinetic.ui.theme.buttonBg
+import com.example.kinetic.ui.theme.buttonText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +28,8 @@ fun EmptyState(
     accent: Color? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isDark: Boolean = isSystemInDarkTheme()
 ) {
     Column(
         modifier = modifier
@@ -89,9 +92,10 @@ fun EmptyState(
                 onClick = onAction,
                 modifier = Modifier
                     .height(44.dp)
-                    .then(if (accent != null) Modifier.background(RedButtonGradient, MaterialTheme.shapes.medium) else Modifier),
+                    .then(if (accent != null) Modifier.background(buttonBg(isDark), MaterialTheme.shapes.medium) else Modifier),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (accent != null) Color.Transparent else textSecondary
+                    containerColor = if (accent != null) Color.Transparent else textSecondary,
+                    contentColor = if (accent != null) buttonText(isDark) else LocalContentColor.current
                 ),
                 shape = MaterialTheme.shapes.medium
             ) {

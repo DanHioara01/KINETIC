@@ -5,8 +5,6 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import androidx.glance.appwidget.updateAll
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Canvas as AndroidCanvas
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -20,6 +18,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -29,6 +28,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,7 +53,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsBike
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Pause
@@ -70,8 +72,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -93,7 +93,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -103,14 +106,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.theme.RecoveryRed
-import com.example.kinetic.ui.theme.RedButtonGradient
-import com.example.kinetic.ui.theme.Varien
+import com.example.kinetic.ui.theme.buttonBg
+import com.example.kinetic.ui.theme.buttonText
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.JetBrainsMono
+import com.example.kinetic.ui.theme.Varien
 import com.example.kinetic.ui.theme.LightTextPrimary
 import com.example.kinetic.ui.theme.LightTextSecondary
 import com.google.android.gms.location.LocationServices
@@ -122,6 +127,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.kinetic.ui.theme.*
 
 data class GpsPoint(val lat: Double, val lng: Double, val timestamp: Long)
 
@@ -131,7 +137,8 @@ fun GpsCardioScreen(
     isDark: Boolean,
     strings: Strings,
     userId: String,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onMenuClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -153,6 +160,18 @@ fun GpsCardioScreen(
     var showGpsDisabledDialog by remember { mutableStateOf(false) }
     var showLocationDeniedDialog by remember { mutableStateOf(false) }
     var pendingStartAfterPermission by remember { mutableStateOf(false) }
+
+    // ── Puls din ceas (Health Connect) ──
+    val healthAvailable = remember { HeartRateHealth.isAvailable(context) }
+    val heartPermission = remember { HeartRateHealth.permission() }
+    val heartContract = remember { HeartRateHealth.permissionContract() }
+    var heartRateGranted by remember { mutableStateOf(false) }
+    var heartRateSamples by remember { mutableStateOf<List<Pair<Long, Int>>>(emptyList()) }
+    val heartPermissionLauncher = if (heartContract != null) {
+        rememberLauncherForActivityResult(contract = heartContract) { result ->
+            heartRateGranted = heartPermission != null && heartPermission in result
+        }
+    } else null
 
     val locationManager = remember {
         context.getSystemService(LocationManager::class.java)
@@ -195,6 +214,7 @@ fun GpsCardioScreen(
     // ── Tracking is delegated to GpsTrackingService (foreground service + notification),
     // so the session keeps running reliably when the app is in the background.
     fun startTrackingService() {
+        heartRateSamples = emptyList()
         try {
             val intent = Intent(context, GpsTrackingService::class.java).apply {
                 action = GpsTrackingService.ACTION_START
@@ -355,6 +375,38 @@ fun GpsCardioScreen(
         }
     }
 
+    // Verifică permisiunea Health Connect pentru puls.
+    LaunchedEffect(healthAvailable, heartPermission) {
+        heartRateGranted = if (healthAvailable && heartPermission != null) {
+            withContext(Dispatchers.IO) {
+                HeartRateHealth.hasPermission(context, heartPermission)
+            }
+        } else false
+    }
+
+    // Citește pulsul din ceas la fiecare 5s cât timp sesiunea e activă sau pe pauză.
+    LaunchedEffect(heartRateGranted, gpsState.isTracking, gpsState.isPaused) {
+        if (!heartRateGranted) return@LaunchedEffect
+        if (!gpsState.isTracking && !gpsState.isPaused && gpsState.routePoints.isEmpty()) {
+            heartRateSamples = emptyList()
+            return@LaunchedEffect
+        }
+        while (true) {
+            val startMs = gpsState.routePoints.firstOrNull()?.timestamp
+                ?: (System.currentTimeMillis() - gpsState.elapsedTime - 60_000L)
+            val samples = withContext(Dispatchers.IO) {
+                HeartRateHealth.readSamples(
+                    context = context,
+                    startMs = startMs,
+                    endMs = System.currentTimeMillis()
+                )
+            }
+            if (samples.isNotEmpty()) heartRateSamples = samples
+            if (!gpsState.isTracking && !gpsState.isPaused) break
+            delay(5_000)
+        }
+    }
+
     fun formatDuration(ms: Long): String {
         val totalSeconds = ms / 1000
         val hours = totalSeconds / 3600
@@ -371,6 +423,11 @@ fun GpsCardioScreen(
         val seconds = ((paceMinPerKm - minutes) * 60).toInt()
         return String.format(Locale.US, "%d:%02d /km", minutes, seconds)
     }
+
+    fun averageSpeedKmh(): Double =
+        if (gpsState.elapsedTime > 0) {
+            gpsState.totalDistance / (gpsState.elapsedTime / 3_600_000.0)
+        } else 0.0
 
     fun estimateCalories(distanceKm: Double, type: String): Double {
         val calPerKm = when (type) {
@@ -416,7 +473,7 @@ fun GpsCardioScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF161616))
+                    .background(DarkCard)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
@@ -428,7 +485,7 @@ fun GpsCardioScreen(
                         fontSize = 16.sp,
                         fontFamily = JetBrainsMono
                     )
-                    Text("km/h", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
+                    Text("km/h", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -438,7 +495,7 @@ fun GpsCardioScreen(
                         fontSize = 16.sp,
                         fontFamily = JetBrainsMono
                     )
-                    Text(strings.distance, color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
+                    Text(strings.distance, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -448,7 +505,7 @@ fun GpsCardioScreen(
                         fontSize = 16.sp,
                         fontFamily = JetBrainsMono
                     )
-                    Text(strings.duration, color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
+                    Text(strings.duration, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
                 }
             }
         }
@@ -472,11 +529,11 @@ fun GpsCardioScreen(
                             context.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                         } catch (_: Exception) {}
                     },
-                    modifier = Modifier.background(RedButtonGradient, RoundedCornerShape(10.dp)),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                    modifier = Modifier.background(buttonBg(isDark), RoundedCornerShape(10.dp)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text(strings.openSettings, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(strings.openSettings, color = buttonText(isDark), fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -506,11 +563,11 @@ fun GpsCardioScreen(
                             context.startActivity(intent)
                         } catch (_: Exception) {}
                     },
-                    modifier = Modifier.background(RedButtonGradient, RoundedCornerShape(10.dp)),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                    modifier = Modifier.background(buttonBg(isDark), RoundedCornerShape(10.dp)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text(strings.openSettings, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(strings.openSettings, color = buttonText(isDark), fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -585,11 +642,11 @@ fun GpsCardioScreen(
                             showSaveDialog = false
                         }
                     },
-                    modifier = Modifier.background(RedButtonGradient, RoundedCornerShape(10.dp)),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                    modifier = Modifier.background(buttonBg(isDark), RoundedCornerShape(10.dp)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text(strings.save, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(strings.save, color = buttonText(isDark), fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -601,29 +658,39 @@ fun GpsCardioScreen(
     }
 
     Scaffold(
-        containerColor = surfaceBg,
-        topBar = {
-            KineticAppBar(
-                onBack = {
-                    if (selectedRoute != null) {
-                        selectedRoute = null
-                    } else if (gpsState.isTracking || gpsState.isPaused) cancelTrackingService() else onBack()
-                },
-                title = {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "KINETIC",
-                            fontFamily = Varien,
-                            fontSize = 26.sp,
-                            letterSpacing = 6.sp,
-                            color = textPrimary
-                        )
+        containerColor = Color.Transparent
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 96.dp)
+            ) {
+                InPageTopActions(
+                    onBack = {
+                        if (selectedRoute != null) {
+                            selectedRoute = null
+                        } else if (gpsState.isTracking || gpsState.isPaused) cancelTrackingService() else onBack()
+                    },
+                    onMenuClick = onMenuClick,
+                    horizontalPadding = 16.dp,
+                    extraActions = {
+                        if (selectedRoute == null && !gpsState.isTracking) {
+                            IconButton(onClick = { showSavedRoutes = !showSavedRoutes }) {
+                                Icon(
+                                    painterResource(R.drawable.ic_route_map),
+                                    contentDescription = strings.savedRoutes,
+                                    tint = p.tp,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
                         if (gpsState.isTracking) {
-                            Spacer(Modifier.width(8.dp))
                             val pulseAlpha by rememberInfiniteTransition(label = "pulse").animateFloat(
                                 initialValue = 1f,
                                 targetValue = 0.3f,
@@ -635,37 +702,13 @@ fun GpsCardioScreen(
                             )
                             Box(
                                 modifier = Modifier
+                                    .padding(horizontal = 8.dp)
                                     .size(10.dp)
                                     .background(RecoveryRed.copy(alpha = pulseAlpha), CircleShape)
                             )
                         }
                     }
-                    }
-                },
-                actions = {
-                    if (selectedRoute == null && !gpsState.isTracking) {
-                        IconButton(onClick = { showSavedRoutes = !showSavedRoutes }) {
-                            Icon(
-                                painterResource(R.drawable.ic_route_map),
-                                contentDescription = strings.savedRoutes,
-                                tint = p.tp,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
-                    }
-                }
-            )
-        }
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-            ) {
+                )
                 if (selectedRoute != null) {
                         RouteDetailContent(
                             route = selectedRoute!!,
@@ -683,6 +726,7 @@ fun GpsCardioScreen(
                             cardBg = cardBg,
                             textPrimary = textPrimary,
                             textSecondary = textSecondary,
+                            isDark = isDark,
                             strings = strings,
                             onRouteClick = { route -> selectedRoute = route },
                             onDelete = { route ->
@@ -706,32 +750,62 @@ fun GpsCardioScreen(
                                     .padding(horizontal = 16.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                val activities = remember { listOf("running" to Icons.Default.DirectionsRun, "cycling" to Icons.Default.DirectionsBike, "walking" to Icons.Default.DirectionsWalk) }
-                                activities.forEach { (type, icon) ->
-                                    val isActive = gpsState.activityType == type
-                                    FilterChip(
-                                        selected = isActive,
-                                        onClick = { if (!gpsState.isTracking) gpsState.activityType = type },
-                                        label = { Text(when(type) { "running" -> strings.running; "cycling" -> strings.cycling; "walking" -> strings.walking; else -> strings.cardio }, fontSize = 12.sp) },
-                                        leadingIcon = {
-                                            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = accent.copy(alpha = 0.15f),
-                                            selectedLabelColor = accent,
-                                            selectedLeadingIconColor = accent
-                                        ),
-                                        shape = RoundedCornerShape(20.dp)
+                                val activities = remember {
+                                    listOf(
+                                        Triple("running", Icons.Default.DirectionsRun, strings.running),
+                                        Triple("cycling", Icons.Default.DirectionsBike, strings.cycling),
+                                        Triple("walking", Icons.Default.DirectionsWalk, strings.walking)
                                     )
+                                }
+                                activities.forEach { (type, icon, label) ->
+                                    val isActive = gpsState.activityType == type
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(if (isActive) accent.copy(alpha = 0.14f) else cardBg)
+                                            .border(
+                                                1.dp,
+                                                if (isActive) accent else textSecondary.copy(alpha = 0.18f),
+                                                RoundedCornerShape(14.dp)
+                                            )
+                                            .clickable(enabled = !gpsState.isTracking) {
+                                                gpsState.activityType = type
+                                            }
+                                            .padding(vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Icon(
+                                            icon,
+                                            contentDescription = null,
+                                            tint = if (isActive) accent else textSecondary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            label,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isActive) accent else textSecondary,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
 
                         val mapCornerRadius = 12.dp
+                        // La Start Tracking harta crește (200 -> 250dp); spațiul vine de la
+                        // chip-urile de activitate care se strâng odată cu pornirea sesiunii.
+                        val mapHeight by animateDpAsState(
+                            targetValue = if (gpsState.isTracking) 250.dp else 200.dp,
+                            animationSpec = tween(300),
+                            label = "mapHeight"
+                        )
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(200.dp)
+                                .height(mapHeight)
                                 .padding(horizontal = 16.dp),
                             shape = RoundedCornerShape(mapCornerRadius),
                             colors = CardDefaults.cardColors(containerColor = cardBg)
@@ -789,6 +863,59 @@ fun GpsCardioScreen(
                             }
                         }
 
+                        Spacer(Modifier.height(10.dp))
+
+                        Text(
+                            strings.metricsLabel.uppercase(),
+                            fontSize = 11.sp,
+                            letterSpacing = 2.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textSecondary,
+                            modifier = Modifier.padding(horizontal = 18.dp)
+                        )
+                        Spacer(Modifier.height(6.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            MetricTile(
+                                modifier = Modifier.weight(1f),
+                                iconPainter = painterResource(R.drawable.ic_distance),
+                                value = String.format(Locale.US, "%.2f", gpsState.totalDistance),
+                                unit = "km",
+                                label = strings.distance,
+                                iconColor = accent,
+                                cardBg = cardBg,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary
+                            )
+                            MetricTile(
+                                modifier = Modifier.weight(1f),
+                                icon = Icons.Default.Timer,
+                                value = formatDuration(gpsState.elapsedTime),
+                                unit = "",
+                                label = strings.duration,
+                                iconColor = ActionBlue,
+                                cardBg = cardBg,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary
+                            )
+                            MetricTile(
+                                modifier = Modifier.weight(1f),
+                                icon = Icons.Default.Speed,
+                                value = String.format(Locale.US, "%.1f", averageSpeedKmh()),
+                                unit = "km/h",
+                                label = strings.avgSpeed,
+                                iconColor = ActionGreen,
+                                cardBg = cardBg,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary
+                            )
+                        }
+
                         Spacer(Modifier.height(8.dp))
 
                         Row(
@@ -797,101 +924,56 @@ fun GpsCardioScreen(
                                 .padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            StatCard(
-                                modifier = Modifier.weight(1f),
-                                iconPainter = painterResource(R.drawable.ic_distance),
-                                value = String.format(Locale.US, "%.2f", gpsState.totalDistance),
-                                unit = "km",
-                                label = strings.distance,
-                                cardBg = cardBg,
-                                accent = accent,
-                                textPrimary = textPrimary,
-                                textSecondary = textSecondary,
-                                iconBgColor = Color.White,
-                                isPrimary = true
-                            )
-                            StatCard(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Default.Timer,
-                                value = formatDuration(gpsState.elapsedTime),
-                                unit = "",
-                                label = strings.duration,
-                                cardBg = cardBg,
-                                accent = accent,
-                                textPrimary = textPrimary,
-                                textSecondary = textSecondary,
-                                iconBgColor = Color.White,
-                                isPrimary = true
-                            )
-                        }
-
-                        Spacer(Modifier.height(6.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            StatCard(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Default.Speed,
-                                value = String.format(Locale.US, "%.1f", gpsState.currentSpeed),
-                                unit = "km/h",
-                                label = strings.speed,
-                                cardBg = cardBg,
-                                accent = accent,
-                                textPrimary = textPrimary,
-                                textSecondary = textSecondary,
-                                iconBgColor = Color(0xFF3B8ADE)
-                            )
-                            StatCard(
+                            MetricTile(
                                 modifier = Modifier.weight(1f),
                                 icon = Icons.AutoMirrored.Filled.TrendingUp,
-                                value = formatPace(gpsState.currentSpeed),
+                                value = formatPace(averageSpeedKmh()),
                                 unit = "",
-                                label = strings.pace,
+                                label = strings.avgPace,
+                                iconColor = RecoveryOrange,
                                 cardBg = cardBg,
-                                accent = accent,
                                 textPrimary = textPrimary,
-                                textSecondary = textSecondary,
-                                iconBgColor = Color(0xFF8BC34A)
+                                textSecondary = textSecondary
                             )
-                        }
-
-                        Spacer(Modifier.height(6.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            StatCard(
+                            MetricTile(
                                 modifier = Modifier.weight(1f),
                                 icon = Icons.Default.LocalFireDepartment,
                                 value = String.format(Locale.US, "%.0f", estimateCalories(gpsState.totalDistance, gpsState.activityType)),
                                 unit = "kcal",
                                 label = strings.caloriesBurned,
+                                iconColor = WarningAmberDeep,
                                 cardBg = cardBg,
-                                accent = accent,
                                 textPrimary = textPrimary,
-                                textSecondary = textSecondary,
-                                iconBgColor = Color(0xFFFF9800)
+                                textSecondary = textSecondary
                             )
-                            StatCard(
+                            MetricTile(
                                 modifier = Modifier.weight(1f),
                                 iconPainter = painterResource(R.drawable.ic_footstep),
                                 value = gpsState.estimatedSteps.toString(),
                                 unit = "",
                                 label = strings.steps,
+                                iconColor = accent,
                                 cardBg = cardBg,
-                                accent = accent,
                                 textPrimary = textPrimary,
-                                textSecondary = textSecondary,
-                                iconBgColor = Color(0xFFFFC107)
+                                textSecondary = textSecondary
                             )
                         }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        PulseCard(
+                            healthAvailable = healthAvailable,
+                            granted = heartRateGranted,
+                            samples = heartRateSamples,
+                            onConnect = {
+                                heartPermissionLauncher?.launch(setOfNotNull(heartPermission))
+                            },
+                            cardBg = cardBg,
+                            accent = accent,
+                            textPrimary = textPrimary,
+                            textSecondary = textSecondary,
+                            strings = strings
+                        )
 
                         Spacer(Modifier.height(12.dp))
 
@@ -910,7 +992,7 @@ fun GpsCardioScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(56.dp)
-                                            .background(Color(0xFF2196F3), CircleShape)
+                                            .background(InfoBlue, CircleShape)
                                             .clickable {
                                                 val activity = context as? MainActivity
                                                 activity?.enterPipMode()
@@ -925,7 +1007,7 @@ fun GpsCardioScreen(
                                         )
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(strings.float, color = Color(0xFF2196F3), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(strings.float, color = InfoBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Column(
                                     modifier = Modifier.weight(1f),
@@ -934,14 +1016,14 @@ fun GpsCardioScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(56.dp)
-                                            .background(Color(0xFF616161), CircleShape)
+                                            .background(ActionGray, CircleShape)
                                             .clickable { cancelTrackingService() },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(Icons.Default.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(strings.cancel, color = Color(0xFF9E9E9E), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(strings.cancel, color = ActionGrayLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Column(
                                     modifier = Modifier.weight(1f),
@@ -950,14 +1032,14 @@ fun GpsCardioScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(56.dp)
-                                            .background(Color(0xFFFFC107), CircleShape)
+                                            .background(WarningAmberDeep, CircleShape)
                                             .clickable { pauseTrackingService() },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(Icons.Default.Pause, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(strings.pauseTracking, color = Color(0xFFFFC107), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(strings.pauseTracking, color = WarningAmberDeep, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             } else if (gpsState.isPaused) {
                                 // Floating Window (PiP) Button
@@ -968,7 +1050,7 @@ fun GpsCardioScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(56.dp)
-                                            .background(Color(0xFF2196F3), CircleShape)
+                                            .background(InfoBlue, CircleShape)
                                             .clickable {
                                                 val activity = context as? MainActivity
                                                 activity?.enterPipMode()
@@ -983,7 +1065,7 @@ fun GpsCardioScreen(
                                         )
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(strings.float, color = Color(0xFF2196F3), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(strings.float, color = InfoBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Column(
                                     modifier = Modifier.weight(1f),
@@ -992,14 +1074,14 @@ fun GpsCardioScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(56.dp)
-                                            .background(Color(0xFF616161), CircleShape)
+                                            .background(ActionGray, CircleShape)
                                             .clickable { cancelTrackingService() },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(Icons.Default.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(strings.cancel, color = Color(0xFF9E9E9E), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(strings.cancel, color = ActionGrayLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Column(
                                     modifier = Modifier.weight(1f),
@@ -1008,14 +1090,14 @@ fun GpsCardioScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(56.dp)
-                                            .background(Color(0xFFFFC107), CircleShape)
+                                            .background(WarningAmberDeep, CircleShape)
                                             .clickable { tryResumeTracking() },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(strings.resumeTracking, color = Color(0xFFFFC107), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(strings.resumeTracking, color = WarningAmberDeep, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Column(
                                     modifier = Modifier.weight(1f),
@@ -1024,11 +1106,11 @@ fun GpsCardioScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(56.dp)
-                                            .background(RedButtonGradient, CircleShape)
+                                            .background(buttonBg(isDark), CircleShape)
                                             .clickable { showSaveDialog = true },
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Default.Save, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                                        Icon(Icons.Default.Save, contentDescription = null, tint = buttonText(isDark), modifier = Modifier.size(28.dp))
                                     }
                                     Spacer(Modifier.height(6.dp))
                                     Text(strings.save, color = RecoveryRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -1036,16 +1118,16 @@ fun GpsCardioScreen(
                             } else {
                                 Button(
                                     onClick = { tryStartTracking() },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                                     shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(52.dp)
-                                        .background(RedButtonGradient, RoundedCornerShape(16.dp))
+                                        .background(buttonBg(isDark), RoundedCornerShape(16.dp))
                                 ) {
-                                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = buttonText(isDark), modifier = Modifier.size(24.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text(strings.startTracking, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    Text(strings.startTracking, color = buttonText(isDark), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 }
                             }
                         }
@@ -1055,6 +1137,37 @@ fun GpsCardioScreen(
                 }
             }
     }
+}
+
+// ---------- Harta cardio cu Mapbox GL JS (WebView local) ----------
+// RouteCanvas pastreaza semnatura veche osmdroid, deci call-site-urile raman neschimbate.
+// Payload-ul ajunge in assets/mapbox/map.html prin window.kineticUpdate(...).
+// ?dark=1 comuta stilul intre dark-v11 si streets-v12.
+// Pagina e servita prin WebViewAssetLoader peste https://appassets.androidplatform.net
+// (origin https real -> blob Worker + CORS + dynamic import functioneaza; file:// nu).
+
+private fun buildMapPayload(
+    points: List<GpsPoint>,
+    lastLocation: Location?,
+    bearing: Float,
+    isTracking: Boolean,
+    force: Boolean
+): String {
+    val pts = org.json.JSONArray()
+    points.forEach { p -> pts.put(org.json.JSONArray().put(p.lat).put(p.lng)) }
+    val obj = org.json.JSONObject()
+    obj.put("points", pts)
+    if (lastLocation != null) {
+        obj.put("lat", lastLocation.latitude)
+        obj.put("lng", lastLocation.longitude)
+    } else {
+        obj.put("lat", org.json.JSONObject.NULL)
+        obj.put("lng", org.json.JSONObject.NULL)
+    }
+    obj.put("bearing", bearing.toDouble())
+    obj.put("isTracking", isTracking)
+    obj.put("force", force)
+    return obj.toString()
 }
 
 @Composable
@@ -1067,168 +1180,363 @@ private fun RouteCanvas(
     isDark: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val mapViewRef = remember { mutableStateOf<org.osmdroid.views.MapView?>(null) }
+    val pageReady = remember { mutableStateOf(false) }
+    val pendingJs = remember { mutableStateOf<String?>(null) }
+    val lastPushed = remember { mutableStateOf<String?>(null) }
+    val payload = remember(points, lastLocation, bearing, isTracking, forceCenterOnLocation) {
+        buildMapPayload(points, lastLocation, bearing, isTracking, forceCenterOnLocation)
+    }
+    // ref accesibil din webViewClient (creat o singură dată în factory)
+    val latestPayload = remember { mutableStateOf(payload) }
+    latestPayload.value = payload
 
     AndroidView(
         factory = { ctx ->
-            org.osmdroid.config.Configuration.getInstance().load(
-                ctx,
-                ctx.getSharedPreferences("osmdroid", android.content.Context.MODE_PRIVATE)
-            )
-            org.osmdroid.config.Configuration.getInstance().userAgentValue = "Kinetic/3.7 (Android gym tracker; dan.hioara@gmail.com)"
+            pageReady.value = false
+            val assetLoader = androidx.webkit.WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", androidx.webkit.WebViewAssetLoader.AssetsPathHandler(ctx))
+                .build()
+            if (com.example.kinetic.BuildConfig.DEBUG) {
+                android.webkit.WebView.setWebContentsDebuggingEnabled(true)
+            }
+            android.webkit.WebView(ctx).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = true
+                setBackgroundColor(android.graphics.Color.rgb(220, 220, 220))
+                webChromeClient = object : android.webkit.WebChromeClient() {
+                    override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage?): Boolean {
+                        consoleMessage?.let {
+                            android.util.Log.d(
+                                "MapWebView",
+                                "JS ${it.messageLevel()} ${it.message()} (${it.sourceId()}:${it.lineNumber()})"
+                            )
+                        }
+                        return true
+                    }
+                }
+                webViewClient = object : android.webkit.WebViewClient() {
+                    override fun shouldInterceptRequest(
+                        view: android.webkit.WebView?,
+                        request: android.webkit.WebResourceRequest?
+                    ): android.webkit.WebResourceResponse? {
+                        val url = request?.url ?: return null
+                        return assetLoader.shouldInterceptRequest(url)
+                    }
 
-            org.osmdroid.views.MapView(ctx).apply {
-                setMultiTouchControls(true)
-                setBuiltInZoomControls(false)
-                minZoomLevel = 3.0
-                maxZoomLevel = 20.0
-                setTileSource(org.osmdroid.tileprovider.tilesource.TileSourceFactory.MAPNIK)
+                    override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
+                        android.util.Log.i("MapWebView", "pageFinished: $url")
+                        pageReady.value = true
+                        // re-împinge payloadul curent la fiecare load (pagina se poate
+                        // reîncărca o dată singură — guard anti-0px — și atunci harta
+                        // pornește goală fără retrimitea rutelor)
+                        pendingJs.value?.let { view?.evaluateJavascript(it, null) }
+                        pendingJs.value = null
+                        view?.evaluateJavascript(
+                            "window.kineticUpdate&&window.kineticUpdate(${latestPayload.value});", null
+                        )
+                    }
 
-                val defaultGeoPoint = org.osmdroid.util.GeoPoint(44.4268, 26.1025)
-                controller.setZoom(15.0)
-                controller.setCenter(defaultGeoPoint)
-
-                mapViewRef.value = this
+                    override fun onReceivedError(
+                        view: android.webkit.WebView?,
+                        request: android.webkit.WebResourceRequest?,
+                        error: android.webkit.WebResourceError?
+                    ) {
+                        android.util.Log.e(
+                            "MapWebView",
+                            "loadError ${error?.errorCode} '${error?.description}' url=${request?.url}"
+                        )
+                    }
+                }
+                // Încărcăm pagina DOUP după ce WebView-ul are dimensiune reală.
+                // Primul layout din Compose AndroidView e adesea 0px; dacă mapbox
+                // construiește harta atunci, cere 0 tile și nu se mai pornște.
+                val mapUrl = "https://appassets.androidplatform.net/assets/mapbox/map.html" +
+                    if (isDark) "?dark=1" else ""
+                var loadStarted = false
+                addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                    if (!loadStarted && v.width > 0 && v.height > 0) {
+                        loadStarted = true
+                        loadUrl(mapUrl)
+                    }
+                }
+                // safety: dacă layout-ul vine târziu, încărcăm oricum după 400ms
+                postDelayed({ if (!loadStarted) { loadStarted = true; loadUrl(mapUrl) } }, 400)
             }
         },
-        update = { mapView ->
-            mapView.overlays.clear()
-            val currentPoint = lastLocation?.let { org.osmdroid.util.GeoPoint(it.latitude, it.longitude) }
-
-            if (forceCenterOnLocation && currentPoint != null) {
-                if (points.size >= 2) {
-                    val geoPoints = points.map { org.osmdroid.util.GeoPoint(it.lat, it.lng) }
-
-                    val routeShadow = org.osmdroid.views.overlay.Polyline().apply {
-                        outlinePaint.color = android.graphics.Color.argb(95, 20, 20, 20)
-                        outlinePaint.strokeWidth = 15f
-                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
-                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
-                        setPoints(geoPoints)
-                    }
-                    mapView.overlays.add(routeShadow)
-
-                    val routeLine = org.osmdroid.views.overlay.Polyline().apply {
-                        outlinePaint.color = android.graphics.Color.rgb(255, 45, 45)
-                        outlinePaint.strokeWidth = 8f
-                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
-                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
-                        setPoints(geoPoints)
-                    }
-                    mapView.overlays.add(routeLine)
-                }
-
-                if (isTracking) {
-                    val marker = org.osmdroid.views.overlay.Marker(mapView)
-                    marker.position = currentPoint
-                    marker.setAnchor(org.osmdroid.views.overlay.Marker.ANCHOR_CENTER, org.osmdroid.views.overlay.Marker.ANCHOR_CENTER)
-                    val arrowBmp = createArrowBitmap(android.graphics.Color.rgb(255, 45, 45), 28)
-                    marker.icon = android.graphics.drawable.BitmapDrawable(mapView.context.resources, arrowBmp)
-                    marker.setRotation(bearing)
-                    mapView.overlays.add(marker)
-                }
-
-                mapView.controller.setZoom(17.0)
-                mapView.controller.setCenter(currentPoint)
-            } else if (points.size >= 2) {
-                val geoPoints = points.map { org.osmdroid.util.GeoPoint(it.lat, it.lng) }
-
-                val routeShadow = org.osmdroid.views.overlay.Polyline().apply {
-                    outlinePaint.color = android.graphics.Color.argb(95, 20, 20, 20)
-                    outlinePaint.strokeWidth = 15f
-                    outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
-                    outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
-                    setPoints(geoPoints)
-                }
-                mapView.overlays.add(routeShadow)
-
-                val routeLine = org.osmdroid.views.overlay.Polyline().apply {
-                    outlinePaint.color = android.graphics.Color.rgb(255, 45, 45)
-                    outlinePaint.strokeWidth = 8f
-                    outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
-                    outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
-                    setPoints(geoPoints)
-                }
-                mapView.overlays.add(routeLine)
-
-                val ctx = mapView.context
-                if (!isTracking) {
-                    val startMarker = org.osmdroid.views.overlay.Marker(mapView)
-                    startMarker.position = geoPoints.first()
-                    startMarker.setAnchor(org.osmdroid.views.overlay.Marker.ANCHOR_CENTER, org.osmdroid.views.overlay.Marker.ANCHOR_CENTER)
-                    startMarker.icon = android.graphics.drawable.BitmapDrawable(ctx.resources, createCircleBitmap(android.graphics.Color.rgb(76, 175, 80), 16))
-                    mapView.overlays.add(startMarker)
-                }
-
-                if (!isTracking) {
-                    val endMarker = org.osmdroid.views.overlay.Marker(mapView)
-                    endMarker.position = geoPoints.last()
-                    endMarker.setAnchor(org.osmdroid.views.overlay.Marker.ANCHOR_CENTER, org.osmdroid.views.overlay.Marker.ANCHOR_CENTER)
-                    endMarker.icon = android.graphics.drawable.BitmapDrawable(ctx.resources, createCircleBitmap(android.graphics.Color.rgb(255, 45, 45), 16))
-                    mapView.overlays.add(endMarker)
-                }
-
-                if (isTracking && currentPoint != null) {
-                    mapView.controller.setZoom(17.0)
-                    mapView.controller.animateTo(currentPoint)
-                } else {
-                    val bbox = org.osmdroid.util.BoundingBox.fromGeoPoints(geoPoints)
-                    val center = bbox.center
-                    mapView.controller.setCenter(center)
-                    mapView.post {
-                        mapView.zoomToBoundingBox(bbox.increaseByScale(2.0f), true)
-                    }
-                }
-            } else if (points.size == 1) {
-                val geoPoint = org.osmdroid.util.GeoPoint(points[0].lat, points[0].lng)
-                mapView.controller.setZoom(16.0)
-                if (isTracking) {
-                    mapView.controller.animateTo(currentPoint ?: geoPoint)
-                } else {
-                    mapView.controller.setCenter(geoPoint)
-                    val ctx = mapView.context
-                    val marker = org.osmdroid.views.overlay.Marker(mapView)
-                    marker.position = geoPoint
-                    marker.setAnchor(org.osmdroid.views.overlay.Marker.ANCHOR_CENTER, org.osmdroid.views.overlay.Marker.ANCHOR_CENTER)
-                    marker.icon = android.graphics.drawable.BitmapDrawable(ctx.resources, createCircleBitmap(android.graphics.Color.rgb(255, 45, 45), 16))
-                    mapView.overlays.add(marker)
-                }
-            } else if (currentPoint != null) {
-                mapView.controller.setZoom(16.0)
-                if (isTracking) {
-                    mapView.controller.animateTo(currentPoint)
-                } else {
-                    mapView.controller.setCenter(currentPoint)
-                }
+        update = { webView ->
+            if (payload != lastPushed.value) {
+                lastPushed.value = payload
+                val js = "window.kineticUpdate&&window.kineticUpdate($payload);"
+                if (pageReady.value) webView.evaluateJavascript(js, null) else pendingJs.value = js
             }
-
-            currentPoint?.let { point ->
-                val marker = org.osmdroid.views.overlay.Marker(mapView)
-                marker.position = point
-                marker.setAnchor(org.osmdroid.views.overlay.Marker.ANCHOR_CENTER, org.osmdroid.views.overlay.Marker.ANCHOR_CENTER)
-                if (isTracking) {
-                    val arrowBmp = createArrowBitmap(android.graphics.Color.rgb(255, 45, 45), 28)
-                    marker.icon = android.graphics.drawable.BitmapDrawable(mapView.context.resources, arrowBmp)
-                    marker.setRotation(bearing)
-                } else if (points.isNotEmpty()) {
-                    marker.icon = android.graphics.drawable.BitmapDrawable(
-                        mapView.context.resources,
-                        createCircleBitmap(android.graphics.Color.rgb(255, 45, 45), 16)
-                    )
-                }
-                if (isTracking || points.isNotEmpty()) {
-                    mapView.overlays.add(marker)
-                }
-            }
-
-            val scaleBar = org.osmdroid.views.overlay.ScaleBarOverlay(mapView)
-            scaleBar.setScaleBarOffset(16, 16)
-            mapView.overlays.add(scaleBar)
-            mapView.invalidate()
+        },
+        onRelease = { webView ->
+            webView.stopLoading()
+            webView.destroy()
         },
         modifier = modifier
     )
+}
+
+@Composable
+private fun MetricTile(
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    iconPainter: Painter? = null,
+    value: String,
+    unit: String,
+    label: String,
+    iconColor: Color,
+    cardBg: Color,
+    textPrimary: Color,
+    textSecondary: Color
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBg)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (iconPainter != null) {
+                Icon(
+                    iconPainter,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            } else if (icon != null) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    value,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Black,
+                    color = textPrimary,
+                    fontFamily = JetBrainsMono,
+                    maxLines = 1
+                )
+                if (unit.isNotEmpty()) {
+                    Spacer(Modifier.width(2.dp))
+                    Text(unit, fontSize = 9.sp, color = textSecondary)
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                label,
+                fontSize = 9.sp,
+                color = textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun PulseCard(
+    healthAvailable: Boolean,
+    granted: Boolean,
+    samples: List<Pair<Long, Int>>,
+    onConnect: () -> Unit,
+    cardBg: Color,
+    accent: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    strings: Strings
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBg)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .background(RecoveryRed.copy(alpha = 0.14f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Favorite,
+                        contentDescription = null,
+                        tint = RecoveryRed,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    strings.pulse.uppercase(),
+                    fontSize = 12.sp,
+                    letterSpacing = 2.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textPrimary
+                )
+                Spacer(Modifier.weight(1f))
+                if (samples.isNotEmpty()) {
+                    Text("bpm", fontSize = 10.sp, color = textSecondary, fontFamily = JetBrainsMono)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+
+            when {
+                !healthAvailable -> {
+                    Text(
+                        strings.connectWatchHint,
+                        fontSize = 12.sp,
+                        color = textSecondary,
+                        lineHeight = 17.sp
+                    )
+                }
+                !granted -> {
+                    Text(
+                        strings.connectWatchHint,
+                        fontSize = 12.sp,
+                        color = textSecondary,
+                        lineHeight = 17.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = onConnect,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = RecoveryRed,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Favorite,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(strings.connectWatch, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
+                }
+                samples.isEmpty() -> {
+                    Text(strings.noHeartRateData, fontSize = 12.sp, color = textSecondary)
+                }
+                else -> {
+                    val current = samples.last().second
+                    val min = samples.minOf { it.second }
+                    val max = samples.maxOf { it.second }
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            "$current",
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.Black,
+                            color = textPrimary,
+                            fontFamily = JetBrainsMono
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "bpm",
+                            fontSize = 11.sp,
+                            color = textSecondary,
+                            modifier = Modifier.padding(bottom = 5.dp)
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                "${strings.heartRateMin} $min",
+                                fontSize = 11.sp,
+                                color = textSecondary,
+                                fontFamily = JetBrainsMono
+                            )
+                            Text(
+                                "${strings.heartRateMax} $max",
+                                fontSize = 11.sp,
+                                color = textSecondary,
+                                fontFamily = JetBrainsMono
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    PulseChart(
+                        samples = samples,
+                        lineColor = RecoveryRed,
+                        fillColor = RecoveryRed.copy(alpha = 0.22f),
+                        gridColor = textSecondary.copy(alpha = 0.18f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(84.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PulseChart(
+    samples: List<Pair<Long, Int>>,
+    lineColor: Color,
+    fillColor: Color,
+    gridColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        if (samples.size < 2) return@Canvas
+        for (i in 1..3) {
+            val y = size.height * i / 4f
+            drawLine(
+                color = gridColor,
+                start = Offset(0f, y),
+                end = Offset(size.width, y),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+        val minV = samples.minOf { it.second }.toFloat()
+        val maxV = samples.maxOf { it.second }.toFloat()
+        val range = (maxV - minV).coerceAtLeast(4f)
+        val stepX = size.width / (samples.size - 1)
+        val topPad = size.height * 0.12f
+        val usable = size.height - topPad * 2
+        val path = Path()
+        val fill = Path()
+        samples.forEachIndexed { index, sample ->
+            val x = index * stepX
+            val y = size.height - topPad - ((sample.second - minV) / range) * usable
+            if (index == 0) {
+                path.moveTo(x, y)
+                fill.moveTo(x, size.height)
+                fill.lineTo(x, y)
+            } else {
+                path.lineTo(x, y)
+                fill.lineTo(x, y)
+            }
+        }
+        fill.lineTo(size.width, size.height)
+        fill.close()
+        drawPath(fill, brush = Brush.verticalGradient(listOf(fillColor, Color.Transparent)))
+        drawPath(
+            path,
+            color = lineColor,
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
 }
 
 @Composable
@@ -1250,7 +1558,7 @@ private fun StatCard(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = if (isPrimary) Color(0xFF0D0D0D) else cardBg)
+        colors = CardDefaults.cardColors(containerColor = if (isPrimary) DarkCard else cardBg)
     ) {
         Row(
             modifier = Modifier
@@ -1345,7 +1653,7 @@ private fun RouteDetailContent(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(8.dp),
             colors = CardDefaults.cardColors(containerColor = cardBg)
         ) {
             Box(modifier = Modifier.height(300.dp).fillMaxWidth()) {
@@ -1510,6 +1818,7 @@ private fun SavedRoutesSection(
     cardBg: Color,
     textPrimary: Color,
     textSecondary: Color,
+    isDark: Boolean,
     strings: Strings,
     onRouteClick: (CardioRouteEntity) -> Unit,
     onDelete: (CardioRouteEntity) -> Unit
@@ -1580,14 +1889,14 @@ private fun SavedRoutesSection(
                             Text(route.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = textPrimary)
                             Spacer(Modifier.height(2.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("${String.format(Locale.US, "%.2f", route.distanceKm)} km", fontSize = 11.sp, color = textSecondary, fontFamily = JetBrainsMono)
-                                Text(formatDurationShort(route.durationMs), fontSize = 11.sp, color = textSecondary, fontFamily = JetBrainsMono)
-                                Text("${String.format(Locale.US, "%.0f", route.caloriesBurned)} kcal", fontSize = 11.sp, color = textSecondary, fontFamily = JetBrainsMono)
+                                Text("${String.format(Locale.US, "%.2f", route.distanceKm)} km", fontSize = 12.sp, color = textSecondary, fontFamily = JetBrainsMono)
+                                Text(formatDurationShort(route.durationMs), fontSize = 12.sp, color = textSecondary, fontFamily = JetBrainsMono)
+                                Text("${String.format(Locale.US, "%.0f", route.caloriesBurned)} kcal", fontSize = 12.sp, color = textSecondary, fontFamily = JetBrainsMono)
                             }
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(route.startTime)),
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 color = textSecondary.copy(alpha = 0.6f)
                             )
                         }
@@ -1606,11 +1915,11 @@ private fun SavedRoutesSection(
                         confirmButton = {
                             Button(
                                 onClick = { onDelete(route); showDeleteConfirm = false },
-                                modifier = Modifier.background(RedButtonGradient, RoundedCornerShape(10.dp)),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                                modifier = Modifier.background(buttonBg(isDark), RoundedCornerShape(10.dp)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text(strings.delete, color = Color.White)
+                                Text(strings.delete, color = buttonText(isDark))
                             }
                         },
                         dismissButton = {
@@ -1632,46 +1941,4 @@ private fun formatDurationShort(ms: Long): String {
     val seconds = totalSeconds % 60
     return if (hours > 0) String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
     else String.format(Locale.US, "%02d:%02d", minutes, seconds)
-}
-
-private fun createCircleBitmap(color: Int, sizeDp: Int): Bitmap {
-    val sizePx = sizeDp * 3
-    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-    val canvas = AndroidCanvas(bitmap)
-    val paint = android.graphics.Paint().apply {
-        this.color = color
-        isAntiAlias = true
-        style = android.graphics.Paint.Style.FILL
-    }
-    canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f, paint)
-    paint.color = android.graphics.Color.WHITE
-    paint.style = android.graphics.Paint.Style.STROKE
-    paint.strokeWidth = 2f
-    canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f - 2f, paint)
-    return bitmap
-}
-
-private fun createArrowBitmap(color: Int, sizeDp: Int): Bitmap {
-    val sizePx = sizeDp * 3
-    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-    val canvas = AndroidCanvas(bitmap)
-    val paint = android.graphics.Paint().apply {
-        this.color = color
-        isAntiAlias = true
-        style = android.graphics.Paint.Style.FILL
-    }
-    val path = android.graphics.Path()
-    val cx = sizePx / 2f
-    val cy = sizePx / 2f
-    path.moveTo(cx, cy - sizePx * 0.45f)
-    path.lineTo(cx + sizePx * 0.35f, cy + sizePx * 0.35f)
-    path.lineTo(cx, cy + sizePx * 0.15f)
-    path.lineTo(cx - sizePx * 0.35f, cy + sizePx * 0.35f)
-    path.close()
-    canvas.drawPath(path, paint)
-    paint.color = android.graphics.Color.WHITE
-    paint.style = android.graphics.Paint.Style.STROKE
-    paint.strokeWidth = 2f
-    canvas.drawPath(path, paint)
-    return bitmap
 }

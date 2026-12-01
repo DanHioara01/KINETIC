@@ -1,4 +1,4 @@
-package com.example.kinetic
+﻿package com.example.kinetic
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,7 +108,7 @@ fun UnlockCountdown(
         Text(
             text = strings.unlockedForMinutes.ifBlank { "Unlocked: %s left" }.replace("%s", timeText),
             color = RecoveryGreen,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             modifier = modifier
         )

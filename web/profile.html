@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profil client · KINETIC</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="scrim"></div>
+  <aside id="sidebar-root"></aside>
+  <div class="shell">
+    <div id="header-root"></div>
+    <main class="content">
+      <div class="page-head">
+        <div class="eyebrow">KINETIC · profil</div>
+        <h1 class="page-title">Profil client</h1>
+        <p class="page-sub">Date personale și istoricul antrenamentelor.</p>
+      </div>
+
+      <div class="profile-grid">
+        <div class="profile-card">
+          <div class="avatar-lg">AH</div>
+          <h3>Andrei Hioară</h3>
+          <p style="color:var(--t2);font-size:14px;margin-top:4px">usr_7Kd9xQ2mN5pLvT8sR1dF6jH4</p>
+          <div class="kv"><span>Email</span><span>andrei@kinetic.app</span></div>
+          <div class="kv"><span>Membru din</span><span>2026</span></div>
+          <div class="kv"><span>Antrenamente</span><span id="p-count">0</span></div>
+          <div class="actions" style="margin-top:16px">
+            <a class="btn ghost sm" href="delete-account.html">Șterge contul</a>
+            <button class="btn ghost sm" id="export-data" type="button">Exportă datele</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="page-head" style="margin-bottom:12px">
+            <div class="eyebrow">Istoric programări / antrenamente</div>
+          </div>
+          <div class="table-wrap">
+            <table class="table" id="history-table">
+              <thead>
+                <tr><th>Data</th><th>Grupă</th><th>Volum (kg)</th><th>Seturi</th><th></th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+    <div id="footer-root"></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/safe-html.js"></script>
+  <script src="js/components/header.js"></script>
+  <script src="js/components/sidebar.js"></script>
+  <script src="js/components/footer.js"></script>
+  <script src="js/components/layout.js"></script>
+  <script src="js/components/modal.js"></script>
+  <script src="js/validation.js"></script>
+  <script>
+    (function () {
+      window.KineticLayout.mount({ active: 'profil' });
+      var mock = window.KINETIC_MOCK || {};
+      var antrenamente = mock.sync_antrenamente || [];
+      var exercitii = mock.sync_exercitii || [];
+      var esc = window.KineticSafe.escape;
+      document.getElementById('p-count').textContent = antrenamente.length;
+      var fmtData = new Intl.DateTimeFormat('ro-RO', { day:'2-digit', month:'short', year:'numeric', timeZone:'Europe/Bucharest' });
+      var fmtNumar = new Intl.NumberFormat('ro-RO');
+      var tbody = document.querySelector('#history-table tbody');
+      tbody.innerHTML = antrenamente.map(function (a) {
+        var seturi = exercitii.filter(function (s){return s.antrenamentUuid===a.uuid;}).length;
+        return '<tr>' +
+          '<td>' + fmtData.format(new Date(a.data)) + '</td>' +
+          '<td>' + esc(a.grupaMusculara) + '</td>' +
+          '<td>' + fmtNumar.format(a.totalWeight) + '</td>' +
+          '<td>' + seturi + '</td>' +
+          '<td><a class="btn ghost sm" href="antrenament.html?id=' + encodeURIComponent(a.uuid) + '">Detalii</a></td>' +
+        '</tr>';
+      }).join('');
+
+      document.getElementById('export-data').addEventListener('click', function () {
+        window.KineticModal.alert({ title: 'Export date', message: 'Exportul a fost generat (mock).', type: 'success' });
+      });
+    })();
+  </script>
+</body>
+</html>

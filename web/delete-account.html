@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ștergerea contului · KINETIC</title>
+  <meta name="description" content="Cum îți ștergi contul KINETIC și ce date sunt eliminate.">
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .legal { max-width: 760px; margin: 0 auto; }
+    .legal h2 { margin-top: 28px; font-size: 1.05rem; letter-spacing: .04em; text-transform: uppercase; }
+    .legal ul { margin: 10px 0 0 18px; line-height: 1.7; }
+    .legal p { line-height: 1.7; }
+    .legal .card { margin-top: 18px; padding: 18px 20px; border: 1px solid rgba(0,0,0,.12); border-radius: 14px; background: #fff; }
+    .legal label { display: block; margin-top: 14px; font-weight: 600; font-size: .9rem; }
+    .legal input, .legal textarea { width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid rgba(0,0,0,.18); border-radius: 10px; font: inherit; }
+    .legal button { margin-top: 16px; padding: 12px 20px; border: 0; border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; background: #c0392b; color: #fff; }
+    .legal .muted { opacity: .7; font-size: .85rem; }
+    .legal .lang-switch { margin-top: 8px; font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <main class="content">
+      <div class="legal">
+        <div class="page-head">
+          <div class="eyebrow">KINETIC · cont și date</div>
+          <h1 class="page-title">Ștergerea contului</h1>
+          <p class="page-sub">
+            Ai două variante: ștergerea directă din aplicație (recomandat) sau o
+            cerere prin e-mail dacă nu mai ai acces la cont.
+          </p>
+        </div>
+
+        <h2>1. Din aplicație</h2>
+        <p>
+          Deschide <strong>Profil → Setări → Șterge contul</strong>. Îți vom cere
+          parola pentru confirmare, apoi contul și datele asociate sunt eliminate.
+        </p>
+
+        <h2>Ce se șterge</h2>
+        <ul>
+          <li>contul și datele de autentificare;</li>
+          <li>antrenamentele, seriile, recordurile personale și planurile;</li>
+          <li>datele biometrice, mesele, rețetele și rutele cardio;</li>
+          <li>prietenii, postările, comentariile și aprecierile din comunitate;</li>
+          <li>setările locale și copiile sincronizate de pe server.</li>
+        </ul>
+        <p class="muted">
+          Ștergerea este permanentă. Datele din backup-urile tehnice sunt eliminate
+          în maximum 30 de zile. Înainte de ștergere poți salva o copie cu
+          <strong>Profil → Setări → Exportă datele mele</strong>.
+        </p>
+
+        <h2>2. Cerere prin e-mail</h2>
+        <div class="card">
+          <p>
+            Completează adresa cu care te-ai înregistrat. Se va deschide clientul
+            tău de e-mail cu o cerere precompletată.
+          </p>
+          <form id="deletion-form">
+            <label for="email">Adresa de e-mail a contului</label>
+            <input id="email" name="email" type="email" required placeholder="nume@exemplu.com">
+            <label for="message">Motiv (opțional)</label>
+            <textarea id="message" name="message" rows="3" placeholder="Nu este obligatoriu."></textarea>
+            <button type="submit">Trimite cererea de ștergere</button>
+          </form>
+          <p class="muted" style="margin-top:12px">
+            Cererile sunt procesate în maximum 30 de zile. Îți vom confirma pe e-mail
+            când contul a fost șters.
+          </p>
+        </div>
+
+        <p class="lang-switch">
+          English: open <strong>Profile → Settings → Delete Account</strong> in the app,
+          or email us with the subject “Account deletion”. Export your data first from
+          <strong>Profile → Settings → Export my data</strong>.
+        </p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var form = document.getElementById('deletion-form');
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var email = document.getElementById('email').value.trim();
+        var reason = document.getElementById('message').value.trim();
+        var body = 'Cerere de ștergere a contului KINETIC.\n\n' +
+          'E-mail cont: ' + email + '\n' +
+          (reason ? 'Motiv: ' + reason + '\n' : '') +
+          '\nConfirm că doresc ștergerea permanentă a contului și a datelor asociate.';
+        window.location.href = 'mailto:privacy@kinetic.app' +
+          '?subject=' + encodeURIComponent('Ștergere cont KINETIC') +
+          '&body=' + encodeURIComponent(body);
+      });
+    })();
+  </script>
+</body>
+</html>

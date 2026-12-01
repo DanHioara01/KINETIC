@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Autentificare · KINETIC</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="scrim"></div>
+  <aside id="sidebar-root"></aside>
+  <div class="shell">
+    <div id="header-root"></div>
+    <main class="content">
+      <div class="page-head">
+        <div class="eyebrow">KINETIC · cont</div>
+        <h1 class="page-title">Autentificare</h1>
+        <p class="page-sub">Intră în contul tău pentru a accesa jurnalul și profilul.</p>
+      </div>
+
+      <form class="form" id="login-form" novalidate>
+        <div class="field">
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" required placeholder="nume@exemplu.com">
+          <small class="field-error"></small>
+        </div>
+        <div class="field">
+          <label for="parola">Parolă</label>
+          <input id="parola" name="parola" type="password" required minlength="6" placeholder="••••••">
+          <small class="field-error"></small>
+        </div>
+        <div class="actions">
+          <button class="btn primary" type="submit">Intră în cont</button>
+          <a class="btn ghost" href="register.html">Cont nou</a>
+        </div>
+      </form>
+    </main>
+    <div id="footer-root"></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/components/header.js"></script>
+  <script src="js/components/sidebar.js"></script>
+  <script src="js/components/footer.js"></script>
+  <script src="js/components/layout.js"></script>
+  <script src="js/components/modal.js"></script>
+  <script src="js/validation.js"></script>
+  <script>
+    (function () {
+      window.KineticLayout.mount({ active: 'home' });
+      var form = document.getElementById('login-form');
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var rules = {
+          email: { required: true, email: true, label: 'E-mailul' },
+          parola: { required: true, minLength: 6, label: 'Parola' }
+        };
+        if (!window.KineticValidate.attach(form, rules)) return;
+        window.KineticModal.alert({ title: 'Autentificat', message: 'Bine ai revenit (mock).', type: 'success' }).then(function () {
+          window.location.href = 'profile.html';
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

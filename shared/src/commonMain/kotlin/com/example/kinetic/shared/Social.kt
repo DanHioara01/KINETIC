@@ -2,6 +2,7 @@ package com.example.kinetic.shared
 
 import androidx.room.Dao
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
@@ -13,7 +14,14 @@ import androidx.room.Query
  * Timestamp defaults removed (no clock in common code).
  */
 
-@Entity(tableName = "friendships")
+@Entity(
+    tableName = "friendships",
+    indices = [
+        Index(value = ["userId", "status"]),
+        Index(value = ["friendId", "status"]),
+        Index(value = ["userId", "friendId"], unique = true)
+    ]
+)
 data class FriendshipEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,
@@ -22,7 +30,10 @@ data class FriendshipEntity(
     val createdAt: Long
 )
 
-@Entity(tableName = "feed_posts")
+@Entity(
+    tableName = "feed_posts",
+    indices = [Index("createdAt"), Index("authorId")]
+)
 data class FeedPostEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val authorId: String,
@@ -31,7 +42,10 @@ data class FeedPostEntity(
     val createdAt: Long
 )
 
-@Entity(tableName = "comments")
+@Entity(
+    tableName = "comments",
+    indices = [Index("postId"), Index("authorId")]
+)
 data class CommentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val postId: Long,
@@ -40,7 +54,10 @@ data class CommentEntity(
     val createdAt: Long
 )
 
-@Entity(tableName = "likes")
+@Entity(
+    tableName = "likes",
+    indices = [Index(value = ["postId", "userId"], unique = true)]
+)
 data class LikeEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val postId: Long,
@@ -48,7 +65,10 @@ data class LikeEntity(
     val createdAt: Long
 )
 
-@Entity(tableName = "leaderboard_entries")
+@Entity(
+    tableName = "leaderboard_entries",
+    indices = [Index(value = ["metric", "value"]), Index("userId")]
+)
 data class LeaderboardEntryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,
@@ -67,7 +87,10 @@ data class BadgeEntity(
     val hint: String = ""
 )
 
-@Entity(tableName = "user_badges")
+@Entity(
+    tableName = "user_badges",
+    indices = [Index(value = ["userId", "badgeKey"], unique = true)]
+)
 data class UserBadgeEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,
@@ -75,7 +98,10 @@ data class UserBadgeEntity(
     val awardedAt: Long
 )
 
-@Entity(tableName = "streaks")
+@Entity(
+    tableName = "streaks",
+    indices = [Index("userId")]
+)
 data class StreakEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,
@@ -181,4 +207,91 @@ interface StreakDao {
 
     @Query("SELECT * FROM streaks WHERE userId = :userId LIMIT 1")
     suspend fun getForUser(userId: String): StreakEntity?
+}
+
+/** Provocarea săptămânii (definită de server, cache local). */
+@Entity(
+    tableName = "challenges",
+    indices = [Index(value = ["weekStartMs", "weekEndMs"]), Index("weekEndMs")]
+)
+data class ChallengeEntity(
+    @PrimaryKey val id: String,
+    val slug: String,
+    val exerciseId: String,
+    val exerciseName: String,
+    val targetReps: Int,
+    val weekStartMs: Long,
+    val weekEndMs: Long,
+    val createdAt: Long
+)
+
+/** Progresul propriu la o provocare (reps cumulate). */
+@Entity(
+    tableName = "challenge_entries",
+    primaryKeys = ["userId", "challengeId"],
+    indices = [Index("challengeId")]
+)
+data class ChallengeEntryEntity(
+    val userId: String,
+    val challengeId: String,
+    val totalReps: Int = 0,
+    val updatedAt: Long
+)
+
+@Dao
+interface ChallengeDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertChallenge(challenge: ChallengeEntity)
+
+    @Query("SELECT * FROM challenges WHERE weekStartMs <= :now AND weekEndMs > :now ORDER BY weekStartMs DESC LIMIT 1")
+    suspend fun currentChallenge(now: Long): ChallengeEntity?
+
+    @Query("SELECT * FROM challenges ORDER BY weekStartMs DESC LIMIT :limit")
+    suspend fun recent(limit: Int = 8): List<ChallengeEntity>
+
+    @Query("DELETE FROM challenges WHERE weekEndMs < :cutoff")
+    suspend fun pruneOlderThan(cutoff: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEntry(entry: ChallengeEntryEntity)
+
+    @Query("SELECT * FROM challenge_entries WHERE userId = :userId AND challengeId = :challengeId LIMIT 1")
+    suspend fun entryFor(userId: String, challengeId: String): ChallengeEntryEntity?
+
+    @Query("SELECT * FROM challenge_entries WHERE challengeId = :challengeId")
+    suspend fun entriesFor(challengeId: String): List<ChallengeEntryEntity>
+
+    @Query("DELETE FROM challenge_entries WHERE challengeId NOT IN (SELECT id FROM challenges)")
+    suspend fun pruneOrphanEntries()
+
+    @Query("DELETE FROM challenge_entries WHERE userId = :userId AND challengeId = :challengeId")
+    suspend fun deleteEntry(userId: String, challengeId: String)
+}
+
+/** Log zilnic al provocării (streak + activity feed propriu). */
+@Entity(
+    tableName = "challenge_daily",
+    primaryKeys = ["challengeId", "day"]
+)
+data class ChallengeDailyEntity(
+    val challengeId: String,
+    /** yyyy-MM-dd (local) */
+    val day: String,
+    val reps: Int = 0,
+    val lastTs: Long = 0L
+)
+
+@Dao
+interface ChallengeDailyDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: ChallengeDailyEntity)
+
+    @Query("SELECT * FROM challenge_daily WHERE challengeId = :challengeId ORDER BY day DESC")
+    suspend fun daysFor(challengeId: String): List<ChallengeDailyEntity>
+
+    @Query("DELETE FROM challenge_daily WHERE challengeId = :challengeId")
+    suspend fun clearFor(challengeId: String)
+
+    @Query("DELETE FROM challenge_daily WHERE challengeId NOT IN (SELECT id FROM challenges)")
+    suspend fun pruneOrphans()
 }

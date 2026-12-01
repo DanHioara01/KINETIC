@@ -11,6 +11,8 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Relation
+import androidx.room.Transaction
 import androidx.room.Update
 
 /**
@@ -21,7 +23,13 @@ import androidx.room.Update
  *   callers pass timestamps explicitly, e.g. via expect/actual Clock).
  */
 
-@Entity(tableName = "antrenamente")
+@Entity(
+    tableName = "antrenamente",
+    indices = [
+        Index(value = ["userId", "data"]),
+        Index(value = ["syncUuid"])
+    ]
+)
 data class AntrenamentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,
@@ -39,7 +47,11 @@ data class AntrenamentEntity(
     parentColumns = ["id"],
     childColumns = ["antrenamentId"],
     onDelete = ForeignKey.CASCADE
-)], indices = [Index(value = ["antrenamentId"])])
+)], indices = [
+    Index(value = ["antrenamentId"]),
+    Index(value = ["syncUuid"]),
+    Index(value = ["exerciseId"])
+])
 data class ExercitiuEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val antrenamentId: Long,
@@ -52,6 +64,7 @@ data class ExercitiuEntity(
     val rpe: Int = 0,
     val notes: String = "",
     val syncUuid: String = "",
+    val createdAt: Long = 0L,
     val updatedAt: Long
 )
 
@@ -73,6 +86,46 @@ data class ExerciseSummary(
 )
 
 data class SetCountResult(val antrenamentId: Long, val cnt: Int)
+
+/** O serie din ultima sesiune care a conținut un exercițiu (rând de query, nerafinat). */
+data class LastSessionSet(
+    val exerciseName: String,
+    val weightKg: Double,
+    val reps: Int,
+    val workoutDate: Long
+)
+
+/** Ce ai făcut ultima dată pe un exercițiu: cea mai grea serie din ultima sesiune. */
+data class LastExerciseSession(
+    val exerciseName: String,
+    val weightKg: Double,
+    val reps: Int,
+    val setCount: Int,
+    val workoutDate: Long
+)
+
+/**
+ * Reduce seriile brute ale ultimei sesiuni la o singură cifră per exercițiu:
+ * cea mai grea serie (la bodyweight — cea cu cele mai multe repetări), plus câte serii
+ * s-au făcut și când. Pură, ca să poată fi testată fără Room.
+ */
+fun lastSessionsFromSets(rows: List<LastSessionSet>): Map<String, LastExerciseSession> =
+    rows.groupBy { it.exerciseName }.mapNotNull { (name, sets) ->
+        if (sets.isEmpty()) return@mapNotNull null
+        val weighted = sets.filter { it.weightKg > 0.0 }
+        val top = if (weighted.isNotEmpty()) {
+            weighted.maxWithOrNull(compareBy({ it.weightKg }, { it.reps })) ?: weighted.first()
+        } else {
+            sets.maxByOrNull { it.reps } ?: sets.first()
+        }
+        name to LastExerciseSession(
+            exerciseName = name,
+            weightKg = top.weightKg,
+            reps = top.reps,
+            setCount = sets.size,
+            workoutDate = sets.maxOf { it.workoutDate }
+        )
+    }.toMap()
 
 @Dao
 interface AntrenamentDao {
@@ -261,10 +314,196 @@ interface ExercitiuDao {
     """)
     suspend fun getSummariesForExercises(userId: String, exerciseNames: List<String>): List<ExerciseSummary>
 
+    /**
+     * Toate seriile din ULTIMA sesiune care a conținut fiecare exercițiu cerut.
+     * „Ultima sesiune” = antrenamentul cu cea mai recentă dată pentru exercițiul respectiv,
+     * deci un singur query acoperă toată ziua, fără N interogări per exercițiu.
+     */
+    @Query("""
+        SELECT e.numeExercitiu AS exerciseName,
+               e.greutateKg AS weightKg,
+               e.repetari AS reps,
+               a.data AS workoutDate
+        FROM exercitii e
+        INNER JOIN antrenamente a ON e.antrenamentId = a.id
+        WHERE a.userId = :userId AND e.numeExercitiu IN (:exerciseNames)
+        AND a.id = (
+            SELECT a2.id FROM antrenamente a2
+            INNER JOIN exercitii e2 ON e2.antrenamentId = a2.id
+            WHERE a2.userId = :userId AND e2.numeExercitiu = e.numeExercitiu
+            ORDER BY a2.data DESC, a2.id DESC LIMIT 1
+        )
+        ORDER BY e.numeExercitiu, e.setIndex
+    """)
+    suspend fun getLastSessionSets(userId: String, exerciseNames: List<String>): List<LastSessionSet>
+
     @Query("""
         SELECT antrenamentId, COUNT(*) as cnt FROM exercitii
         WHERE antrenamentId IN (:workoutIds)
         GROUP BY antrenamentId
     """)
     suspend fun getSetCountsForWorkouts(workoutIds: List<Long>): List<SetCountResult>
+}
+
+/**
+ * Rețetă salvată în baza de date (modulul Rețete din Food Journal).
+ * Macro-urile sunt stocate PE PORȚIE; pașii de preparare ca JSON (listă de stringuri).
+ */
+@Entity(
+    tableName = "recipes",
+    indices = [Index("userId"), Index("syncUuid")]
+)
+data class RecipeEntity(
+    @PrimaryKey val id: String,
+    val userId: String = "",
+    val name: String,
+    val nameEn: String = "",
+    val nameRu: String = "",
+    val nameUk: String = "",
+    val nameFr: String = "",
+    val nameDe: String = "",
+    val nameEs: String = "",
+    val nameIt: String = "",
+    val nameTr: String = "",
+    val namePt: String = "",
+    val namePl: String = "",
+    /** breakfast / lunch / dinner / snack / postworkout */
+    val meal: String = "",
+    val imageUri: String = "",
+    val videoUrl: String = "",
+    val stepsJson: String = "[]",
+    val stepsEn: String = "[]",
+    val stepsRu: String = "[]",
+    val stepsUk: String = "[]",
+    val stepsFr: String = "[]",
+    val stepsDe: String = "[]",
+    val stepsEs: String = "[]",
+    val stepsIt: String = "[]",
+    val stepsTr: String = "[]",
+    val stepsPt: String = "[]",
+    val stepsPl: String = "[]",
+    val prepMinutes: Int = 0,
+    /** easy / medium / hard */
+    val difficulty: String = "",
+    val servings: Int = 1,
+    val kcalPerServing: Double = 0.0,
+    val proteinPerServing: Double = 0.0,
+    val carbsPerServing: Double = 0.0,
+    val fatPerServing: Double = 0.0,
+    val totalGrams: Double = 0.0,
+    /** Cheie de căutare normalizată (lowercase, fără diacritice) pentru match rapid. */
+    val searchKey: String = "",
+    val isSeed: Boolean = false,
+    val syncUuid: String = "",
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+@Entity(
+    tableName = "recipe_ingredients",
+    foreignKeys = [ForeignKey(
+        entity = RecipeEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["recipeId"],
+        onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index(value = ["recipeId"])]
+)
+data class RecipeIngredientEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val recipeId: String,
+    val name: String,
+    val nameEn: String = "",
+    val nameRu: String = "",
+    val nameUk: String = "",
+    val nameFr: String = "",
+    val nameDe: String = "",
+    val nameEs: String = "",
+    val nameIt: String = "",
+    val nameTr: String = "",
+    val namePt: String = "",
+    val namePl: String = "",
+    val grams: Double = 0.0,
+    val calories: Double = 0.0,
+    val proteinG: Double = 0.0,
+    val carbsG: Double = 0.0,
+    val fatG: Double = 0.0
+) {
+    /** Numele ingredientului în limba cerută (fallback: română). */
+    fun nameFor(lang: String): String = when (lang) {
+        "en" -> nameEn.ifBlank { name }
+        "ru" -> nameRu.ifBlank { name }
+        "uk" -> nameUk.ifBlank { name }
+        "fr" -> nameFr.ifBlank { name }
+        "de" -> nameDe.ifBlank { name }
+        "es" -> nameEs.ifBlank { name }
+        "it" -> nameIt.ifBlank { name }
+        "tr" -> nameTr.ifBlank { name }
+        "pt" -> namePt.ifBlank { name }
+        "pl" -> namePl.ifBlank { name }
+        else -> name
+    }
+}
+
+data class RecipeWithIngredients(
+    @Embedded val recipe: RecipeEntity,
+    @Relation(parentColumn = "id", entityColumn = "recipeId")
+    val ingredients: List<RecipeIngredientEntity>
+) {
+    /** Numele în limba cerută (fallback: română). */
+    fun nameFor(lang: String): String = when (lang) {
+        "en" -> recipe.nameEn.ifBlank { recipe.name }
+        "ru" -> recipe.nameRu.ifBlank { recipe.name }
+        "uk" -> recipe.nameUk.ifBlank { recipe.name }
+        "fr" -> recipe.nameFr.ifBlank { recipe.name }
+        "de" -> recipe.nameDe.ifBlank { recipe.name }
+        "es" -> recipe.nameEs.ifBlank { recipe.name }
+        "it" -> recipe.nameIt.ifBlank { recipe.name }
+        "tr" -> recipe.nameTr.ifBlank { recipe.name }
+        "pt" -> recipe.namePt.ifBlank { recipe.name }
+        "pl" -> recipe.namePl.ifBlank { recipe.name }
+        else -> recipe.name
+    }
+}
+
+@Dao
+interface RecipeDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(recipe: RecipeEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertIngredients(list: List<RecipeIngredientEntity>)
+
+    @Query("DELETE FROM recipe_ingredients WHERE recipeId = :recipeId")
+    suspend fun deleteIngredients(recipeId: String)
+
+    @Query("DELETE FROM recipes WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Transaction
+    @Query("SELECT * FROM recipes WHERE userId = :userId OR userId = '' ORDER BY createdAt DESC")
+    suspend fun getAll(userId: String): List<RecipeWithIngredients>
+
+    @Transaction
+    @Query("SELECT * FROM recipes WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): RecipeWithIngredients?
+
+    @Transaction
+    @Query("""
+        SELECT DISTINCT r.* FROM recipes r
+        LEFT JOIN recipe_ingredients i ON i.recipeId = r.id
+        WHERE (r.userId = :userId OR r.userId = '')
+        AND (r.searchKey LIKE '%' || :query || '%' OR i.name LIKE '%' || :queryRaw || '%')
+        ORDER BY r.createdAt DESC
+    """)
+    suspend fun search(userId: String, query: String, queryRaw: String): List<RecipeWithIngredients>
+
+    @Query("SELECT COUNT(*) FROM recipes WHERE userId = :userId OR userId = ''")
+    suspend fun count(userId: String): Int
+
+    @Query("UPDATE recipes SET imageUri = :uri, updatedAt = :now WHERE id = :id")
+    suspend fun updateImageUri(id: String, uri: String, now: Long)
+
+    @Query("UPDATE recipes SET searchKey = :key WHERE id = :id")
+    suspend fun updateSearchKey(id: String, key: String)
 }

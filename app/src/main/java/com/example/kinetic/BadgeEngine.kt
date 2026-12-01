@@ -6,6 +6,7 @@ class BadgeEngine(private val db: AppDatabase) {
     companion object {
         @DrawableRes
         fun badgeIconRes(key: String): Int = when (key) {
+            "challenge_winner" -> R.drawable.trophy_1st
             "first_workout" -> R.drawable.ach_first_workout
             "7day_streak", "30day_streak" -> R.drawable.ach_streak
             "pr_machine" -> R.drawable.trophy_star
@@ -24,7 +25,8 @@ class BadgeEngine(private val db: AppDatabase) {
             BadgeEntity(key = "century_club", title = "Century Club", description = "Logged 100 workouts", icon = "💯", hint = "Loghează 100 de antrenamente"),
             BadgeEntity(key = "social_butterfly", title = "Social Butterfly", description = "Added 10 friends", icon = "🦋", hint = "Adaugă 10 prieteni"),
             BadgeEntity(key = "helping_hand", title = "Helping Hand", description = "Commented on 10 posts", icon = "🤝", hint = "Comentează la 10 postări"),
-            BadgeEntity(key = "1000kg_club", title = "1000kg Club", description = "Lifted 1000kg total in one session", icon = "💪", hint = "Ridică 1000kg total într-o sesiune")
+            BadgeEntity(key = "1000kg_club", title = "1000kg Club", description = "Lifted 1000kg total in one session", icon = "💪", hint = "Ridică 1000kg total într-o sesiune"),
+            BadgeEntity(key = "challenge_winner", title = "Challenge Winner", description = "Won the weekly challenge", icon = "🏆", hint = "Câștigă provocarea săptămânii")
         )
     }
 

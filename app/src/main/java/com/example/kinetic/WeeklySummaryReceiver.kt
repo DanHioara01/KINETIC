@@ -68,7 +68,7 @@ class WeeklySummaryReceiver : BroadcastReceiver() {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
             // Also add to in-app messages
             val db = AppDatabase.getDatabase(context)
-            MessagesHelper.addGeneric(db.messageDao(), "Weekly summary", "$workoutsThisWeek workouts this week. Keep going!", "INFO")
+            MessagesHelper.addGeneric(db.messageDao(), strings.weeklySummaryTitle, contentText, "INFO")
         } catch (_: SecurityException) { }
     }
 

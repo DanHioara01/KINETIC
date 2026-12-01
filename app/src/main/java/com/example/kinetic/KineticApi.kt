@@ -18,6 +18,12 @@ interface KineticApi {
     @GET("users/{id}")
     suspend fun getUser(@Path("id") id: String): Map<String, Any>
 
+    @DELETE("users/{id}")
+    suspend fun deleteUser(@Path("id") id: String): Map<String, Any>
+
+    @GET("users/{id}/export")
+    suspend fun exportUserData(@Path("id") id: String): Map<String, Any>
+
     @GET("users/search")
     suspend fun searchUsers(@Query("q") query: String): List<Map<String, Any>>
 
@@ -39,6 +45,10 @@ interface KineticApi {
 
     @GET("friends/{userId}")
     suspend fun getFriends(@Path("userId") userId: String): List<FriendshipEntity>
+
+    // Chat (push notification for a new message; messages themselves live in Firestore)
+    @POST("chat/notify")
+    suspend fun chatNotify(@Body body: Any): Map<String, Any>
 
     // Feed & Posts
     @POST("posts")
@@ -75,6 +85,19 @@ interface KineticApi {
 
     @GET("leaderboard")
     suspend fun getLeaderboard(@Query("metric") metric: String, @Query("limit") limit: Int): LeaderboardResponse
+
+    // Weekly Challenges
+    @GET("challenges/current")
+    suspend fun getCurrentChallenge(@Query("userId") userId: String): Map<String, Any>
+
+    @POST("challenges/log")
+    suspend fun logChallengeReps(@Body body: Any): Map<String, Any>
+
+    @POST("challenges/reset")
+    suspend fun resetChallenge(@Body body: Any): Map<String, Any>
+
+    @GET("challenges/{id}/leaderboard")
+    suspend fun getChallengeLeaderboard(@Path("id") id: String, @Query("limit") limit: Int): Map<String, Any>
 
     // Streaks & Workout Logging (Gamification)
     @POST("workouts/log")
@@ -292,6 +315,21 @@ object NetworkClient {
     private var currentApi: KineticApi? = null
 
     /**
+     * Adresa backend-ului. Override-ul din setări este acceptat doar în build-uri de
+     * debug și doar pe HTTPS: token-ul Firebase se atașează fiecărei cereri, deci un
+     * host arbitrar din preferințe ar însemna exfiltrarea identității. În release se
+     * folosește mereu serverul oficial.
+     */
+    fun baseUrl(serverUrl: String? = null): String {
+        val override = serverUrl?.trim()?.trimEnd('/')
+        return if (BuildConfig.DEBUG && override != null && override.startsWith("https://")) {
+            override
+        } else {
+            DEFAULT_URL
+        }
+    }
+
+    /**
      * Atașează token-ul de ID Firebase (Authorization: Bearer) la fiecare cerere,
      * pentru ca backend-ul să poată verifica identitatea utilizatorului.
      */
@@ -323,7 +361,7 @@ object NetworkClient {
         .build()
 
     fun getApi(serverUrl: String? = null): KineticApi {
-        val url = (serverUrl?.takeIf { it.isNotBlank() } ?: currentUrl).trimEnd('/') + "/"
+        val url = baseUrl(serverUrl ?: currentUrl) + "/"
         if (url == currentUrl && currentApi != null) return currentApi!!
         currentUrl = url
         currentApi = Retrofit.Builder()

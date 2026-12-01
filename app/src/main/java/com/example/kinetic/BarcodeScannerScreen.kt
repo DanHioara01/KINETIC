@@ -21,7 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.theme.*
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
@@ -85,7 +85,8 @@ fun BarcodeScannerScreen(
                 }
                 .addOnCanceledListener {
                     isScanning = false
-                    errorMessage = strings.cancel
+                    errorMessage = null
+                    onBack()
                 }
                 .addOnFailureListener { e: Exception ->
                     isScanning = false
@@ -102,17 +103,20 @@ fun BarcodeScannerScreen(
     }
 
     Scaffold(
-        topBar = {
-            KineticAppBar(onBack = onBack)
-        },
-        containerColor = surfaceBg
+        containerColor = Color.Transparent
     ) { padding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentAlignment = Alignment.Center
+                .padding(padding)
         ) {
+            InPageTopActions(onBack = onBack)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
             if (isScanning) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = accent)
@@ -147,8 +151,8 @@ fun BarcodeScannerScreen(
                     Spacer(modifier = Modifier.height(24.dp))
                     Button(
                         onClick = { startScan() },
-                        modifier = Modifier.background(RedButtonGradient, RoundedCornerShape(12.dp)),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                        modifier = Modifier.background(buttonBg(isDark), RoundedCornerShape(12.dp)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
@@ -156,6 +160,7 @@ fun BarcodeScannerScreen(
                         Text(strings.retry, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
             }
         }
     }

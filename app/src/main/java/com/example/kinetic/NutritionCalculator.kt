@@ -18,13 +18,30 @@ object NutritionCalculator {
         val activityLevel = preferencesManager.getActivityLevel()
         val goal = preferencesManager.getFitnessGoal()
 
+        // Țintă personalizată din Calculatorul Metabolic are prioritate.
+        val customTarget = preferencesManager.getCustomCalorieTarget()
+
         if (gender.isBlank() || age <= 0) {
+            if (customTarget > 0) {
+                return NutritionMath.calculateTargets(
+                    customTarget.toFloat(), weight,
+                    if (goal.isBlank()) "maintenance" else goal
+                )
+            }
             return NutritionTargets(calories = 0, proteinG = 0f, carbsG = 0f, fatG = 0f)
         }
 
-        val bmr = NutritionMath.calculateBmr(weight, height, age, gender)
+        // TDEE hibrid: folosește %grăsime salvat (Katch-McArdle) dacă există.
+        val bodyFat = preferencesManager.getUserBodyFatPercent()
+        val bmr = NutritionMath.calculateBmrHybrid(
+            weight, height, age, gender,
+            if (bodyFat > 0f) bodyFat else null
+        )
         val tdee = NutritionMath.calculateTdee(bmr, activityLevel)
-        val adjusted = NutritionMath.adjustForGoal(tdee, goal)
-        return NutritionMath.calculateTargets(adjusted, weight, goal)
+        val adjusted = if (customTarget > 0) customTarget.toFloat() else NutritionMath.adjustForGoal(tdee, goal)
+        return NutritionMath.calculateTargets(
+            adjusted, weight,
+            if (goal.isBlank()) "maintenance" else goal
+        )
     }
 }

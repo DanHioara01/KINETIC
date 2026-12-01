@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -25,8 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import com.example.kinetic.ui.components.AppGlassCard
-import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.theme.AppPalette
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.*
@@ -64,6 +66,7 @@ fun AddFoodScreen(
     onBack: () -> Unit
 ) {
     val p = appPalette(isDark)
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     val foodViewModel: FoodSearchViewModel = viewModel()
     val suggestions by foodViewModel.suggestions.collectAsState()
@@ -91,7 +94,9 @@ fun AddFoodScreen(
     var fiber by remember { mutableStateOf(prefilledProduct?.fiberG?.let { String.format(Locale.US, "%.1f", it) } ?: "") }
 
     var mealDropdownExpanded by remember { mutableStateOf(false) }
-    val mealTypes = listOf("breakfast" to strings.breakfast, "lunch" to strings.lunch, "dinner" to strings.dinner, "snack" to strings.snack, "drinks" to strings.drinks)
+    val scope = rememberCoroutineScope()
+    val recipeRepo = remember(context) { RecipeRepository(AppDatabase.getDatabase(context)) }
+    val mealTypes = listOf("breakfast" to strings.breakfast, "lunch" to strings.lunch, "dinner" to strings.dinner, "snack" to strings.snack, "postworkout" to strings.mealPostWorkout.ifBlank { "Post-antrenament" }, "drinks" to strings.drinks)
 
     // ── Calcul live pentru alimentul selectat din DB ──────
     val calculated: CalculatedMacros? = remember(selectedFood, quantity) {
@@ -160,19 +165,7 @@ fun AddFoodScreen(
     }
 
     Scaffold(
-        topBar = {
-            KineticAppBar(
-                onBack = onBack,
-                actions = {
-                    IconButton(onClick = {
-                        if (mode == EntryMode.SEARCH && selectedFood != null) saveFromDatabase() else saveManual()
-                    }) {
-                        Icon(Icons.Default.Check, contentDescription = null, tint = p.ac, modifier = Modifier.size(28.dp))
-                    }
-                }
-            )
-        },
-        containerColor = p.bg
+        containerColor = Color.Transparent
     ) { padding ->
         Column(
             modifier = Modifier
@@ -182,6 +175,27 @@ fun AddFoodScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            InPageTopActions(
+                onBack = onBack,
+                horizontalPadding = 0.dp,
+                extraActions = {
+                    val canSaveTop = (mode == EntryMode.SEARCH && selectedFood != null && calculated != null) ||
+                        (mode == EntryMode.MANUAL && name.isNotBlank())
+                    IconButton(
+                        onClick = {
+                            if (mode == EntryMode.SEARCH && selectedFood != null) saveFromDatabase() else saveManual()
+                        },
+                        enabled = canSaveTop
+                    ) {
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = null,
+                            tint = if (canSaveTop) p.ac else p.ts.copy(alpha = 0.4f),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            )
             Spacer(modifier = Modifier.height(4.dp))
 
             // ── Toggle Căutare / Manual ──────────────────────────
@@ -194,6 +208,7 @@ fun AddFoodScreen(
                     text = strings.searchFood,
                     modifier = Modifier.weight(1f),
                     p = p,
+                    isDark = isDark,
                     onClick = { mode = EntryMode.SEARCH }
                 )
                 ModeToggleButton(
@@ -201,6 +216,7 @@ fun AddFoodScreen(
                     text = strings.manualEntryMode,
                     modifier = Modifier.weight(1f),
                     p = p,
+                    isDark = isDark,
                     onClick = {
                         if (selectedFood != null && name.isBlank()) name = selectedFood!!.nameFor(currentLang)
                         mode = EntryMode.MANUAL
@@ -396,10 +412,10 @@ fun AddFoodScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(50.dp)
-                                    .background(RedButtonGradient, RoundedCornerShape(14.dp)),
+                                    .background(buttonBg(isDark), RoundedCornerShape(14.dp)),
                                 enabled = calculated != null,
                                 shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White)
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark))
                             ) {
                                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -424,34 +440,38 @@ fun AddFoodScreen(
                 Column {
                     Text(strings.selectMealType, style = MaterialTheme.typography.titleMedium, color = p.tp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = mealTypes.find { it.first == mealType }?.second ?: "",
-                        onValueChange = {},
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { mealDropdownExpanded = true },
-                        readOnly = true,
-                        enabled = false,
-                        trailingIcon = { Icon(Icons.Default.ArrowBack, contentDescription = null, tint = p.ts) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            disabledBorderColor = p.ts.copy(alpha = 0.3f),
-                            disabledTextColor = p.tp,
-                            disabledTrailingIconColor = p.ts
-                        )
-                    )
-                    DropdownMenu(
+                    ExposedDropdownMenuBox(
                         expanded = mealDropdownExpanded,
-                        onDismissRequest = { mealDropdownExpanded = false },
-                        modifier = Modifier.fillMaxWidth()
+                        onExpandedChange = { mealDropdownExpanded = !mealDropdownExpanded }
                     ) {
-                        mealTypes.forEach { (type, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label, color = p.tp) },
-                                onClick = {
-                                    mealType = type
-                                    mealDropdownExpanded = false
-                                }
+                        OutlinedTextField(
+                            value = mealTypes.find { it.first == mealType }?.second ?: "",
+                            onValueChange = {},
+                            modifier = Modifier.fillMaxWidth().menuAnchor(),
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = mealDropdownExpanded) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = p.ac,
+                                unfocusedBorderColor = p.ts.copy(alpha = 0.3f),
+                                cursorColor = p.ac,
+                                focusedTextColor = p.tp,
+                                unfocusedTextColor = p.tp
                             )
+                        )
+                        ExposedDropdownMenu(
+                            expanded = mealDropdownExpanded,
+                            onDismissRequest = { mealDropdownExpanded = false },
+                            modifier = Modifier.background(p.card, RoundedCornerShape(12.dp))
+                        ) {
+                            mealTypes.forEach { (type, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label, color = p.tp) },
+                                    onClick = {
+                                        mealType = type
+                                        mealDropdownExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -487,16 +507,17 @@ private fun ModeToggleButton(
     text: String,
     modifier: Modifier,
     p: AppPalette,
+    isDark: Boolean,
     onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
         modifier = modifier
             .height(44.dp)
-            .then(if (selected) Modifier.background(RedButtonGradient, RoundedCornerShape(12.dp)) else Modifier),
+            .then(if (selected) Modifier.background(buttonBg(isDark), RoundedCornerShape(12.dp)) else Modifier),
         shape = RoundedCornerShape(12.dp),
         colors = if (selected) {
-            ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White)
+            ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark))
         } else {
             ButtonDefaults.outlinedButtonColors(contentColor = p.tp)
         },

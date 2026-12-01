@@ -12,6 +12,9 @@ import java.net.URL
 import java.security.MessageDigest
 import java.security.SecureRandom
 
+private const val SPOTIFY_PACKAGE = "com.spotify.music"
+private const val APPLE_MUSIC_PACKAGE = "com.apple.android.music"
+
 object SpotifyManager {
 
     const val CLIENT_ID = "4cd2b83ae9094ecbad1f27af3e65b0f4"
@@ -37,7 +40,7 @@ object SpotifyManager {
 
     fun isSpotifyInstalled(context: Context): Boolean {
         return try {
-            context.packageManager.getPackageInfo("com.spotify.music", 0)
+            context.packageManager.getPackageInfo(SPOTIFY_PACKAGE, 0)
             true
         } catch (_: Exception) {
             false
@@ -180,24 +183,41 @@ fun openSpotifyApp(context: Context) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
     } catch (_: Exception) {
-        openSpotifyInPlayStore(context)
+        openInPlayStore(context, SPOTIFY_PACKAGE)
     }
 }
 
-private fun openSpotifyInPlayStore(context: Context) {
+/**
+ * Apple Music: deschide aplicatia daca e instalata, altfel pagina ei din magazin —
+ * exact acelasi comportament ca la Spotify.
+ */
+fun openAppleMusic(context: Context) {
+    try {
+        val launch = context.packageManager.getLaunchIntentForPackage(APPLE_MUSIC_PACKAGE)
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(launch)
+            return
+        }
+    } catch (_: Exception) {
+    }
+    openInPlayStore(context, APPLE_MUSIC_PACKAGE)
+}
+
+private fun openInPlayStore(context: Context, packageId: String) {
     try {
         context.startActivity(
             Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("market://details?id=com.spotify.music")
-            )
+                Uri.parse("market://details?id=$packageId")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     } catch (_: Exception) {
         context.startActivity(
             Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("https://play.google.com/store/apps/details?id=com.spotify.music")
-            )
+                Uri.parse("https://play.google.com/store/apps/details?id=$packageId")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }
 }

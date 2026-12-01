@@ -263,6 +263,21 @@ class SocialRepository(private val db: AppDatabase) {
         }
     }
 
+    /** Numele + poza publică ale unui utilizator, din backend (fallback pentru clasamente). */
+    suspend fun getUserPublic(userId: String): Pair<String, String> {
+        if (userId.isBlank()) return "" to ""
+        return withContext(Dispatchers.IO) {
+            try {
+                val user = api.getUser(userId)
+                val name = (user["name"] as? String)?.trim().orEmpty()
+                val photo = (user["photoUri"] as? String)?.trim().orEmpty()
+                name to photo
+            } catch (e: Exception) {
+                "" to ""
+            }
+        }
+    }
+
     suspend fun getLeaderboardFirestore(limit: Int = 50): List<LeaderboardEntry> {
         return withContext(Dispatchers.IO) {
             try {

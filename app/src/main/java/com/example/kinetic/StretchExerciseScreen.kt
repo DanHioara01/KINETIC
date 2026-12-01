@@ -44,25 +44,26 @@ import com.example.kinetic.ui.components.GradientNextExerciseButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.example.kinetic.shared.ExerciseDefinition
+import com.example.kinetic.ui.theme.*
 
 private enum class TimerState { READY, RUNNING, PAUSED, FINISHED }
 
 // ── CULORI (legacy — folosite și de alte ecrane) ───────────────
-val BgDeep = Color(0xFF0A0A0F)
-val Accent = Color(0xFFFF3C3C)
-val AccentGlow = Color(0x4DFF3C3C)
-val AccentSoft = Color(0x1FFF3C3C)
-val Green = Color(0xFF2DD4A0)
-val GreenSoft = Color(0x1F2DD4A0)
-val Amber = Color(0xFFF5A623)
-val AmberSoft = Color(0x1FF5A623)
-val Blue = Color(0xFF4E8CFF)
-val BlueSoft = Color(0x1F4E8CFF)
-val TextPrimary = Color(0xFFF0F0F5)
-val TextSecondary = Color(0x8CF0F0F5)
-val TextTertiary = Color(0x4DF0F0F5)
-val Border = Color(0x0FFFFFFF)
-val CardBg = Color(0x0AFFFFFF)
+val BgDeep = StretchBgDeep
+val Accent = AccentBrightRed
+val AccentGlow = com.example.kinetic.ui.theme.AccentGlow
+val AccentSoft = com.example.kinetic.ui.theme.AccentSoft
+val Green = LiveGreen
+val GreenSoft = LiveSoft
+val Amber = AmberWarn
+val AmberSoft = com.example.kinetic.ui.theme.AmberSoft
+val Blue = InfoBlueSoft
+val BlueSoft = com.example.kinetic.ui.theme.BlueSoft
+val TextPrimary = InkNearWhite
+val TextSecondary = InkNearWhite56
+val TextTertiary = InkNearWhite30
+val Border = BorderFaintDark
+val CardBg = CardFaintWhite
 
 @Composable
 fun StretchExerciseScreen(
@@ -84,7 +85,7 @@ fun StretchExerciseScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val p = appPalette(isDark)
-    val S1 = if (isDark) Color(0xFF0D0D0D) else Color(0xFFFFFFFF)
+    val S1 = if (isDark) DarkCard else Color.White
     val Bdr = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
     var selectedDuration by remember { mutableIntStateOf(60) }
     var remainingMs by remember { mutableFloatStateOf(60000f) }
@@ -122,59 +123,23 @@ fun StretchExerciseScreen(
         timerState = TimerState.READY
     }
 
+    var showDurationDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(p.bg)
+            .background(Color.Transparent)
     ) {
-        // ── Header (matching ExerciseInputScreen) ──
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(p.cr)
-                    .border(1.dp, p.bd, RoundedCornerShape(14.dp))
-                    .clickable { onBackClick() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_back_arrow),
-                    contentDescription = null,
-                    tint = p.ts,
-                    modifier = Modifier.size(18.dp)
-                )
+        SessionTopBar(
+            eyebrow = strings.stretchSession.ifBlank { "MOBILITY SESSION" },
+            title = exercise.nume,
+            isDark = isDark,
+            onBack = {
+                timerState = TimerState.READY
+                remainingMs = selectedDuration * 1000f
+                onBackClick()
             }
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (totalExercises > 0) {
-                    Text(
-                        "${currentIndex + 1} / $totalExercises",
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = p.tt,
-                        letterSpacing = 2.sp
-                    )
-                }
-                Text(
-                    exercise.nume.uppercase(),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = p.tp,
-                    letterSpacing = 0.8.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.size(44.dp))
-        }
-
-        Spacer(Modifier.height(4.dp))
+        )
 
         Column(
             modifier = Modifier
@@ -182,163 +147,288 @@ fun StretchExerciseScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
-            // ── Next Exercise Button ──
-            if (onNextExercise != null) {
-                GradientNextExerciseButton(
-                    text = strings.nextExercise,
-                    onClick = { onNextExercise() }
-                )
-                Spacer(Modifier.height(8.dp))
-            }
-
-            // ── GIF Card ──
-            GifCard(
-                p = p,
+            SessionProgressBlock(
+                index = currentIndex,
+                total = totalExercises,
                 isDark = isDark,
-                gifUrl = ExerciseGifs.getGif(exercise.nume),
-                exerciseName = exercise.nume,
+                label = strings.stretchLabel.ifBlank { "STRETCHING" },
+                modifier = Modifier.padding(horizontal = 0.dp)
+            )
+            Spacer(Modifier.height(16.dp))
+
+            SessionHeroCard(
+                exercise = exercise,
                 muscleGroup = exercise.group,
+                isDark = isDark,
                 strings = strings
             )
+            Spacer(Modifier.height(20.dp))
 
-            Spacer(Modifier.height(12.dp))
+            SessionSectionHeader(
+                title = strings.holdLabel.ifBlank { "HOLD" },
+                isDark = isDark,
+                trailing = "${selectedDuration}s"
+            )
+            Spacer(Modifier.height(10.dp))
 
-            // ── Timer Section (matching ExerciseInputScreen) ──
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(S1)
-                    .border(1.dp, Bdr, RoundedCornerShape(22.dp))
-                    .padding(22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            SessionCard(isDark = isDark) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(strings.duration, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = p.tt, letterSpacing = 1.8.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf(30, 45, 60).forEach { sec ->
-                            val presetMin = sec / 60
-                            val presetSec = sec % 60
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.holdTime.ifBlank { "Hold time" },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp,
+                            color = p.ts
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(20, 30, 45, 60).forEach { sec ->
+                                val selected = sec == selectedDuration
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (selected) p.acs else p.cr)
+                                        .border(
+                                            1.dp,
+                                            if (selected) p.ac.copy(alpha = 0.45f) else p.bd,
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .clickable {
+                                            if (timerState != TimerState.RUNNING) {
+                                                selectedDuration = sec
+                                                remainingMs = sec * 1000f
+                                                timerState = TimerState.READY
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = "${sec}s",
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (selected) p.ac else p.ts
+                                    )
+                                }
+                            }
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (sec == selectedDuration) p.acs else p.cr)
-                                    .border(
-                                        1.dp,
-                                        if (sec == selectedDuration) p.ac.copy(alpha = 0.35f) else p.bd,
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .clickable {
-                                        if (timerState != TimerState.RUNNING) {
-                                            selectedDuration = sec
-                                            remainingMs = sec * 1000f
+                                    .background(p.cr)
+                                    .border(1.dp, p.bd, RoundedCornerShape(8.dp))
+                                    .clickable { showDurationDialog = true }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = strings.edit,
+                                    fontSize = 11.sp,
+                                    color = p.ts
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+
+                    val totalSec = (remainingMs / 1000f).toInt()
+                    val mins = totalSec / 60
+                    val secs = totalSec % 60
+                    Text(
+                        text = "${mins}:${secs.toString().padStart(2, '0')}",
+                        fontSize = 64.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = JetBrainsMono,
+                        letterSpacing = (-2).sp,
+                        color = if (timerState == TimerState.RUNNING) p.ac else p.tp
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+
+                    val totalMs = selectedDuration * 1000f
+                    val progress = (remainingMs / totalMs).coerceIn(0f, 1f)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(p.overlay(0.08f))
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(progress)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(p.ac)
+                        )
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(p.cr)
+                                .border(1.dp, p.bd, RoundedCornerShape(14.dp))
+                                .clickable {
+                                    remainingMs = selectedDuration * 1000f
+                                    timerState = TimerState.READY
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Outlined.Refresh, null, tint = p.ts, modifier = Modifier.size(16.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .height(50.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (timerState == TimerState.RUNNING) p.cr else p.ac)
+                                .border(
+                                    1.dp,
+                                    if (timerState == TimerState.RUNNING) p.bd else Color.Transparent,
+                                    RoundedCornerShape(14.dp)
+                                )
+                                .clickable {
+                                    when (timerState) {
+                                        TimerState.READY -> {
+                                            remainingMs = selectedDuration * 1000f
+                                            timerState = TimerState.RUNNING
+                                        }
+                                        TimerState.RUNNING -> timerState = TimerState.PAUSED
+                                        TimerState.PAUSED -> timerState = TimerState.RUNNING
+                                        TimerState.FINISHED -> {
+                                            remainingMs = selectedDuration * 1000f
                                             timerState = TimerState.READY
                                         }
                                     }
-                                    .padding(6.dp, 5.dp, 13.dp, 5.dp)
-                            ) {
+                                }
+                                .padding(horizontal = 28.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    if (timerState == TimerState.RUNNING) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    tint = if (timerState == TimerState.RUNNING) p.ac else Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    if (presetMin > 0) "$presetMin:${presetSec.toString().padStart(2, '0')}" else "${sec}s",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (sec == selectedDuration) p.ac else p.tt
+                                    text = when (timerState) {
+                                        TimerState.RUNNING -> strings.pauseTracking.ifBlank { "Pause" }
+                                        TimerState.PAUSED -> strings.start.ifBlank { "Resume" }
+                                        else -> strings.start.ifBlank { "Start" }
+                                    }.uppercase(),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                    color = if (timerState == TimerState.RUNNING) p.ac else Color.White
                                 )
                             }
                         }
                     }
                 }
-
-                Spacer(Modifier.height(18.dp))
-
-                // Timer display
-                val totalSec = (remainingMs / 1000f).toInt()
-                val mins = totalSec / 60
-                val secs = totalSec % 60
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        mins.toString(), fontSize = 54.sp, fontWeight = FontWeight.Bold,
-                        fontFamily = JetBrainsMono, letterSpacing = (-3).sp,
-                        color = if (timerState == TimerState.RUNNING) p.ac else p.tp
-                    )
-                    Text(":", fontSize = 54.sp, fontWeight = FontWeight.Bold,
-                        fontFamily = JetBrainsMono, letterSpacing = (-3).sp,
-                        color = if (timerState == TimerState.RUNNING) p.ac else p.tt)
-                    Text(
-                        secs.toString().padStart(2, '0'), fontSize = 54.sp, fontWeight = FontWeight.Bold,
-                        fontFamily = JetBrainsMono, letterSpacing = (-3).sp,
-                        color = if (timerState == TimerState.RUNNING) p.ac else p.tp
-                    )
-                }
-
-                Spacer(Modifier.height(16.dp))
-
-                // Progress bar
-                val totalMs = selectedDuration * 1000f
-                val progress = (remainingMs / totalMs).coerceIn(0f, 1f)
-                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp)).background(p.overlay(0.06f))) {
-                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Brush.horizontalGradient(listOf(p.ac, p.ac.copy(alpha = 0.7f)))))
-                }
-
-                Spacer(Modifier.height(18.dp))
-
-                // Replay + Play/Pause
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(p.cr)
-                            .border(1.dp, p.bd, RoundedCornerShape(14.dp))
-                            .clickable {
-                                remainingMs = selectedDuration * 1000f
-                                timerState = TimerState.READY
-                            },
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Outlined.Refresh, null, tint = p.tt, modifier = Modifier.size(16.dp)) }
-                    Box(
-                        modifier = Modifier.size(54.dp).clip(RoundedCornerShape(18.dp))
-                            .background(if (timerState == TimerState.RUNNING) S1 else p.ac)
-                            .clickable {
-                                when (timerState) {
-                                    TimerState.READY -> {
-                                        remainingMs = selectedDuration * 1000f
-                                        timerState = TimerState.RUNNING
-                                    }
-                                    TimerState.RUNNING -> timerState = TimerState.PAUSED
-                                    TimerState.PAUSED -> timerState = TimerState.RUNNING
-                                    TimerState.FINISHED -> {
-                                        remainingMs = selectedDuration * 1000f
-                                        timerState = TimerState.READY
-                                    }
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            if (timerState == TimerState.RUNNING) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            null, tint = if (timerState == TimerState.RUNNING) p.ac else Color.White, modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(20.dp))
+
+            FormTipsCard(
+                tips = formTipsFor(exercise.group),
+                isDark = isDark,
+                strings = strings
+            )
 
             if (nextExerciseName != null) {
+                Spacer(Modifier.height(20.dp))
                 NextExerciseHint(
                     p = p,
                     name = nextExerciseName,
                     sets = nextExerciseSets,
                     strings = strings,
-                    cardBg = S1,
-                    border = Bdr
+                    cardBg = p.cr,
+                    border = p.bd
                 )
-                Spacer(Modifier.height(12.dp))
             }
+
+
+            SessionFooter(
+                text = strings.footerStretch.ifBlank { "Move well. Breathe deep. Recover faster." },
+                isDark = isDark
+            )
 
             Spacer(Modifier.height(AppConstants.BOTTOM_NAV_PADDING))
         }
+
+        // Bara sticky: doar Next Exercise (negru în dark mode).
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(if (isDark) Color.Black else Color.White)
+                .padding(bottom = 72.dp)
+        ) {
+            HorizontalDivider(color = Bdr)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Brush.horizontalGradient(listOf(Ember, EmberDark)))
+                        .clickable {
+                            if (onNextExercise != null) onNextExercise() else onFinishExercise()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = (if (onNextExercise != null) strings.nextExercise else strings.finish).uppercase(),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.6.sp,
+                            color = Color.White
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Icon(
+                            Icons.Default.SkipNext,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+
+    }
+    if (showDurationDialog) {
+        RestDurationDialog(
+            currentSeconds = selectedDuration,
+            isDark = isDark,
+            strings = strings,
+            presets = listOf(20, 30, 45, 60),
+            onDismiss = { showDurationDialog = false },
+            onConfirm = { seconds ->
+                selectedDuration = seconds
+                remainingMs = seconds * 1000f
+                timerState = TimerState.READY
+                showDurationDialog = false
+            }
+        )
     }
 }
 
@@ -357,9 +447,9 @@ private fun GifCard(
         modifier = Modifier
             .fillMaxWidth()
             .height(200.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(Color.White)
-            .border(1.dp, p.bd, RoundedCornerShape(20.dp))
+            .border(1.dp, p.bd, RoundedCornerShape(8.dp))
     ) {
         if (gifUrl != null) {
             AsyncImage(
@@ -393,7 +483,7 @@ private fun GifCard(
         // Muscle label bottom-left
         Text(
             text = LanguageManager.translateMuscleGroup(muscleGroup, strings).uppercase(),
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.sp,
             color = EmberLight.copy(alpha = 0.85f),
@@ -407,13 +497,13 @@ private fun GifCard(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(12.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(Ember.copy(alpha = 0.12f))
                 .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
             Text(
                 text = strings.exercise.uppercase(),
-                fontSize = 9.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
                 color = EmberLight
@@ -467,7 +557,7 @@ private fun NextExerciseHint(
             Spacer(Modifier.width(6.dp))
             Text(
                 text = sets,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = p.tt
             )
         }

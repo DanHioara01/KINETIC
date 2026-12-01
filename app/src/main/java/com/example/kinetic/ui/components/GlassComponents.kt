@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,13 +52,13 @@ import com.example.kinetic.ui.theme.*
  * Paleta de bază pentru efectul glass — ajustează la roșu/negru din tema Kinetic.
  */
 object GlassPalette {
-    val darkBackgroundTint = Color(0xFF1A0000)
-    val darkGlassBase = Color(0xFFB33A3A)
-    val darkBorderHighlight = Color(0xFFFF5A5A)
-    val lightGlassBase = Color(0xFFDC2626)       // Red base for light mode gradient
-    val lightBorderHighlight = Color(0xFFEF4444) // Softer red border for light mode
-    val lightCardTop = Color(0xFFFECACA)         // Light red tint at top (red-100)
-    val lightCardBottom = Color(0xFFFFFFFF)      // White at bottom
+    val darkBackgroundTint = DeepTealBlack   // navbar dark
+    val darkGlassBase = Color.White               // pearl glass base (navbar)
+    val darkBorderHighlight = Color.White         // pearl hairline border
+    val lightGlassBase = Color.White              // Pearl base for light mode gradient
+    val lightBorderHighlight = BorderPearlLight  // Soft gray pearl border for light mode
+    val lightCardTop = Color.White                // Pearl white at top
+    val lightCardBottom = Color.White      // White at bottom
 }
 
 /**
@@ -69,13 +70,12 @@ fun GlassBackground(
     isDark: Boolean = isSystemInDarkTheme(),
     content: @Composable BoxScope.() -> Unit
 ) {
-    val p = appPalette(isDark)
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(p.bg),
-        content = content
-    )
+        modifier = Modifier.fillMaxSize()
+    ) {
+        AppBackground(isDark = isDark)
+        content()
+    }
 }
 
 /**
@@ -84,7 +84,7 @@ fun GlassBackground(
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(20.dp),
+    shape: Shape = RoundedCornerShape(8.dp),
     isDark: Boolean = isSystemInDarkTheme(),
     cornerRadius: Dp = 20.dp,
     contentPadding: PaddingValues = PaddingValues(20.dp),
@@ -99,27 +99,15 @@ fun GlassCard(
     val resolvedTint = tint ?: if (isDark) defaultTint else lightTint
     val resolvedBorder = borderColor ?: if (isDark) defaultBorder else lightBorder
 
+    val solidBg = if (isDark) {
+        DarkCard
+    } else {
+        Color.White
+    }
     Box(
         modifier = modifier
             .clip(shape)
-            .background(
-                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                    colors = if (isDark) {
-                        listOf(
-                            resolvedTint.copy(alpha = 0.25f),
-                            resolvedTint.copy(alpha = 0.12f),
-                            Color.Black.copy(alpha = 0.20f)
-                        )
-                    } else {
-                        listOf(
-                            GlassPalette.lightCardTop,         // Subtle red tint at top
-                            Color.White.copy(alpha = 0.97f),   // Nearly white in middle
-                            GlassPalette.lightCardBottom        // Pure white at bottom
-                        )
-                    }
-                ),
-                shape = shape
-            )
+            .background(solidBg, shape = shape)
             .border(
                 width = 1.dp,
                 color = resolvedBorder.copy(alpha = if (isDark) 0.35f else 0.40f),
@@ -176,7 +164,7 @@ fun AppSectionLabel(
 ) {
     Text(
         text = text.uppercase(),
-        fontSize = 9.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 2.5.sp,
         color = p.tt,
@@ -190,12 +178,10 @@ fun AppBg(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val p = appPalette(isDark)
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(p.bg)
+        modifier = modifier.fillMaxSize()
     ) {
+        AppBackground(isDark = isDark)
         content()
     }
 }
@@ -213,6 +199,30 @@ class KineticHeaderController(
 )
 
 val LocalKineticHeader = staticCompositionLocalOf<KineticHeaderController?> { null }
+
+/** Marime unica pentru textul KINETIC peste tot: 20sp (ca Food Journal). */
+val KineticTitleFontSize = 20.sp
+val KineticTitleLetterSpacing = 4.sp
+
+/**
+ * Titlul de brand KINETIC — aceeasi marime peste tot (20sp, ca Food Journal).
+ */
+@Composable
+fun KineticBrandTitle(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Text(
+        "KINETIC",
+        fontFamily = Varien,
+        fontSize = KineticTitleFontSize,
+        letterSpacing = KineticTitleLetterSpacing,
+        // letterSpacing adaugă spațiu și după ultima literă; compensăm ca
+        // centrul VIZUAL al textului să fie exact pe mijlocul ecranului.
+        modifier = modifier.padding(end = 2.dp),
+        color = color
+    )
+}
 
 /**
  * Header-ul global Kinetic: iconiță (back sau meniu) + textul „KINETIC" +
@@ -239,24 +249,23 @@ fun KineticAppBar(
             .height(64.dp)
             .background(p.bg)
     ) {
-        // Titlul — plasat într-un Box care acoperă toată lățimea, centrat absolut
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            if (title != null) {
+        // Titlul de brand: ancorat la stânga, cu aer în jur (nu mai concurează
+        // cu nimic). Titlurile de pagină primite prin `title` rămân centrate.
+        if (title != null) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
                 title()
-            } else {
-                Text(
-                    "KINETIC",
-                    fontFamily = Varien,
-                    fontSize = 26.sp,
-                    letterSpacing = 6.sp,
-                    // letterSpacing adaugă spațiu și după ultima literă; compensăm ca
-                    // centrul VIZUAL al textului să fie exact pe mijlocul ecranului.
-                    modifier = Modifier.padding(end = 3.dp),
-                    color = p.tp
-                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 56.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                KineticBrandTitle(color = p.tp)
             }
         }
         // Iconița de navigare — stânga
@@ -270,7 +279,7 @@ fun KineticAppBar(
                         painterResource(R.drawable.ic_back_arrow),
                         contentDescription = strings.back,
                         tint = p.tp,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             } else {
@@ -279,10 +288,10 @@ fun KineticAppBar(
                 Box {
                     IconButton(onClick = controller?.onOpenMenu ?: {}) {
                         Icon(
-                            Icons.Default.Menu,
+                            painterResource(R.drawable.ic_kinetic_menu),
                             contentDescription = strings.menu,
                             tint = p.tp,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                     // Dot roșu pe hamburger când există cereri de prietenie primite
@@ -293,7 +302,7 @@ fun KineticAppBar(
                                 .padding(top = 6.dp, end = 6.dp)
                                 .size(10.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFEC0123))
+                                .background(Ember)
                                 .border(2.dp, p.bg, CircleShape)
                         )
                     }
@@ -305,7 +314,7 @@ fun KineticAppBar(
                                 .padding(top = if (hasPending) 18.dp else 6.dp, end = 6.dp)
                                 .size(10.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF4CAF50))
+                                .background(RecoveryGreen)
                                 .border(2.dp, p.bg, CircleShape)
                         )
                     }
@@ -326,6 +335,136 @@ fun KineticAppBar(
     }
 }
 
+/**
+ * Header standard al paginilor din sidemenu (model Calculator Metabolic):
+ * back arrow în stânga, titlu KINETIC centrat, buton meniu în dreapta.
+ */
+@Composable
+fun KineticPageAppBar(
+    onBack: () -> Unit,
+    onMenuClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    extraActions: @Composable RowScope.() -> Unit = {}
+) {
+    val context = LocalContext.current
+    val strings = LanguageManager.getStrings(context)
+    val controller = LocalKineticHeader.current
+    val isDark = controller?.isDark ?: isSystemInDarkTheme()
+    val p = appPalette(isDark)
+    KineticAppBar(
+        onBack = onBack,
+        // Fără `title` → KineticAppBar randează brand-ul „KINETIC" aliniat la stânga
+        // (varianta else: CenterStart + padding 56 după săgeata de back).
+        actions = {
+            extraActions()
+            IconButton(onClick = onMenuClick) {
+                Icon(Icons.Default.Menu, contentDescription = strings.menu, tint = p.tp, modifier = Modifier.size(24.dp))
+            }
+        },
+        modifier = modifier
+    )
+}
+
+/**
+ * Rând compact de acțiuni pentru paginile secundare (fără header-ul KINETIC).
+ * Stă direct în conținutul paginii, deci defilează împreună cu ea.
+ */
+@Composable
+fun InPageTopActions(
+    onBack: (() -> Unit)? = null,
+    onMenuClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 16.dp,
+    verticalPadding: Dp = 8.dp,
+    extraActions: @Composable RowScope.() -> Unit = {}
+) {
+    val context = LocalContext.current
+    val strings = LanguageManager.getStrings(context)
+    val controller = LocalKineticHeader.current
+    val isDark = controller?.isDark ?: isSystemInDarkTheme()
+    val p = appPalette(isDark)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(p.cr)
+                    .border(1.dp, p.bd, RoundedCornerShape(14.dp))
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_back_arrow),
+                    contentDescription = strings.back,
+                    tint = p.ts,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        } else {
+            Spacer(Modifier.size(44.dp))
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            extraActions()
+            if (onMenuClick != null) {
+                val hasPending = (controller?.pendingRequestsCount ?: 0) > 0
+                val hasUnread = controller?.hasUnreadMessages == true
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(p.cr)
+                            .border(1.dp, p.bd, RoundedCornerShape(14.dp))
+                            .clickable(onClick = onMenuClick),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_kinetic_menu),
+                            contentDescription = strings.menu,
+                            tint = p.tp,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    if (hasPending) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 5.dp, end = 5.dp)
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(Ember)
+                                .border(2.dp, p.bg, CircleShape)
+                        )
+                    }
+                    if (hasUnread) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = if (hasPending) 16.dp else 5.dp, end = 5.dp)
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(RecoveryGreen)
+                                .border(2.dp, p.bg, CircleShape)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun GradientNextExerciseButton(
     text: String,
@@ -337,7 +476,7 @@ fun GradientNextExerciseButton(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(brush = Brush.horizontalGradient(listOf(p.ac, Color(0xFFFF6B4A))))
+            .background(p.ac)
             .clickable { onClick() }
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center

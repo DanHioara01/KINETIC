@@ -44,8 +44,10 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import androidx.glance.text.FontFamily
 import androidx.glance.unit.ColorProvider
 import java.io.ByteArrayOutputStream
+import com.example.kinetic.ui.theme.*
 
 private const val WATER_TAG = "KineticWidget"
 private val WATER_RING_KEY = stringPreferencesKey("water_ring_bitmap_base64")
@@ -150,22 +152,35 @@ private fun WaterWidgetContent() {
     }
 
     // Whole widget is tappable: opens the app on the Water tab (water bottle screen).
+    // Volcanic: obsidian cald + accente Ember + cifre mono.
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(Color(0xCC0A0A0A))
+            .background(GlassWidgetBg)
             .cornerRadius(16.dp)
             .clickable(actionRunCallback<OpenWaterTabAction>())
             .padding(10.dp)
     ) {
-        // Title: centered KINETIC
+        // Title: centered KINETIC + micro-label volcanic
         Text(
             text = "KINETIC",
             modifier = GlanceModifier.fillMaxWidth(),
             style = TextStyle(
-                color = ColorProvider(Color.White),
-                fontSize = 13.sp,
+                color = ColorProvider(Cream),
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
+                fontFamily = androidx.glance.text.FontFamily.Monospace,
+                textAlign = TextAlign.Center
+            )
+        )
+        Text(
+            text = "HYDRATION ENGINE",
+            modifier = GlanceModifier.fillMaxWidth(),
+            style = TextStyle(
+                color = ColorProvider(TanGoldDial),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = androidx.glance.text.FontFamily.Monospace,
                 textAlign = TextAlign.Center
             )
         )
@@ -191,25 +206,27 @@ private fun WaterWidgetContent() {
                 // Water drop icon
                 Text(
                     text = "\uD83D\uDCA7",
-                    style = TextStyle(fontSize = 16.sp)
+                    style = TextStyle(fontSize = 14.sp)
                 )
                 Spacer(GlanceModifier.height(2.dp))
-                // Value
+                // Value (mono volcanic)
                 Text(
                     text = data.waterMl.toString(),
                     style = TextStyle(
-                        color = ColorProvider(Color.White),
+                        color = ColorProvider(Cream),
                         fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = androidx.glance.text.FontFamily.Monospace
                     ),
                     maxLines = 1
                 )
                 // Goal
                 Text(
-                    text = "/ ${data.waterGoalMl} ml",
+                    text = "/ ${data.waterGoalMl} ML",
                     style = TextStyle(
-                        color = ColorProvider(Color(0x99FFFFFF)),
-                        fontSize = 11.sp
+                        color = ColorProvider(CreamSoft60),
+                        fontSize = 11.sp,
+                        fontFamily = androidx.glance.text.FontFamily.Monospace
                     ),
                     maxLines = 1
                 )
@@ -229,21 +246,21 @@ private fun drawWaterRingBitmap(sizePx: Int, progress: Float): Bitmap {
     val centre = sizePx / 2f
     val rect = RectF(centre - radius, centre - radius, centre + radius, centre + radius)
 
-    // Track (gray circle)
+    // Track (volcanic obsidian-tinted circle)
     val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = stroke
-        color = 0x33FFFFFF
+        color = 0x2BF5EDDA
         strokeCap = Paint.Cap.ROUND
     }
     canvas.drawArc(rect, 0f, 360f, false, trackPaint)
 
-    // Progress arc (blue, starts from top)
+    // Progress arc (Ember, starts from top)
     if (progress > 0f) {
         val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
-            color = 0xFF34AADC.toInt()
+            color = 0xFFEC0123.toInt()
             strokeCap = Paint.Cap.ROUND
         }
         canvas.drawArc(rect, -90f, progress * 360f, false, progressPaint)

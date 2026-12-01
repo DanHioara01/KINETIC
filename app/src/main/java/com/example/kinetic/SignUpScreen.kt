@@ -84,7 +84,7 @@ fun SignUpScreen(
     }
 
     fun getPasswordStrength(pw: String): Int {
-        if (pw.length < 6) return 0
+        if (pw.length < AuthManager.MIN_PASSWORD_LENGTH) return 0
         var score = 0
         if (pw.length >= 8) score++
         if (pw.length >= 12) score++
@@ -109,7 +109,7 @@ fun SignUpScreen(
 
     fun doValidatePassword(value: String): Boolean {
         if (value.isBlank()) { passwordError = strings.passwordError; return false }
-        if (value.length < 6) { passwordError = strings.passwordError; return false }
+        if (value.length < AuthManager.MIN_PASSWORD_LENGTH) { passwordError = strings.passwordError; return false }
         passwordError = null; return true
     }
 
@@ -121,28 +121,16 @@ fun SignUpScreen(
 
     fun clearErrors() { firebaseError = null; isEmailInUse = false }
 
-    val isFormValid = name.length >= 2 && email.isNotBlank() && password.length >= 6 && confirmPassword == password && acceptedTerms
+    val isFormValid = name.length >= 2 && email.isNotBlank() && password.length >= AuthManager.MIN_PASSWORD_LENGTH && confirmPassword == password && acceptedTerms
 
     val accent = Ember
-    val glassBg = MediumTeal.copy(alpha = 0.25f)
-    val glassBorder = MediumTeal.copy(alpha = 0.4f)
-
-    val infiniteTransition = rememberInfiniteTransition(label = "logo")
-    val logoScale by infiniteTransition.animateFloat(
-        initialValue = 0.95f, targetValue = 1.05f,
-        animationSpec = infiniteRepeatable(tween(2000, easing = EaseInOutCubic), RepeatMode.Reverse),
-        label = "logoScale"
-    )
-    val logoAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.7f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2000, easing = EaseInOutCubic), RepeatMode.Reverse),
-        label = "logoAlpha"
-    )
+    val glassBg = Color.White.copy(alpha = 0.06f)
+    val glassBorder = Color.White.copy(alpha = 0.16f)
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = accent, unfocusedBorderColor = Cream.copy(alpha = 0.3f),
-        focusedContainerColor = Color(0xFF1A1A1A).copy(alpha = 0.8f),
-        unfocusedContainerColor = Color(0xFF151515).copy(alpha = 0.8f),
+        focusedContainerColor = InputBgFocused.copy(alpha = 0.8f),
+        unfocusedContainerColor = InputBgIdle.copy(alpha = 0.8f),
         focusedTextColor = Color.White, unfocusedTextColor = Color.White,
         focusedLabelColor = Cream, unfocusedLabelColor = Cream.copy(alpha = 0.9f),
         cursorColor = accent, focusedLeadingIconColor = accent,
@@ -155,8 +143,8 @@ fun SignUpScreen(
 
     val errorFieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = accent, unfocusedBorderColor = accent,
-        focusedContainerColor = Color(0xFF1A1A1A).copy(alpha = 0.8f),
-        unfocusedContainerColor = Color(0xFF151515).copy(alpha = 0.8f),
+        focusedContainerColor = InputBgFocused.copy(alpha = 0.8f),
+        unfocusedContainerColor = InputBgIdle.copy(alpha = 0.8f),
         focusedTextColor = Color.White, unfocusedTextColor = Color.White,
         focusedLabelColor = Cream, unfocusedLabelColor = Cream.copy(alpha = 0.9f),
         cursorColor = accent, focusedLeadingIconColor = accent,
@@ -173,10 +161,7 @@ fun SignUpScreen(
             modifier = Modifier.fillMaxSize().blur(2.dp), contentScale = ContentScale.Crop
         )
         Box(modifier = Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(DeepTealBlack.copy(alpha = 0.85f), DarkTeal.copy(alpha = 0.6f), DeepTealBlack.copy(alpha = 0.9f)))
-        ))
-        Box(modifier = Modifier.fillMaxSize().background(
-            Brush.radialGradient(listOf(Ember.copy(alpha = 0.12f), MediumTeal.copy(alpha = 0.05f), Color.Transparent), radius = 800f)
+            DeepTealBlack.copy(alpha = 0.85f)
         ))
 
         Column(
@@ -187,14 +172,6 @@ fun SignUpScreen(
 
             AnimatedVisibility(visible = visible, enter = scaleIn(initialScale = 0.3f, animationSpec = tween(800)) + fadeIn(animationSpec = tween(800))) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(
-                        painter = painterResource(id = R.drawable.logo), contentDescription = "Kinetic Logo",
-                        modifier = Modifier
-                            .size(56.dp)
-                            .graphicsLayer { scaleX = logoScale; scaleY = logoScale; alpha = logoAlpha }
-                            .shadow(20.dp, CircleShape, ambientColor = accent.copy(alpha = 0.4f))
-                    )
-                    Spacer(Modifier.height(8.dp))
                     Text(strings.createAccountTitle, fontSize = 24.sp, letterSpacing = 3.sp, color = Cream)
                 }
             }
@@ -204,8 +181,8 @@ fun SignUpScreen(
             // ── Form Fields ────────────────────────────────────────────
             AnimatedVisibility(visible = visible, enter = slideInVertically(initialOffsetY = { it / 3 }, animationSpec = tween(600, delayMillis = 200)) + fadeIn(animationSpec = tween(600, delayMillis = 200))) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().background(glassBg, RoundedCornerShape(20.dp))
-                        .border(1.dp, glassBorder, RoundedCornerShape(20.dp)).padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().background(glassBg, RoundedCornerShape(8.dp))
+                        .border(1.dp, glassBorder, RoundedCornerShape(8.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(
@@ -216,7 +193,7 @@ fun SignUpScreen(
                         modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
                         colors = if (nameError != null) errorFieldColors else fieldColors
                     )
-                    if (nameError != null) Text(nameError!!, color = accent, fontSize = 11.sp)
+                    if (nameError != null) Text(nameError!!, color = accent, fontSize = 12.sp)
 
                     OutlinedTextField(
                         value = email, onValueChange = { email = it; clearErrors(); if (emailError != null) doValidateEmail(it) },
@@ -228,7 +205,7 @@ fun SignUpScreen(
                         shape = RoundedCornerShape(14.dp),
                         colors = if (emailError != null) errorFieldColors else fieldColors
                     )
-                    if (emailError != null) Text(emailError!!, color = accent, fontSize = 11.sp)
+                    if (emailError != null) Text(emailError!!, color = accent, fontSize = 12.sp)
 
                     OutlinedTextField(
                             value = password, onValueChange = {
@@ -249,9 +226,9 @@ fun SignUpScreen(
                         modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
                         colors = if (passwordError != null) errorFieldColors else fieldColors
                     )
-                    if (passwordError != null) Text(passwordError!!, color = accent, fontSize = 11.sp)
+                    if (passwordError != null) Text(passwordError!!, color = accent, fontSize = 12.sp)
 
-                    if (password.length >= 6) {
+                    if (password.length >= AuthManager.MIN_PASSWORD_LENGTH) {
                         val strength = getPasswordStrength(password)
                         val strengthText = when (strength) { 1 -> strings.passwordStrengthWeak; 2 -> strings.passwordStrengthMedium; 3 -> strings.passwordStrengthStrong; else -> "" }
                         val strengthColor = when (strength) { 1 -> RecoveryRed; 2 -> RecoveryYellow; 3 -> RecoveryGreen; else -> Cream.copy(alpha = 0.3f) }
@@ -260,7 +237,7 @@ fun SignUpScreen(
                                 Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(fraction = strength / 3f).background(strengthColor, RoundedCornerShape(2.dp)))
                             }
                             Spacer(Modifier.width(8.dp))
-                            Text(strengthText, color = strengthColor, fontSize = 10.sp)
+                            Text(strengthText, color = strengthColor, fontSize = 12.sp)
                         }
                     }
 
@@ -278,7 +255,7 @@ fun SignUpScreen(
                         modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
                         colors = if (confirmPasswordError != null) errorFieldColors else fieldColors
                     )
-                    if (confirmPasswordError != null) Text(confirmPasswordError!!, color = accent, fontSize = 11.sp)
+                    if (confirmPasswordError != null) Text(confirmPasswordError!!, color = accent, fontSize = 12.sp)
 
                     HorizontalDivider(color = glassBorder, modifier = Modifier.padding(vertical = 4.dp))
 
@@ -298,7 +275,7 @@ fun SignUpScreen(
                             shape = RoundedCornerShape(14.dp), colors = fieldColors
                         )
                     }
-                    Text(strings.optional, color = Cream.copy(alpha = 0.7f), fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+                    Text(strings.optional, color = Cream.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
                 }
             }
 
@@ -343,16 +320,16 @@ fun SignUpScreen(
                     Checkbox(checked = acceptedTerms, onCheckedChange = { acceptedTerms = it },
                         colors = CheckboxDefaults.colors(checkedColor = accent, uncheckedColor = Cream.copy(alpha = 0.4f), checkmarkColor = Cream))
                     Spacer(Modifier.width(4.dp))
-                    Text(strings.termsPrefix, color = Cream.copy(alpha = 0.7f), fontSize = 11.sp)
+                    Text(strings.termsPrefix, color = Cream.copy(alpha = 0.7f), fontSize = 12.sp)
                 }
             }
 
             if (acceptedTerms) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    Text(strings.termsAndConditions, color = accent, fontSize = 11.sp,
+                    Text(strings.termsAndConditions, color = accent, fontSize = 12.sp,
                         modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { }.padding(horizontal = 2.dp))
-                    Text(" & ", color = Cream.copy(alpha = 0.7f), fontSize = 11.sp)
-                    Text(strings.privacyPolicyLink, color = accent, fontSize = 11.sp,
+                    Text(" & ", color = Cream.copy(alpha = 0.7f), fontSize = 12.sp)
+                    Text(strings.privacyPolicyLink, color = accent, fontSize = 12.sp,
                         modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { }.padding(horizontal = 2.dp))
                 }
             }
@@ -375,14 +352,14 @@ fun SignUpScreen(
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(50.dp).shadow(12.dp, RoundedCornerShape(16.dp), ambientColor = accent.copy(alpha = 0.3f)),
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                     enabled = !isLoadingCombined && isFormValid, contentPadding = PaddingValues(0.dp)
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize().background(
-                            Brush.horizontalGradient(if (isFormValid) listOf(accent, EmberDark) else listOf(MediumTeal, MediumTeal))
+                            if (isFormValid) accent else MediumTeal
                         ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -400,12 +377,12 @@ fun SignUpScreen(
             // ── OR Divider ─────────────────────────────────────────────
             AnimatedVisibility(visible = visible, enter = fadeIn(animationSpec = tween(600, delayMillis = 450))) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, glassBorder))))
-                    Box(modifier = Modifier.padding(horizontal = 14.dp).background(glassBg, RoundedCornerShape(20.dp))
-                        .border(1.dp, glassBorder, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 5.dp)) {
-                        Text(strings.or.uppercase(), color = Cream.copy(alpha = 0.6f), fontSize = 11.sp, letterSpacing = 3.sp)
+                    Box(modifier = Modifier.weight(1f).height(1.dp).background(glassBorder))
+                    Box(modifier = Modifier.padding(horizontal = 14.dp).background(glassBg, RoundedCornerShape(8.dp))
+                        .border(1.dp, glassBorder, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 5.dp)) {
+                        Text(strings.or.uppercase(), color = Cream.copy(alpha = 0.6f), fontSize = 12.sp, letterSpacing = 3.sp)
                     }
-                    Box(modifier = Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(glassBorder, Color.Transparent))))
+                    Box(modifier = Modifier.weight(1f).height(1.dp).background(glassBorder))
                 }
             }
 

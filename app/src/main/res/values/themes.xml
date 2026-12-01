@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Kinetic" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- API < 31: fereastra pornește pe negru pur (fără logo) până când
+         Compose preia controlul cu splash-ul propriu. Android 12+ folosește values-v31. -->
+    <style name="Theme.Kinetic" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_bg</item>
+    </style>
+
+    <!-- Stil Trendyol (API < 31): fara preview window — direct primul cadru Compose. -->
+    <style name="Theme.Kinetic.Launcher" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
 </resources>

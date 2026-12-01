@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.components.AppGlassCard
-import com.example.kinetic.ui.components.KineticAppBar
 import com.example.kinetic.ui.theme.*
 import com.example.kinetic.ui.theme.JetBrainsMono
 import java.util.Locale
@@ -48,15 +47,15 @@ data class PlateWeight(
 )
 
 private fun plateColorFor(weightKg: Double): Color = when (weightKg) {
-    25.0 -> Color(0xFFD32F2F)
-    20.0 -> Color(0xFF1565C0)
-    15.0 -> Color(0xFFFFCA28)
-    10.0 -> Color(0xFF2E7D32)
-    5.0 -> Color(0xFF616161)
-    2.5 -> Color(0xFF9E9E9E)
-    1.25 -> Color(0xFFBDBDBD)
-    0.5 -> Color(0xFFE0E0E0)
-    else -> Color(0xFFF5F5F5)
+    25.0 -> PlateRed
+    20.0 -> PlateBlue
+    15.0 -> PlateYellow
+    10.0 -> PlateGreen
+    5.0 -> PlateGray
+    2.5 -> PlateSilver
+    1.25 -> PlateLightGray
+    0.5 -> PlateOffWhite
+    else -> PlateWhite
 }
 
 fun calculatePlates(targetWeightKg: Double, barWeightKg: Double = 20.0): List<PlateWeight> {
@@ -67,32 +66,32 @@ fun calculatePlates(targetWeightKg: Double, barWeightKg: Double = 20.0): List<Pl
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlateCalculatorScreen(
-    isDark: Boolean,
+fun PlateCalculatorContent(
     strings: Strings,
-    onBack: () -> Unit
+    isDark: Boolean,
+    plateTargetKg: Double? = null
 ) {
     val p = appPalette(isDark)
 
     var inputWeight by remember { mutableStateOf("") }
     var barWeight by remember { mutableStateOf("20") }
     var isLbs by remember { mutableStateOf(false) }
+    val unit = if (isLbs) "lbs" else "kg"
+    val conversionFactor = if (isLbs) 2.20462 else 1.0
+    // Cross-link din tab-ul 1RM: seteaza greutatea tinta (convertita in unitatea curenta).
+    LaunchedEffect(plateTargetKg) {
+        if (plateTargetKg != null && plateTargetKg > 0) {
+            val shown = plateTargetKg * conversionFactor
+            inputWeight = String.format(Locale.US, "%.1f", shown)
+        }
+    }
     val targetWeight = inputWeight.toDoubleOrNull() ?: 0.0
     val bar = barWeight.toDoubleOrNull() ?: 20.0
     val plates = remember(targetWeight, bar) { calculatePlates(targetWeight, bar) }
-    val unit = if (isLbs) "lbs" else "kg"
-    val conversionFactor = if (isLbs) 2.20462 else 1.0
 
-    Scaffold(
-        topBar = {
-            KineticAppBar(onBack = onBack)
-        },
-        containerColor = p.bg
-    ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = AppConstants.BOTTOM_NAV_PADDING),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -272,5 +271,4 @@ fun PlateCalculatorScreen(
                 }
             }
         }
-    }
 }

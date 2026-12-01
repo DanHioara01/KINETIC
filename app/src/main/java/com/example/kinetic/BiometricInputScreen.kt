@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.components.AppGlassCard
-import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.theme.AppPalette
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.*
@@ -44,10 +44,20 @@ fun BiometricInputScreen(
     var arms by remember { mutableStateOf(latestEntry?.armsCm?.let { if (it > 0) String.format(java.util.Locale.ROOT, "%.1f", it) else "" } ?: "") }
 
     Scaffold(
-        topBar = {
-            KineticAppBar(
+        containerColor = Color.Transparent
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            InPageTopActions(
                 onBack = onBack,
-                actions = {
+                horizontalPadding = 0.dp,
+                extraActions = {
                     IconButton(onClick = {
                         val w = weight.toDoubleOrNull() ?: 0.0
                         val bf = bodyFat.toDoubleOrNull() ?: 0.0
@@ -58,21 +68,10 @@ fun BiometricInputScreen(
                         val ar = arms.toDoubleOrNull() ?: 0.0
                         onSave(w, bf, wa, hi, th, ch, ar)
                     }) {
-                        Icon(Icons.Default.Check, contentDescription = null, tint = p.ac, modifier = Modifier.size(28.dp))
+                        Icon(Icons.Default.Check, contentDescription = null, tint = p.ac, modifier = Modifier.size(24.dp))
                     }
                 }
             )
-        },
-        containerColor = p.bg
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
             Spacer(modifier = Modifier.height(4.dp))
 
             BiometricInputCard(

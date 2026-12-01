@@ -35,6 +35,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _exerciseSummaries = MutableStateFlow<Map<String, ExerciseSummary>>(emptyMap())
     val exerciseSummaries: StateFlow<Map<String, ExerciseSummary>> = _exerciseSummaries
 
+    /** Ce ai făcut ultima dată pe fiecare exercițiu (ultima sesiune, cea mai grea serie). */
+    private val _lastSessions = MutableStateFlow<Map<String, LastExerciseSession>>(emptyMap())
+    val lastSessions: StateFlow<Map<String, LastExerciseSession>> = _lastSessions
+
     private val _personalRecords = MutableStateFlow<List<PersonalRecordEntity>>(emptyList())
     val personalRecords: StateFlow<List<PersonalRecordEntity>> = _personalRecords
 
@@ -258,6 +262,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun getIstoricCuDate(userId: String, exerciseName: String, callback: (List<ExerciseWithDate>) -> Unit) {
+        viewModelScope.launch {
+            val result = antrenamentRepo.getIstoricCuDate(userId, exerciseName)
+            callback(result)
+        }
+    }
+
     fun getStatisticiExercitiu(userId: String, exerciseName: String, callback: (ExerciseStats) -> Unit) {
         viewModelScope.launch {
             val result = antrenamentRepo.getStatisticiExercitiu(userId, exerciseName)
@@ -314,6 +325,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Șterge un set din istoric și întoarce ce e nevoie ca UNDO să-l poată readăuga. */
+    fun deleteHistorySet(set: ExercitiuEntity, callback: (DeletedSetUndo?) -> Unit) {
+        viewModelScope.launch {
+            val snapshot = antrenamentRepo.snapshotForDelete(set)
+            antrenamentRepo.deleteSetSimple(set)
+            callback(snapshot)
+        }
+    }
+
+    fun restoreHistorySet(deleted: DeletedSetUndo, callback: () -> Unit) {
+        viewModelScope.launch {
+            antrenamentRepo.restoreDeletedSet(deleted)
+            callback()
+        }
+    }
+
     fun getProgresLunar(userId: String, exerciseName: String, callback: (List<ProgresLunar>) -> Unit) {
         viewModelScope.launch {
             val result = antrenamentRepo.getProgresLunar(userId, exerciseName)
@@ -325,6 +352,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val result = antrenamentRepo.getExerciseSummaries(userId, exerciseNames)
             _exerciseSummaries.value = _exerciseSummaries.value + result
+        }
+    }
+
+    fun loadLastSessions(userId: String, exerciseNames: List<String>) {
+        viewModelScope.launch {
+            val result = antrenamentRepo.getLastSessions(userId, exerciseNames)
+            if (result.isNotEmpty()) _lastSessions.value = _lastSessions.value + result
         }
     }
 
@@ -344,7 +378,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val startDate = preferencesManager.getWorkoutStartDate()
         val isDeloadActive = preferencesManager.isDeloadActive()
         val deloadFactor = preferencesManager.getDeloadReductionFactor()
-        val workout = WorkoutCycleGenerator.buildTodayWorkout(profile, startDate, isDeloadActive, deloadFactor)
+        // Starea aleasă azi în „How do you feel” modelează volumul antrenamentului.
+        val mood = preferencesManager.getTodayMood()
+        val workout = WorkoutCycleGenerator.buildTodayWorkout(profile, startDate, isDeloadActive, deloadFactor, mood)
 
         val debug = buildString {
             appendLine("=== DEBUG ===")
@@ -358,6 +394,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             appendLine("muscleGroups: ${workout.muscleGroups}")
             appendLine("exercises: ${workout.exercises.size}")
             appendLine("deloadActive: $isDeloadActive")
+            appendLine("mood: $mood")
         }
         _debugInfo.value = debug
         _todayWorkout.value = workout
@@ -370,14 +407,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         private val recoveryHoursMap = mapOf(
             "Abdomen" to 48L,
-            "Biceps" to 36L,
+            "Biceps" to 24L,
             "Triceps" to 48L,
             "Umeri" to 48L,
             "Piept" to 48L,
-            "Spate" to 72L,
-            "Picioare" to 72L,
-            "Fese" to 72L,
-            "Gambe" to 36L
+            "Spate" to 48L,
+            "Picioare" to 48L,
+            "Fese" to 48L,
+            "Gambe" to 24L,
+            "Antebrate" to 24L,
+            "Gat & Trapezi" to 48L
         )
 
         fun calculeazaTimpRamas(level: Double, grupa: String): Long {

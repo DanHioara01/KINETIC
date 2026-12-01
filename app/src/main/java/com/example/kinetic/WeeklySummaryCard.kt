@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.kinetic.ui.theme.JetBrainsMono
 import androidx.compose.ui.unit.sp
+import com.example.kinetic.ui.theme.*
 
 @Composable
 fun WeeklySummaryCard(
@@ -47,7 +48,7 @@ fun WeeklySummaryCard(
     strings: Strings,
     weightLabel: (Double) -> String
 ) {
-    val borderColor = if (isDark) Color(0x0FFFFFFF) else Color(0x14000000)
+    val borderColor = if (isDark) BorderFaintDark else BorderFaintLight
     val trackColor = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
 
     // Volum (kg sau lbs) — parsam numărul și unitatea din weightLabel
@@ -75,13 +76,13 @@ fun WeeklySummaryCard(
     val streakProgress = (bestStreak / 30f).coerceIn(0f, 1f)
 
     val workoutsColor = accent
-    val volumeColor = Color(0xFF2DD4A0)
-    val timeColor = Color(0xFF4E8CFF)
-    val streakColor = Color(0xFFF5A623)
+    val volumeColor = LiveGreen
+    val timeColor = InfoBlueSoft
+    val streakColor = AmberWarn
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.cardColors(containerColor = cardBg),
         border = BorderStroke(1.dp, borderColor)
     ) {
@@ -134,7 +135,8 @@ fun WeeklySummaryCard(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     trackColor = trackColor,
-                    borderColor = borderColor
+                    borderColor = borderColor,
+                    cardBg = cardBg
                 )
                 SummaryProgressCard(
                     modifier = Modifier.weight(1f),
@@ -149,7 +151,8 @@ fun WeeklySummaryCard(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     trackColor = trackColor,
-                    borderColor = borderColor
+                    borderColor = borderColor,
+                    cardBg = cardBg
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -170,7 +173,8 @@ fun WeeklySummaryCard(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     trackColor = trackColor,
-                    borderColor = borderColor
+                    borderColor = borderColor,
+                    cardBg = cardBg
                 )
                 SummaryProgressCard(
                     modifier = Modifier.weight(1f),
@@ -185,7 +189,8 @@ fun WeeklySummaryCard(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     trackColor = trackColor,
-                    borderColor = borderColor
+                    borderColor = borderColor,
+                    cardBg = cardBg
                 )
             }
 
@@ -195,7 +200,7 @@ fun WeeklySummaryCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            if (isDark) Color(0xFF1E1E1E) else iconBg,
+                            if (isDark) DarkCard else iconBg,
                             RoundedCornerShape(12.dp)
                         )
                         .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -206,7 +211,7 @@ fun WeeklySummaryCard(
                     Column {
                         Text(
                             strings.topExerciseLabel,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = textSecondary
                         )
                         Text(
@@ -236,7 +241,8 @@ private fun SummaryProgressCard(
     textPrimary: Color,
     textSecondary: Color,
     trackColor: Color,
-    borderColor: Color
+    borderColor: Color,
+    cardBg: Color
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
@@ -247,7 +253,7 @@ private fun SummaryProgressCard(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
         border = BorderStroke(1.dp, borderColor)
     ) {
         Column(modifier = Modifier.padding(14.dp, 16.dp)) {
@@ -258,7 +264,7 @@ private fun SummaryProgressCard(
             ) {
                 Text(
                     label,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     letterSpacing = 1.sp,
                     color = textSecondary,
                     maxLines = 1
@@ -292,7 +298,7 @@ private fun SummaryProgressCard(
                 if (unit.isNotEmpty()) {
                     Text(
                         text = " $unit",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = textSecondary,
                         modifier = Modifier.padding(bottom = 3.dp),
                         maxLines = 1

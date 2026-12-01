@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Despre noi · KINETIC</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="scrim"></div>
+  <aside id="sidebar-root"></aside>
+  <div class="shell">
+    <div id="header-root"></div>
+    <main class="content">
+      <div class="page-head">
+        <div class="eyebrow">KINETIC · despre</div>
+        <h1 class="page-title">Despre KINETIC</h1>
+        <p class="page-sub">Construim un jurnal de antrenamente care respectă timpul tău și datele tale.</p>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-card">
+          <h3>Misiune</h3>
+          <p style="color:var(--t2);margin-top:8px">Să facem urmărirea progresului simplă, precisă și privată. Fără zgomot, fără reclame.</p>
+        </div>
+        <div class="info-card">
+          <h3>Tehnologie</h3>
+          <p style="color:var(--t2);margin-top:8px">Kotlin Multiplatform, Compose, backend Node/Postgres, interfață web statică pentru laboratoare.</p>
+        </div>
+        <div class="info-card">
+          <h3>Echipă</h3>
+          <p style="color:var(--t2);margin-top:8px">Proiect academic — dezvoltare frontend și backend, design system propriu.</p>
+        </div>
+      </div>
+
+      <section class="section" style="margin-top:30px">
+        <div class="page-head">
+          <div class="eyebrow">Valori</div>
+          <h2 class="page-title" style="font-size:22px">Ce ne ghidează</h2>
+        </div>
+        <div class="kv"><span>Claritate</span><span>Interfețe cu o singură scară de neutre și un singur accent.</span></div>
+        <div class="kv"><span>Performanță</span><span>Date mock rapide, fără dependențe inutile.</span></div>
+        <div class="kv"><span>Respect</span><span>Export și ștergere cont (GDPR) la un click distanță.</span></div>
+      </section>
+    </main>
+    <div id="footer-root"></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/components/header.js"></script>
+  <script src="js/components/sidebar.js"></script>
+  <script src="js/components/footer.js"></script>
+  <script src="js/components/layout.js"></script>
+  <script src="js/components/modal.js"></script>
+  <script>
+    window.KineticLayout.mount({ active: 'home' });
+  </script>
+</body>
+</html>

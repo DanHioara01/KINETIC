@@ -99,11 +99,7 @@ fun LineChart(
 
         drawPath(
             path,
-            brush = Brush.verticalGradient(
-                colors = listOf(lineColor.copy(alpha = 0.3f), lineColor.copy(alpha = 0.0f)),
-                startY = chartTop,
-                endY = chartBottom
-            )
+            color = lineColor.copy(alpha = 0.12f)
         )
 
         for (i in 0 until points.size - 1) {

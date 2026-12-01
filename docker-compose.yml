@@ -3,7 +3,9 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      # Valoare implicită doar pentru dezvoltare locală; în producție setează
+      # POSTGRES_PASSWORD în .env (nu comite niciodată o parolă reală).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: kinetic
     volumes:
       - db_data:/var/lib/postgresql/data
@@ -32,7 +34,7 @@ services:
       PORT: 4242
       LOG_LEVEL: info
       # Database configuration (managed Postgres container above)
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/kinetic
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/kinetic
 
     # Resource limits
     deploy:

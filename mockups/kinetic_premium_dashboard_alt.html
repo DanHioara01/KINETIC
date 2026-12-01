@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KINETIC — Alternative Premium Mockup (Dark Editorial)</title>
+<style>
+  :root {
+    --bg: #0B0D0C;
+    --card: #141715;
+    --border: #232825;
+    --text: #F1F2EE;
+    --muted: #8A8F8A;
+    --accent: #7DD3A0;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  .phone { max-width: 420px; margin: 0 auto; min-height: 100vh; padding: 32px 24px 96px; }
+  .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 2px; color: var(--accent); text-transform: uppercase; }
+  h1 { font-size: 40px; font-weight: 700; letter-spacing: -1px; margin: 6px 0 32px; line-height: 1; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 16px; }
+  .hero .title { font-size: 15px; font-weight: 500; color: var(--muted); margin: 0 0 4px; text-transform: uppercase; letter-spacing: 1.5px; }
+  .hero .big { font-size: 44px; font-weight: 700; letter-spacing: -1.5px; margin: 0 0 8px; }
+  .hero .sub { font-size: 14px; color: var(--muted); margin: 0 0 20px; }
+  .exercise { display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--border); font-size: 15px; }
+  .exercise:first-of-type { border-top: none; padding-top: 0; }
+  .exercise .name { font-weight: 500; }
+  .exercise .meta { color: var(--muted); font-size: 13px; font-family: var(--mono); }
+  .btn {
+    display: block; width: 100%; height: 52px; line-height: 52px; text-align: center;
+    background: var(--accent); color: #0B0D0C; border: none; border-radius: 8px;
+    font-size: 15px; font-weight: 700; margin-top: 8px; cursor: pointer; letter-spacing: 0.5px;
+  }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; }
+  .stat .value { font-family: var(--mono); font-size: 32px; font-weight: 700; margin-top: 6px; color: var(--accent); }
+  .stat .unit { font-size: 12px; color: var(--muted); margin-left: 4px; }
+  .nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--card); border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    padding: 10px 0 18px; max-width: 420px; margin: 0 auto;
+  }
+  .nav .tab { text-align: center; font-size: 11px; color: var(--muted); padding: 6px 0; text-transform: uppercase; letter-spacing: 1px; }
+  .nav .tab.active { color: var(--accent); }
+  .nav .tab.active::after { content:""; display:block; width:16px; height:2px; background:var(--accent); margin:4px auto 0; }
+  .nav .icon { font-size: 18px; display: block; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="eyebrow">Good morning</div>
+  <h1>Alex</h1>
+
+  <div class="card hero">
+    <p class="title">Today's workout</p>
+    <p class="big">Push day</p>
+    <p class="sub">5 exercises · ~45 min</p>
+    <div class="exercise"><span class="name">Bench press</span><span class="meta">4 × 8</span></div>
+    <div class="exercise"><span class="name">Incline dumbbell press</span><span class="meta">3 × 10</span></div>
+    <div class="exercise"><span class="name">Triceps pushdown</span><span class="meta">3 × 12</span></div>
+    <button class="btn">START WORKOUT</button>
+  </div>
+
+  <div class="stats">
+    <div class="card stat">
+      <div class="label">Week volume</div>
+      <div class="value">12.4<span class="unit">k kg</span></div>
+    </div>
+    <div class="card stat">
+      <div class="label">Streak</div>
+      <div class="value">7<span class="unit">days</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="title">Recovery</p>
+    <p class="sub">Chest · 72% · ready tomorrow</p>
+  </div>
+</div>
+
+<nav class="nav">
+  <div class="tab active"><span class="icon">⌂</span>Home</div>
+  <div class="tab"><span class="icon"> </span>Train</div>
+  <div class="tab"><span class="icon">≈</span>Stats</div>
+  <div class="tab"><span class="icon">◉</span>Profile</div>
+</nav>
+</body>
+</html>

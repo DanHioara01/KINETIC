@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KINETIC — Premium Mockup (Profile)</title>
+<style>
+  :root {
+    --bg: #F7F7F5;
+    --card: #FFFFFF;
+    --border: #E6E6E2;
+    --text: #1A1A1A;
+    --muted: #6B6B66;
+    --accent: #E85D2A;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  .phone { max-width: 420px; margin: 0 auto; min-height: 100vh; padding: 24px 20px 96px; }
+  .hero { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+  .avatar { width: 64px; height: 64px; border-radius: 50%; background: #EDEDEA; border: 1px solid var(--border); }
+  .hero h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.3px; }
+  .hero .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .accordion {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+  .acc-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .acc-body { padding: 0 20px 20px; }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+    font-size: 15px;
+  }
+  .row:first-child { border-top: none; }
+  .row .label { color: var(--text); }
+  .row .value { color: var(--muted); font-size: 14px; }
+  .metric {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    font-size: 15px;
+  }
+  .metric .k { color: var(--muted); }
+  .metric .v { font-family: var(--mono); font-weight: 600; }
+  .nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--card); border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    padding: 8px 0 16px; max-width: 420px; margin: 0 auto;
+  }
+  .nav .tab { text-align: center; font-size: 12px; color: var(--muted); padding: 6px 0; }
+  .nav .tab.active { color: var(--text); }
+  .nav .tab.active::after { content:""; display:block; width:20px; height:2px; background:var(--accent); margin:4px auto 0; border-radius:2px; }
+  .nav .icon { font-size: 20px; display: block; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="hero">
+    <div class="avatar"></div>
+    <div>
+      <h1>Alex</h1>
+      <div class="sub">LV 12 · Spark · 47 workouts</div>
+    </div>
+  </div>
+
+  <div class="accordion">
+    <div class="acc-head">Măsurători <span>▾</span></div>
+    <div class="acc-body">
+      <div class="metric"><span class="k">Weight</span><span class="v">78 kg</span></div>
+      <div class="metric"><span class="k">Height</span><span class="v">182 cm</span></div>
+      <div class="metric"><span class="k">BMI</span><span class="v">23.5</span></div>
+      <div class="metric"><span class="k">Body fat</span><span class="v">14.2%</span></div>
+    </div>
+  </div>
+
+  <div class="accordion">
+    <div class="acc-head">Antrenament <span>▸</span></div>
+  </div>
+
+  <div class="accordion">
+    <div class="acc-head">Cont <span>▸</span></div>
+  </div>
+</div>
+
+<nav class="nav">
+  <div class="tab"><span class="icon">⌂</span>Home</div>
+  <div class="tab"><span class="icon"> </span>Train</div>
+  <div class="tab"><span class="icon">≈</span>Stats</div>
+  <div class="tab active"><span class="icon">◉</span>Profile</div>
+</nav>
+</body>
+</html>

@@ -127,6 +127,39 @@ class LoginHandler(
         }
     }
 
+    /**
+     * Finalizează autentificarea cu email când contul are MFA activ: Firebase a
+     * oprit login-ul la al doilea factor, iar codul îl rezolvă. Rezultatul trece
+     * prin același `completeLogin`, deci datele locale se migrează/împing identic.
+     */
+    suspend fun completeMfaLogin(code: String): Result<LoginResult> {
+        val oldUserId = userProfileManager.getOwnUserId()
+        val authResult = authManager.completeMfaSignIn(code)
+        return authResult.map { firebaseUser ->
+            val newUserId = firebaseUser.uid
+            if (oldUserId != newUserId && oldUserId != "local_user" && oldUserId.isNotBlank()) {
+                try {
+                    val db = AppDatabase.getDatabase(context)
+                    val prefs = PreferencesManager(context, userProfileManager)
+                    SyncRepository(db, NetworkClient.api, prefs)
+                        .migrateLocalDataToNewUser(oldUserId, newUserId)
+                } catch (e: Exception) {
+                    Log.e(TAG, "completeMfaLogin: migration failed", e)
+                }
+            }
+            val name = firebaseUser.displayName
+                ?: firebaseUser.email?.substringBefore("@")
+                ?: "User"
+            val result = LoginResult(
+                userId = newUserId,
+                name = name,
+                photoUri = firebaseUser.photoUrl?.toString() ?: ""
+            )
+            result.completeLogin("email")
+            result
+        }
+    }
+
     // ── Google ────────────────────────────────────────────────────────
 
     suspend fun loginWithGoogle(idToken: String): Result<LoginResult> {
@@ -180,6 +213,44 @@ class LoginHandler(
         }
     }
 
+    // ── Apple ────────────────────────────────────────────────────────
+
+    /**
+     * Apple Sign-In: fluxul web al Firebase (OAuthProvider „apple.com”) a autentificat
+     * deja contul când ajungem aici, deci preluăm userul curent și facem aceeași
+     * finalizare (sesiune, profil local, Firestore/backend, migrare date).
+     */
+    suspend fun loginWithApple(): Result<LoginResult> {
+        val firebaseUser = authManager.currentUser
+            ?: return Result.failure(
+                AuthManager.AuthException(
+                    "apple_login_incomplete",
+                    "Apple sign-in did not complete. Please try again."
+                )
+            )
+        val oldUserId = userProfileManager.getOwnUserId()
+        val newUserId = firebaseUser.uid
+        if (oldUserId != newUserId && oldUserId != "local_user" && oldUserId.isNotBlank()) {
+            try {
+                val db = AppDatabase.getDatabase(context)
+                val prefs = PreferencesManager(context, userProfileManager)
+                SyncRepository(db, NetworkClient.api, prefs)
+                    .migrateLocalDataToNewUser(oldUserId, newUserId)
+            } catch (e: Exception) {
+                Log.e(TAG, "loginWithApple: migration failed", e)
+            }
+        }
+        val name = firebaseUser.displayName?.takeIf { it.isNotBlank() } ?: "Apple User"
+        val photo = firebaseUser.photoUrl?.toString() ?: ""
+        val result = LoginResult(
+            userId = newUserId,
+            name = name,
+            photoUri = photo
+        )
+        result.completeLogin("apple")
+        return Result.success(result)
+    }
+
     // ── Guest / Anonymous ─────────────────────────────────────────────
 
     suspend fun loginAsGuest(): Result<LoginResult> {
@@ -209,6 +280,9 @@ class LoginHandler(
 
         val linkResult = authManager.linkWithEmailCredential(email, password)
         return linkResult.map { firebaseUser ->
+            // Contul nu mai e oaspete: pop-up-ul de MFA trebuie reevaluat acum.
+            preferencesManager.setMfaPromptDone(false)
+            MfaPromptTrigger.request()
             val name = firebaseUser.displayName ?: email.substringBefore("@")
             val result = LoginResult(
                 userId = firebaseUser.uid,
@@ -223,6 +297,8 @@ class LoginHandler(
     suspend fun linkGuestWithGoogle(idToken: String): Result<LoginResult> {
         val linkResult = authManager.linkWithGoogle(idToken)
         return linkResult.map { firebaseUser ->
+            preferencesManager.setMfaPromptDone(false)
+            MfaPromptTrigger.request()
             val name = firebaseUser.displayName ?: "Google User"
             val photo = firebaseUser.photoUrl?.toString() ?: ""
             val result = LoginResult(
@@ -238,6 +314,8 @@ class LoginHandler(
     suspend fun linkGuestWithFacebook(token: String): Result<LoginResult> {
         val linkResult = authManager.linkWithFacebook(token)
         return linkResult.map { firebaseUser ->
+            preferencesManager.setMfaPromptDone(false)
+            MfaPromptTrigger.request()
             val name = firebaseUser.displayName ?: "Facebook User"
             val photo = firebaseUser.photoUrl?.toString() ?: ""
             val result = LoginResult(

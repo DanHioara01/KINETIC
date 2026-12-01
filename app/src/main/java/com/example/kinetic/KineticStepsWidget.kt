@@ -40,6 +40,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
@@ -48,8 +49,12 @@ import androidx.glance.unit.ColorProvider
 import java.io.ByteArrayOutputStream
 import java.util.Calendar
 import java.util.Locale
+import com.example.kinetic.ui.theme.*
 
 private const val TAG = "KineticStepsWidget"
+
+/** Verdele semantic pentru timp activ (același ca `Kinetic.colors().live`), pe fundalul obsidian al widget-ului. */
+private const val ACTIVE_TIME_GREEN = 0xFF2DD4A0.toInt()
 private val RINGS_BITMAP_KEY = stringPreferencesKey("rings_bitmap_base64")
 
 /**
@@ -148,11 +153,9 @@ private fun loadStepsData(context: Context): StepsWidgetData {
     // session" baseline in prefs; use it when available (it also avoids double-counting
     // a route saved mid-session). Otherwise fall back to the summary snapshot cached
     // by provideGlance.
-    var routeDistanceKm: Double
     var routeDurationMs: Long
     var routeCalories: Double
     if (prefs.hasTodayCardioBaseline()) {
-        routeDistanceKm = prefs.getTodayCardioBaselineDist().coerceAtLeast(0.0)
         routeDurationMs = prefs.getTodayCardioBaselineDur().coerceAtLeast(0L)
         routeCalories = prefs.getTodayCardioBaselineCal().coerceAtLeast(0.0)
     } else {
@@ -163,19 +166,14 @@ private fun loadStepsData(context: Context): StepsWidgetData {
         } catch (_: Exception) {
             null
         }
-        routeDistanceKm = cached?.totalDistance ?: 0.0
         routeDurationMs = cached?.totalDuration ?: 0L
         routeCalories = cached?.totalCalories ?: 0.0
     }
-    val routeSteps = (routeDistanceKm * 1312).toInt().coerceIn(0, 99999)
-    val pedometerSteps = prefs.getTodaySteps().coerceIn(0, 99999)
-
     // Live GPS session (if any) — mirrors the home-page formula exactly so the
     // widget stays in sync while a session is running, not only after it's saved.
     val sessionActive = GpsTrackingState.isTracking || GpsTrackingState.isPaused
     val liveDist = if (sessionActive) GpsTrackingState.totalDistance else 0.0
     val liveDur = if (sessionActive) GpsTrackingState.elapsedTime else 0L
-    val liveSteps = if (sessionActive) GpsTrackingState.estimatedSteps else 0
     val liveCal = liveDist * cardioCalPerKm(GpsTrackingState.activityType)
 
     // Use movement-based active time (pedometer-based, not GPS duration)
@@ -183,13 +181,9 @@ private fun loadStepsData(context: Context): StepsWidgetData {
     val todayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
     val movementActiveMs = pedoPrefs.getLong("active_time_$todayKey", 0L)
     val totalDurationMs = movementActiveMs + liveDur
-    // Same as MainActivity.totalSteps: while GPS is on, take the max (the session's
-    // steps are estimated from distance, so adding the pedometer would double-count);
-    // otherwise saved routes + pedometer.
-    val steps = (
-        if (sessionActive) maxOf(routeSteps + liveSteps, pedometerSteps)
-        else routeSteps + pedometerSteps
-    ).coerceIn(0, 99999)
+    // Single source of truth: identical to the dashboard and notifications
+    // (saved GPS route estimate + pedometer, or max during a live session).
+    val steps = TodaySteps.resolve(context).steps
     val totalCalories = routeCalories + liveCal + (steps * 0.04)
 
     return StepsWidgetData(
@@ -243,10 +237,11 @@ private fun StepsWidgetContent() {
         Bitmap.createBitmap(280, 280, Bitmap.Config.ARGB_8888)
     }
 
+    // Volcanic: obsidian cald + accente Ember/TanGold/Aqua + cifre mono
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(Color(0xCC0A0A0A))
+            .background(GlassWidgetBg)
             .cornerRadius(16.dp)
             .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
     ) {
@@ -255,14 +250,26 @@ private fun StepsWidgetContent() {
                 .fillMaxSize()
                 .padding(10.dp)
         ) {
-            // ── Title: centered KINETIC ───────────────────────────
+            // ── Title: centered KINETIC + micro-label ──────────────
             Text(
                 text = "KINETIC",
                 modifier = GlanceModifier.fillMaxWidth(),
                 style = TextStyle(
-                    color = ColorProvider(Color.White),
-                    fontSize = 13.sp,
+                    color = ColorProvider(Cream),
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
+                    fontFamily = androidx.glance.text.FontFamily.Monospace,
+                    textAlign = TextAlign.Center
+                )
+            )
+            Text(
+                text = "BIO-PERFORMANCE",
+                modifier = GlanceModifier.fillMaxWidth(),
+                style = TextStyle(
+                    color = ColorProvider(TanGoldDial),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = androidx.glance.text.FontFamily.Monospace,
                     textAlign = TextAlign.Center
                 )
             )
@@ -295,22 +302,22 @@ private fun StepsWidgetContent() {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     WidgetMetricRow(
-                        dotColor = Color(0xFFFF3B30),
+                        dotColor = Ember,
                         label = data.stepsLabel.uppercase(),
                         valueText = formatSteps(data.steps),
                         goalText = "/ ${formatStepGoalShort(data.stepGoal)}"
                     )
                     Spacer(GlanceModifier.height(6.dp))
                     WidgetMetricRow(
-                        dotColor = Color(0xFF34C759),
+                        dotColor = Color(ACTIVE_TIME_GREEN),
                         label = data.activeTimeLabel.uppercase(),
                         valueText = data.activeMinutes.toString(),
                         goalText = "/ ${data.activeTimeGoalMin}",
-                        unit = "min"
+                        unit = "MIN"
                     )
                     Spacer(GlanceModifier.height(6.dp))
                     WidgetMetricRow(
-                        dotColor = Color(0xFF0A84FF),
+                        dotColor = AquaTier,
                         label = data.caloriesLabel.uppercase(),
                         valueText = data.calories.toInt().toString(),
                         goalText = "/ ${data.calorieGoal}"
@@ -345,9 +352,10 @@ private fun WidgetMetricRow(
             Text(
                 text = label,
                 style = TextStyle(
-                    color = ColorProvider(Color(0x99FFFFFF)),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Medium
+                    color = ColorProvider(CreamSoft60),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = androidx.glance.text.FontFamily.Monospace
                 ),
                 maxLines = 1
             )
@@ -355,9 +363,10 @@ private fun WidgetMetricRow(
                 Text(
                     text = valueText,
                     style = TextStyle(
-                        color = ColorProvider(Color.White),
+                        color = ColorProvider(Cream),
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = androidx.glance.text.FontFamily.Monospace
                     ),
                     maxLines = 1
                 )
@@ -366,8 +375,9 @@ private fun WidgetMetricRow(
                     Text(
                         text = unit,
                         style = TextStyle(
-                            color = ColorProvider(Color(0x99FFFFFF)),
-                            fontSize = 10.sp
+                            color = ColorProvider(CreamSoft60),
+                            fontSize = 11.sp,
+                            fontFamily = androidx.glance.text.FontFamily.Monospace
                         ),
                         maxLines = 1
                     )
@@ -375,8 +385,9 @@ private fun WidgetMetricRow(
                 Text(
                     text = goalText,
                     style = TextStyle(
-                        color = ColorProvider(Color(0x66FFFFFF)),
-                        fontSize = 11.sp
+                        color = ColorProvider(CreamSoft40),
+                        fontSize = 11.sp,
+                        fontFamily = androidx.glance.text.FontFamily.Monospace
                     ),
                     maxLines = 1
                 )
@@ -418,21 +429,22 @@ private fun drawRingsBitmap(
     val maxSweep = 270f
 
     data class Ring(val radius: Float, val progress: Float, val color: Int)
+    // Volcanic: pașilor Ember, timp activ verde, calorii Aqua
     val rings = listOf(
-        Ring(outerRadius, stepsProgress, 0xFFFF3B30.toInt()),  // steps — red (outer)
-        Ring(middleRadius, timeProgress, 0xFF34C759.toInt()), // active time — green (middle)
-        Ring(innerRadius, calProgress, 0xFF0A84FF.toInt())     // calories — blue (inner)
+        Ring(outerRadius, stepsProgress, 0xFFEC0123.toInt()),  // steps — Ember (outer)
+        Ring(middleRadius, timeProgress, ACTIVE_TIME_GREEN),   // active time — verde (middle)
+        Ring(innerRadius, calProgress, 0xFF7DD3FC.toInt())     // calories — Aqua (inner)
     )
 
     for ((radius, progress, colorInt) in rings) {
         if (radius <= 0f) continue
         val rect = RectF(centre - radius, centre - radius, centre + radius, centre + radius)
 
-        // Track (background arc)
+        // Track (volcanic cream-tinted arc)
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
-            color = 0x26FFFFFF  // alpha ~0.15, matches home page
+            color = 0x2BF5EDDA  // cream @ ~17%, obsidian-friendly
             strokeCap = Paint.Cap.ROUND
         }
         canvas.drawArc(rect, startAngle, maxSweep, false, trackPaint)

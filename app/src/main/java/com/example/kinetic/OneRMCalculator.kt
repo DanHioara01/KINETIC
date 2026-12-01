@@ -17,6 +17,8 @@ package com.example.kinetic
  * for strength, hypertrophy, and endurance training.
  */
 
+import androidx.compose.foundation.clickable
+import com.example.kinetic.ui.components.pressable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,11 +28,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.components.AppGlassCard
-import com.example.kinetic.ui.components.KineticAppBar
 import com.example.kinetic.ui.theme.*
 import com.example.kinetic.ui.theme.JetBrainsMono
 import java.util.Locale
@@ -45,10 +47,10 @@ typealias OneRMResult = com.example.kinetic.shared.OneRMResult
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OneRMCalculatorScreen(
-    isDark: Boolean,
+fun OneRMContent(
     strings: Strings,
-    onBack: () -> Unit
+    isDark: Boolean,
+    onUseWeight: (Double) -> Unit = {}
 ) {
     val p = appPalette(isDark)
 
@@ -59,21 +61,27 @@ fun OneRMCalculatorScreen(
     val results = remember(weightVal, repsVal) { calculate1RM(weightVal, repsVal) }
     val best1RM = results.maxByOrNull { it.weight }?.weight ?: 0.0
 
-    Scaffold(
-        topBar = {
-            KineticAppBar(onBack = onBack)
-        },
-        containerColor = p.bg
-    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Spacer(Modifier.height(4.dp))
+
+            AppGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                p = p,
+                cornerRadius = 16.dp
+            ) {
+                Text(
+                    strings.oneRmCalcNote,
+                    color = p.ts,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+            }
 
             AppGlassCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -129,8 +137,12 @@ fun OneRMCalculatorScreen(
             }
 
             if (results.isNotEmpty()) {
+                // Tap pe erou trimite 1RM-ul in tab-ul Discuri.
                 AppGlassCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .pressable { onUseWeight(best1RM) },
                     p = p,
                     cornerRadius = 16.dp
                 ) {
@@ -160,8 +172,12 @@ fun OneRMCalculatorScreen(
                 )
 
                 zones.forEach { (pct, label) ->
+                    // Tap pe zona trimite greutatea zonei in tab-ul Discuri.
                     AppGlassCard(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .pressable { onUseWeight(best1RM * pct) },
                         p = p,
                         cornerRadius = 12.dp
                     ) {
@@ -186,5 +202,4 @@ fun OneRMCalculatorScreen(
             }
             Spacer(Modifier.height(AppConstants.BOTTOM_NAV_PADDING))
         }
-    }
 }

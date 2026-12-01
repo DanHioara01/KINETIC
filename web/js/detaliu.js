@@ -1,13 +1,13 @@
 /*
- * Laborator 5 — pagina de detaliu a unui antrenament.
- * Antrenamentul se alege după ?id= din URL; seturile lui sunt filtrate din
- * sync_exercitii după `antrenamentUuid` (relația 1-N din Laboratorul 3) și
- * se randează tot cu .map().
+ * Pagina de detaliu: antrenamentul se alege după ?id= din URL, iar seturile lui
+ * sunt filtrate după `antrenamentUuid` (relația 1-N din bază).
+ * `id` vine din exterior, deci orice text afișat trece prin KineticSafe.escape.
  */
 (function () {
   var mock = window.KINETIC_MOCK || {};
   var antrenamente = mock.sync_antrenamente || [];
   var exercitii = mock.sync_exercitii || [];
+  var esc = window.KineticSafe.escape;
 
   var fmtNumar = new Intl.NumberFormat('ro-RO');
   var fmtData = new Intl.DateTimeFormat('ro-RO', {
@@ -42,7 +42,7 @@
   function randeazaGol(mesaj) {
     var box = document.getElementById('detaliu');
     box.innerHTML =
-      '<div class="empty"><p>' + mesaj + '</p>' +
+      '<div class="empty"><p>' + esc(mesaj) + '</p>' +
       '<button type="button" id="inapoi-jurnal">Înapoi la jurnal</button></div>';
     var btn = document.getElementById('inapoi-jurnal');
     if (btn) btn.addEventListener('click', function () { window.location.href = 'index.html'; });
@@ -65,7 +65,7 @@
     return (
       '<section class="exercise">' +
         '<div class="name">' +
-          '<h3>' + g.nume + '</h3>' +
+          '<h3>' + esc(g.nume) + '</h3>' +
           '<span>' + g.sets.length + ' seturi · ' + fmtNumar.format(total) + ' kg</span>' +
         '</div>' +
         '<table class="sets">' +
@@ -88,7 +88,7 @@
       '</a>' +
       '<div class="page-head">' +
         '<div class="eyebrow">Antrenament jurnalizat</div>' +
-        '<h1 class="page-title">' + a.grupaMusculara + '</h1>' +
+        '<h1 class="page-title">' + esc(a.grupaMusculara) + '</h1>' +
         '<p class="page-sub">' + fmtData.format(new Date(a.data)) + ' · ' + fmtOra.format(new Date(a.data)) + '</p>' +
       '</div>' +
       '<div class="stats">' +
@@ -101,8 +101,13 @@
       '</div>' +
       '<div class="notes-block">' +
         '<span class="eyebrow">Notițe</span>' +
-        '<p>' + a.notes + '</p>' +
+        '<p>' + esc(a.notes) + '</p>' +
       '</div>' +
+      '<section class="notes-block" style="margin-top:18px">' +
+        '<span class="eyebrow">Recenzii (mock)</span>' +
+        '<p>„Antrenament intens, dar bine structurat.” — Andrei</p>' +
+        '<p>„Volum bun pentru grupa țintă.” — Maria</p>' +
+      '</section>' +
       seturi.map(sectiuneExercitiu).join('');
   }
 

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panou admin · KINETIC</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="scrim"></div>
+  <aside id="sidebar-root"></aside>
+  <div class="shell">
+    <div id="header-root"></div>
+    <main class="content">
+      <div class="admin-head">
+        <div>
+          <div class="eyebrow">KINETIC · admin</div>
+          <h1 class="page-title">Panou de administrare</h1>
+        </div>
+        <div class="cta-row" style="margin:0">
+          <a class="btn primary sm" href="admin-form.html">+ Adaugă element</a>
+        </div>
+      </div>
+
+      <div class="admin-cards" id="dashboard">
+        <div class="admin-card"><div class="label">Utilizatori</div><div class="val" id="c-users">0</div></div>
+        <div class="admin-card"><div class="label">Antrenamente</div><div class="val" id="c-workouts">0</div></div>
+        <div class="admin-card"><div class="label">Exerciții</div><div class="val" id="c-ex">0</div></div>
+        <div class="admin-card"><div class="label">Status</div><div class="val">OK</div></div>
+      </div>
+
+      <div class="page-head" style="margin-bottom:12px">
+        <div class="eyebrow">Înregistrări</div>
+        <h2 class="page-title" style="font-size:20px">Utilizatori</h2>
+      </div>
+
+      <div class="table-wrap" id="utilizatori">
+        <table class="table" id="admin-table">
+          <thead>
+            <tr><th>ID</th><th>Nume</th><th>Email</th><th>Status</th><th>Acțiuni</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="pagination"></div>
+
+      <section class="section" style="margin-top:30px">
+        <div class="page-head" style="margin-bottom:12px">
+          <div class="eyebrow">Antrenamente (mock)</div>
+          <h2 class="page-title" style="font-size:20px">Toate înregistrările</h2>
+        </div>
+        <div class="table-wrap" id="antrenamente">
+          <table class="table" id="workouts-table">
+            <thead>
+              <tr><th>Data</th><th>Grupă</th><th>Volum (kg)</th><th>Status</th><th>Acțiuni</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" id="exercitii" style="margin-top:30px">
+        <div class="page-head" style="margin-bottom:12px">
+          <div class="eyebrow">Exerciții (mock)</div>
+          <h2 class="page-title" style="font-size:20px">Catalog exerciții</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Nume</th><th>Grupă</th><th>Echipament</th></tr></thead>
+            <tbody id="ex-table"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" id="rapoarte" style="margin-top:30px">
+        <div class="page-head" style="margin-bottom:12px">
+          <div class="eyebrow">Rapoarte (mock)</div>
+          <h2 class="page-title" style="font-size:20px">Sumar</h2>
+        </div>
+        <div class="empty"><p>Rapoartele detaliate vor fi disponibile ulterior.</p></div>
+      </section>
+    </main>
+    <div id="footer-root"></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/safe-html.js"></script>
+  <script src="js/components/header.js"></script>
+  <script src="js/components/admin-sidebar.js"></script>
+  <script src="js/components/footer.js"></script>
+  <script src="js/components/admin-layout.js"></script>
+  <script src="js/components/modal.js"></script>
+  <script src="js/validation.js"></script>
+  <script>
+    (function () {
+      window.KineticAdminLayout.mount({ active: 'dashboard' });
+
+      var mock = window.KINETIC_MOCK || {};
+      var antrenamente = mock.sync_antrenamente || [];
+      var exercitii = mock.sync_exercitii || [];
+      var esc = window.KineticSafe.escape;
+
+      // utilizatori mock
+      var users = [
+        { id: 'usr_7Kd9xQ2mN5pLvT8sR1dF6jH4', name: 'Andrei Hioară', email: 'andrei@kinetic.app', status: 'activ' },
+        { id: 'usr_2Ab3cD4eF5gH6iJ7kL8mN9oP', name: 'Maria Popescu', email: 'maria@kinetic.app', status: 'activ' },
+        { id: 'usr_9Zy8xW7vU6tS5rQ4pO3nM2lK', name: 'Radu Ionescu', email: 'radu@kinetic.app', status: 'inactiv' }
+      ];
+
+      document.getElementById('c-users').textContent = users.length;
+      document.getElementById('c-workouts').textContent = antrenamente.length;
+      document.getElementById('c-ex').textContent = new Set(exercitii.map(function(e){return e.numeExercitiu;})).size;
+
+      var tbody = document.querySelector('#admin-table tbody');
+      tbody.innerHTML = users.map(function (u) {
+        return '<tr>' +
+          '<td class="mono">' + esc(u.id.slice(0,12)) + '…</td>' +
+          '<td>' + esc(u.name) + '</td>' +
+          '<td>' + esc(u.email) + '</td>' +
+          '<td><span class="status ' + (u.status === 'activ' ? 'ok' : 'pending') + '">' + esc(u.status) + '</span></td>' +
+          '<td class="row-actions">' +
+            '<a class="btn ghost sm" href="admin-form.html?id=' + encodeURIComponent(u.id) + '">Editează</a>' +
+            '<button class="btn danger sm" type="button" data-delete-user="' + esc(u.id) + '">Șterge</button>' +
+          '</td>' +
+        '</tr>';
+      }).join('');
+
+      var extbody = document.querySelector('#ex-table');
+      if (extbody) {
+        var exNames = [];
+        exercitii.forEach(function (s) { if (exNames.indexOf(s.numeExercitiu) === -1) exNames.push(s.numeExercitiu); });
+        extbody.innerHTML = exNames.map(function (n) {
+          return '<tr><td>' + esc(n) + '</td><td>' + (exercitii.find(function(x){return x.numeExercitiu===n;}).antrenamentUuid ? '—' : '—') + '</td><td>haltere</td></tr>';
+        }).join('');
+      }
+
+      var wtbody = document.querySelector('#workouts-table tbody');
+      var fmtData = new Intl.DateTimeFormat('ro-RO', { day:'2-digit', month:'short', year:'numeric', timeZone:'Europe/Bucharest' });
+      var fmtNumar = new Intl.NumberFormat('ro-RO');
+      wtbody.innerHTML = antrenamente.map(function (a) {
+        return '<tr>' +
+          '<td>' + fmtData.format(new Date(a.data)) + '</td>' +
+          '<td>' + esc(a.grupaMusculara) + '</td>' +
+          '<td>' + fmtNumar.format(a.totalWeight) + '</td>' +
+          '<td><span class="status ok">publicat</span></td>' +
+          '<td class="row-actions">' +
+            '<a class="btn ghost sm" href="admin-form.html?id=' + encodeURIComponent(a.uuid) + '">Editează</a>' +
+            '<button class="btn danger sm" type="button" data-delete-workout="' + esc(a.uuid) + '">Șterge</button>' +
+          '</td>' +
+        '</tr>';
+      }).join('');
+
+      // paginare mock (utilizatori)
+      var pag = document.getElementById('pagination');
+      pag.innerHTML = '<button class="active">1</button><button disabled>2</button><button disabled>3</button>';
+
+      document.addEventListener('click', function (e) {
+        var delU = e.target.closest ? e.target.closest('[data-delete-user]') : null;
+        if (delU) {
+          window.KineticModal.confirm({ title: 'Ștergere utilizator', message: 'Sigur ștergi acest utilizator?' }).then(function (ok) {
+            if (ok) window.KineticModal.alert({ title: 'Șters', message: 'Utilizator șters (mock).', type: 'success' });
+          });
+          return;
+        }
+        var delW = e.target.closest ? e.target.closest('[data-delete-workout]') : null;
+        if (delW) {
+          window.KineticModal.confirm({ title: 'Ștergere antrenament', message: 'Sigur ștergi acest antrenament?' }).then(function (ok) {
+            if (ok) window.KineticModal.alert({ title: 'Șters', message: 'Antrenament șters (mock).', type: 'success' });
+          });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

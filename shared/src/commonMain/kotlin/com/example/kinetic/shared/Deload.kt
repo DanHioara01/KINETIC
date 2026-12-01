@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
@@ -17,7 +18,13 @@ import androidx.room.RoomDatabaseConstructor
  * app's 30 migrations keep working).
  */
 
-@Entity(tableName = "deload_weeks")
+@Entity(
+    tableName = "deload_weeks",
+    indices = [
+        Index(value = ["userId", "completed", "endDate"]),
+        Index(value = ["userId", "startDate"])
+    ]
+)
 data class DeloadWeekEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String = "",
@@ -80,7 +87,7 @@ interface DeloadWeekDao {
         AdUnlockEntity::class,
         MessageEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 @androidx.room.TypeConverters(FoodUnitTypeConverter::class)

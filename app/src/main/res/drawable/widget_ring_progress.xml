@@ -9,7 +9,7 @@
             android:innerRadiusRatio="2.6"
             android:thicknessRatio="12.5"
             android:useLevel="false">
-            <solid android:color="#33FFFFFF" />
+            <solid android:color="#2BF5EDDA" />
         </shape>
     </item>
     <item android:id="@android:id/progress">
@@ -23,7 +23,7 @@
                 android:innerRadiusRatio="2.6"
                 android:thicknessRatio="12.5"
                 android:useLevel="true">
-                <solid android:color="#FF34AADC" />
+                <solid android:color="#FFEC0123" />
             </shape>
         </rotate>
     </item>

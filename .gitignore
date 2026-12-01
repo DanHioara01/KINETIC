@@ -33,4 +33,16 @@ keystore.properties
 kinetic-release.jks
 *.jks
 build_err.txt
+# Arhive de siguranță locale (Laborator 8) — nu se comit și nu se predau
+backup/
+
+# JVM crash dumps / JIT replay logs (conțin fragmente de mediu)
+hs_err_pid*.log
+replay_pid*.log
+*.hprof
 /shared/build
+
+# Capturi de debug / jurnale de lucru locale (nu se predau)
+.debug_shots/
+.zwork/
+tools/anatomy3d/build/

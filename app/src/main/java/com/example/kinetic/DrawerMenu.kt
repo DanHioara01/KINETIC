@@ -3,6 +3,7 @@ package com.example.kinetic
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -37,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.kinetic.ui.components.pressable
 import coil.compose.AsyncImage
 import com.example.kinetic.ui.theme.*
 import kotlin.math.PI
@@ -50,7 +53,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 
-enum class DrawerPage { STATS, CALENDAR, FOOD_JOURNAL, AI_TRAINER, FRIENDS, GPS_CARDIO, REST_DAYS, PLATE_CALCULATOR, ONE_RM_CALCULATOR, SAVED_EXERCISES, WEIGHT_GOAL, BODY_FAT_CALCULATOR, WORKOUT_ANALYTICS, READINESS, MESSAGES, WORKOUT_PLANS }
+enum class DrawerPage { STATS, CALENDAR, FOOD_JOURNAL, AI_TRAINER, FRIENDS, GPS_CARDIO, REST_DAYS, STRENGTH_TOOLS, TOOLS, SAVED_EXERCISES, WEIGHT_GOAL, BODY_FAT_CALCULATOR, WORKOUT_ANALYTICS, MESSAGES, WORKOUT_PLANS, CONTACT }
 
 fun DrawerPage.toDrawerScreen(): DrawerScreen = when (this) {
     DrawerPage.STATS -> DrawerScreen.Calendar
@@ -60,15 +63,15 @@ fun DrawerPage.toDrawerScreen(): DrawerScreen = when (this) {
     DrawerPage.FRIENDS -> DrawerScreen.Friends
     DrawerPage.GPS_CARDIO -> DrawerScreen.GpsCardio
     DrawerPage.REST_DAYS -> DrawerScreen.RestDays
-    DrawerPage.PLATE_CALCULATOR -> DrawerScreen.Calendar
-    DrawerPage.ONE_RM_CALCULATOR -> DrawerScreen.Calendar
+    DrawerPage.STRENGTH_TOOLS -> DrawerScreen.Calendar
+    DrawerPage.TOOLS -> DrawerScreen.Calendar
     DrawerPage.SAVED_EXERCISES -> DrawerScreen.SavedExercises
     DrawerPage.WEIGHT_GOAL -> DrawerScreen.WeightGoal
     DrawerPage.BODY_FAT_CALCULATOR -> DrawerScreen.BodyFatCalculator
     DrawerPage.WORKOUT_ANALYTICS -> DrawerScreen.Calendar
-    DrawerPage.READINESS -> DrawerScreen.Calendar
     DrawerPage.MESSAGES -> DrawerScreen.Messages
     DrawerPage.WORKOUT_PLANS -> DrawerScreen.WorkoutPlans
+    DrawerPage.CONTACT -> DrawerScreen.Contact
 }
 
 fun DrawerScreen.toDrawerPage(): DrawerPage = when (this) {
@@ -83,6 +86,7 @@ fun DrawerScreen.toDrawerPage(): DrawerPage = when (this) {
     DrawerScreen.BodyFatCalculator -> DrawerPage.BODY_FAT_CALCULATOR
     DrawerScreen.Messages -> DrawerPage.MESSAGES
     DrawerScreen.WorkoutPlans -> DrawerPage.WORKOUT_PLANS
+    DrawerScreen.Contact -> DrawerPage.CONTACT
 }
 
 data class LanguageOption(
@@ -156,13 +160,7 @@ fun DrawerMenu(
         modifier = Modifier
             .width(320.dp)
             .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        lerp(Color(0xFFE8E8E8), Color(0xFF1A1A1A), themeProgress),
-                        lerp(Color(0xFFE0E0E0), Color(0xFF121212), themeProgress),
-                        lerp(Color(0xFFD8D8D8), Color(0xFF0D0D0D), themeProgress)
-                    )
-                )
+                lerp(ThemeToggleTrackLight, DeepTealBlack, themeProgress)
             )
     ) {
         Column(
@@ -191,36 +189,25 @@ fun DrawerMenu(
                             // Sufix de cache-busting sigur pentru orice tip de URL (Firebase Storage / file://)
                             model = cacheBustedPhotoUrl(profilePhotoUri, profilePhotoVersion),
                             contentDescription = null,
+                            // Poza implicită cât se încarcă / dacă URL-ul e invalid
+                            placeholder = painterResource(id = R.drawable.img_default_avatar),
+                            error = painterResource(id = R.drawable.img_default_avatar),
+                            fallback = painterResource(id = R.drawable.img_default_avatar),
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape),
                             contentScale = ContentScale.Crop
                         )
                     } else {
-                        Box(
+                        // Avatar implicit — poza default de profil
+                        Image(
+                            painter = painterResource(id = R.drawable.img_default_avatar),
+                            contentDescription = null,
                             modifier = Modifier
                                 .size(64.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(
-                                            if (isDark) Color(0xFFFF3C3C) else LightPrimaryRed,
-                                            Color(0xFFFF6B4A)
-                                        ),
-                                        start = Offset.Zero,
-                                        end = Offset(64f, 64f)
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                profileName.split(" ").mapNotNull { it.firstOrNull() }
-                                    .take(2).joinToString("").uppercase().ifBlank { "K" },
-                                color = Color.White,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                                .clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
                     }
                     Spacer(Modifier.width(16.dp))
                     Column {
@@ -284,6 +271,7 @@ fun DrawerMenu(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     iconBg = iconBg,
+                    isDark = isDark,
                     onClick = { onNavigate(DrawerPage.CALENDAR); onClose() }
                 )
                 DrawerNavItem(
@@ -295,18 +283,8 @@ fun DrawerMenu(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     iconBg = iconBg,
+                    isDark = isDark,
                     onClick = { onNavigate(DrawerPage.FOOD_JOURNAL); onClose() }
-                )
-                DrawerNavItem(
-                    icon = Icons.Default.Psychology,
-                    label = strings.aiTrainer,
-                    selected = currentPage == DrawerPage.AI_TRAINER,
-                    accent = accent,
-                    selectedBg = selectedBg,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    iconBg = iconBg,
-                    onClick = { onNavigate(DrawerPage.AI_TRAINER); onClose() }
                 )
                 DrawerNavItem(
                     icon = Icons.Default.People,
@@ -317,8 +295,22 @@ fun DrawerMenu(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     iconBg = iconBg,
+                    isDark = isDark,
                     badge = pendingRequestsCount,
                     onClick = { onNavigate(DrawerPage.FRIENDS); onClose() }
+                )
+                DrawerNavItem(
+                    icon = Icons.Default.MailOutline,
+                    label = strings.messages,
+                    selected = currentPage == DrawerPage.MESSAGES,
+                    accent = accent,
+                    selectedBg = selectedBg,
+                    textPrimary = textPrimary,
+                    textSecondary = textSecondary,
+                    iconBg = iconBg,
+                    isDark = isDark,
+                    badge = unreadMessagesCount,
+                    onClick = { onNavigate(DrawerPage.MESSAGES); onClose() }
                 )
                 DrawerNavItem(
                     icon = Icons.Default.Bookmark,
@@ -329,6 +321,7 @@ fun DrawerMenu(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     iconBg = iconBg,
+                    isDark = isDark,
                     onClick = { onNavigate(DrawerPage.SAVED_EXERCISES); onClose() }
                 )
             }
@@ -349,6 +342,7 @@ fun DrawerMenu(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     iconBg = iconBg,
+                    isDark = isDark,
                     onClick = { onNavigate(DrawerPage.GPS_CARDIO); onClose() }
                 )
                 DrawerNavItem(
@@ -360,11 +354,12 @@ fun DrawerMenu(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     iconBg = iconBg,
+                    isDark = isDark,
                     onClick = { onNavigate(DrawerPage.REST_DAYS); onClose() }
                 )
             }
 
-            // Tools & Calculators
+            // Tools & Calculators (hub unic -> ToolsScreen)
             GlassmorphismDrawerCard(
                 isDark = isDark,
                 headerLabel = strings.tools,
@@ -372,66 +367,23 @@ fun DrawerMenu(
                 hazeState = hazeState
             ) {
                 DrawerNavItem(
-                    icon = Icons.Default.Calculate,
-                    label = strings.plateCalculatorTitle,
-                    selected = currentPage == DrawerPage.PLATE_CALCULATOR,
+                    icon = Icons.Default.Construction,
+                    label = strings.tools.ifBlank { "Tools" },
+                    selected = currentPage == DrawerPage.TOOLS,
                     accent = accent,
                     selectedBg = selectedBg,
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     iconBg = iconBg,
-                    onClick = { onNavigate(DrawerPage.PLATE_CALCULATOR); onClose() }
-                )
-                DrawerNavItem(
-                    icon = Icons.Default.EmojiEvents,
-                    label = strings.oneRmCalculator,
-                    selected = currentPage == DrawerPage.ONE_RM_CALCULATOR,
-                    accent = accent,
-                    selectedBg = selectedBg,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    iconBg = iconBg,
-                    onClick = { onNavigate(DrawerPage.ONE_RM_CALCULATOR); onClose() }
-                )
-                DrawerNavItem(
-                    icon = Icons.Default.Flag,
-                    label = strings.weightGoal ?: "Weight Goal",
-                    selected = currentPage == DrawerPage.WEIGHT_GOAL,
-                    accent = accent,
-                    selectedBg = selectedBg,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    iconBg = iconBg,
-                    onClick = { onNavigate(DrawerPage.WEIGHT_GOAL); onClose() }
-                )
-                DrawerNavItem(
-                    icon = Icons.Default.MonitorWeight,
-                    label = strings.bodyFatCalculator ?: "Body Fat Calculator",
-                    selected = currentPage == DrawerPage.BODY_FAT_CALCULATOR,
-                    accent = accent,
-                    selectedBg = selectedBg,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    iconBg = iconBg,
-                    onClick = { onNavigate(DrawerPage.BODY_FAT_CALCULATOR); onClose() }
-                )
-                DrawerNavItem(
-                    icon = Icons.Default.FavoriteBorder,
-                    label = strings.readinessTitle.ifBlank { "Readiness" },
-                    selected = currentPage == DrawerPage.READINESS,
-                    accent = accent,
-                    selectedBg = selectedBg,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    iconBg = iconBg,
-                    onClick = { onNavigate(DrawerPage.READINESS); onClose() }
+                    isDark = isDark,
+                    onClick = { onNavigate(DrawerPage.TOOLS); onClose() }
                 )
             }
 
             // Workout Plans section
             GlassmorphismDrawerCard(
                 isDark = isDark,
-                headerLabel = "Training",
+                headerLabel = strings.trainingSectionLabel,
                 textSecondary = textSecondary,
                 hazeState = hazeState
             ) {
@@ -444,28 +396,8 @@ fun DrawerMenu(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     iconBg = iconBg,
+                    isDark = isDark,
                     onClick = { onNavigate(DrawerPage.WORKOUT_PLANS); onClose() }
-                )
-            }
-
-            // Messages section
-            GlassmorphismDrawerCard(
-                isDark = isDark,
-                headerLabel = "Messages",
-                textSecondary = textSecondary,
-                hazeState = hazeState
-            ) {
-                DrawerNavItem(
-                    icon = Icons.Default.MailOutline,
-                    label = "Messages",
-                    selected = currentPage == DrawerPage.MESSAGES,
-                    accent = accent,
-                    selectedBg = selectedBg,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    iconBg = iconBg,
-                    badge = unreadMessagesCount,
-                    onClick = { onNavigate(DrawerPage.MESSAGES); onClose() }
                 )
             }
 
@@ -480,11 +412,13 @@ fun DrawerMenu(
                     icon = Icons.Default.WorkspacePremium,
                     label = if (isPremium) strings.youAreSubscribed.ifBlank { strings.premium } else strings.subscription.ifBlank { "Premium" },
                     selected = false,
-                    accent = Color(0xFFFF9800),
-                    selectedBg = Color(0xFFFF9800).copy(alpha = 0.12f),
-                    textPrimary = Color(0xFFFF9800),
-                    textSecondary = Color(0xFFFF9800).copy(alpha = 0.7f),
-                    iconBg = Color(0xFFFF9800).copy(alpha = 0.12f),
+                    accent = RecoveryOrange,
+                    selectedBg = RecoveryOrange.copy(alpha = 0.12f),
+                    textPrimary = RecoveryOrange,
+                    textSecondary = RecoveryOrange.copy(alpha = 0.7f),
+                    iconBg = RecoveryOrange.copy(alpha = 0.12f),
+                    isDark = isDark,
+                    monochrome = false,
                     onClick = { onOpenPricing(); onClose() }
                 )
                 DrawerNavItem(
@@ -496,6 +430,7 @@ fun DrawerMenu(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     iconBg = iconBg,
+                    isDark = isDark,
                     onClick = { onExportCsv(); onClose() }
                 )
                 DrawerNavItem(
@@ -507,7 +442,20 @@ fun DrawerMenu(
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
                     iconBg = iconBg,
+                    isDark = isDark,
                     onClick = { onImportCsv(); onClose() }
+                )
+                DrawerNavItem(
+                    icon = Icons.Default.ContactSupport,
+                    label = strings.contact,
+                    selected = currentPage == DrawerPage.CONTACT,
+                    accent = accent,
+                    selectedBg = selectedBg,
+                    textPrimary = textPrimary,
+                    textSecondary = textSecondary,
+                    iconBg = iconBg,
+                    isDark = isDark,
+                    onClick = { onNavigate(DrawerPage.CONTACT); onClose() }
                 )
             }
 
@@ -528,6 +476,8 @@ fun DrawerMenu(
                     textPrimary = RecoveryRed,
                     textSecondary = RecoveryRed.copy(alpha = 0.7f),
                     iconBg = RecoveryRed.copy(alpha = 0.1f),
+                    isDark = isDark,
+                    monochrome = false,
                     onClick = { onLogout(); onClose() }
                 )
             }
@@ -537,7 +487,7 @@ fun DrawerMenu(
                 "KINETIC v${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.labelSmall,
                 color = textSecondary.copy(alpha = 0.5f),
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 letterSpacing = 1.sp,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -766,12 +716,12 @@ private fun AnimatedThemeSwitch(
 ) {
     // ══ Culori Volcanic per mod — noapte de lavă ↔ zori de cenușă ══
     // Culori directe (comută instant, fără animație per-frame → zero jank).
-    val trackBorderStart = if (isDark) Color(0xFFFF7A3C) else Color(0xFFFFB84D)
-    val trackBorderEnd = if (isDark) Color(0xFFD61B30) else Color(0xFFF97316)
-    val thumbStart = if (isDark) Color(0xFFFF7A3C) else Color(0xFFFFB84D)
-    val thumbEnd = if (isDark) Color(0xFFD61B30) else Color(0xFFF97316)
-    val trackFill = (if (isDark) Color(0xFF170B09) else Color(0xFFFFF2E4)).copy(alpha = 0.85f)
-    val iconColor = if (isDark) Color(0xFF2B0E06) else Color(0xFF5C2600)
+    val trackBorderStart = if (isDark) ToggleTrackStartDark else ToggleTrackStartLight
+    val trackBorderEnd = if (isDark) ToggleTrackEndDark else ToggleTrackEndLight
+    val thumbStart = if (isDark) ToggleTrackStartDark else ToggleTrackStartLight
+    val thumbEnd = if (isDark) ToggleTrackEndDark else ToggleTrackEndLight
+    val trackFill = (if (isDark) ToggleFillDark else ToggleFillLight).copy(alpha = 0.85f)
+    val iconColor = if (isDark) ToggleIconDark else ToggleIconLight
 
     // ══ Knob — spring bounce ≈ cubic-bezier(0.34, 1.56, 0.64, 1), dar RAPID ══
     // StiffnessMediumLow (200 N/m) lăsa thumb-ul să se târască ~1s → părea lag.
@@ -795,22 +745,16 @@ private fun AnimatedThemeSwitch(
     // Umbra folosește o culoare STATICĂ per mod (nu glowColor animat): altfel umbra
     // se re-rasterizează la fiecare frame al tranziției → jank. Efectul glow rămâne
     // vizibil prin border + thumb-ul animat.
-    val shadowColor = if (isDark) Color(0xFFFF5A36) else Color(0xFFF97316)
+    val shadowColor = if (isDark) ToggleShadowDark else ToggleShadowLight
 
     Box(
         modifier = Modifier
             .size(width = 58.dp, height = 34.dp)
-            .shadow(
-                elevation = 10.dp,
-                shape = pillShape,
-                ambientColor = shadowColor.copy(alpha = 0.55f),
-                spotColor = shadowColor.copy(alpha = 0.55f)
-            )
             .clip(pillShape)
             .background(trackFill)
             .border(
                 width = 1.5.dp,
-                brush = Brush.horizontalGradient(listOf(trackBorderStart, trackBorderEnd)),
+                color = trackBorderStart,
                 shape = pillShape
             )
             .semantics {
@@ -826,8 +770,7 @@ private fun AnimatedThemeSwitch(
                 .size(27.dp)
                 .offset(x = 3.5.dp + knobOffset)
                 .clip(CircleShape)
-                .graphicsLayer { shadowElevation = 2f }
-                .background(Brush.linearGradient(listOf(thumbStart, thumbEnd)))
+                .background(thumbStart)
                 .border(1.dp, Color.White.copy(alpha = 0.30f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -925,6 +868,8 @@ private fun DrawerNavItem(
     textPrimary: Color,
     textSecondary: Color,
     iconBg: Color,
+    isDark: Boolean,
+    monochrome: Boolean = true,
     badge: Int = 0,
     onClick: () -> Unit
 ) {
@@ -972,7 +917,7 @@ private fun DrawerNavItem(
             .padding(horizontal = 12.dp, vertical = 3.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(bgColor)
-            .clickable(onClick = onClick)
+            .pressable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -990,9 +935,15 @@ private fun DrawerNavItem(
             contentAlignment = Alignment.Center
         ) {
             if (iconPainter != null) {
-                Icon(iconPainter, contentDescription = label, tint = androidx.compose.ui.graphics.Color.Unspecified, modifier = Modifier.size(24.dp))
+                Icon(
+                    iconPainter,
+                    contentDescription = label,
+                    // Monocrom alb/negru după temă; itemii speciali (Premium/Logout) își păstrează culorile
+                    tint = if (selected) accent else if (!monochrome) androidx.compose.ui.graphics.Color.Unspecified else if (isDark) Color.White else Color.Black,
+                    modifier = Modifier.size(24.dp)
+                )
             } else {
-                Icon(icon, contentDescription = null, tint = if (selected) accent else textSecondary, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = label, tint = if (selected) accent else if (!monochrome) textSecondary else if (isDark) Color.White else Color.Black, modifier = Modifier.size(20.dp))
             }
         }
         Spacer(Modifier.width(14.dp))
@@ -1035,7 +986,7 @@ private fun DrawerSectionHeader(label: String, textSecondary: Color) {
     Text(
         label,
         color = textSecondary,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 1.sp,
         modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp)
@@ -1062,7 +1013,7 @@ fun GlassmorphismDrawerCard(
     } else {
         Color.Black.copy(alpha = 0.10f) // more visible border
     }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(8.dp)
 
     // HazeMaterials.thin is @Composable (Haze 1.5.4) — compute it here, pass it to hazeEffect.
     val hazeStyle: HazeStyle? = if (hazeState != null) {
@@ -1084,27 +1035,11 @@ fun GlassmorphismDrawerCard(
                 }
             )
     ) {
-        // Layer 1: fundal gradient (frosted glass background)
+        // Layer 1: fundal solid (fără gradient)
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = if (isDark) {
-                            listOf(
-                                Color.White.copy(alpha = 0.03f),
-                                Color.White.copy(alpha = 0.02f),
-                                Color.Black.copy(alpha = 0.05f)
-                            )
-                        } else {
-                            listOf(
-                                Color.White.copy(alpha = 0.25f),
-                                Color.White.copy(alpha = 0.15f),
-                                Color.White.copy(alpha = 0.20f)
-                            )
-                        }
-                    )
-                )
+                .background(cardBg)
         )
         // Layer 2: conținut sharp + border
         Column(
@@ -1189,7 +1124,8 @@ fun ServerUrlDialog(
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
-                    placeholder = { Text("http://192.168.100.5:4242", color = textSecondary.copy(alpha = 0.5f)) },
+                    // Doar HTTPS: orice altă schemă este ignorată de PreferencesManager.
+                    placeholder = { Text("https://kinetic-backend-3ff6.onrender.com", color = textSecondary.copy(alpha = 0.5f)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -1227,18 +1163,18 @@ fun ServerUrlDialog(
                 Text(
                     strings.leaveEmptyForDefaultServer,
                     color = textSecondary,
-                    fontSize = 11.sp
+                    fontSize = 12.sp
                 )
             }
         },
         confirmButton = {
             Button(
                 onClick = { onSave(url.trim(), apiKey.trim()) },
-                modifier = Modifier.background(RedButtonGradient, RoundedCornerShape(10.dp)),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                modifier = Modifier.background(buttonBg(isDark), RoundedCornerShape(10.dp)),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = buttonText(isDark)),
                 shape = RoundedCornerShape(10.dp)
             ) {
-                Text(strings.save, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(strings.save, color = buttonText(isDark), fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {

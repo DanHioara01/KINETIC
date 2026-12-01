@@ -1,12 +1,13 @@
 /*
- * Laborator 5 — Pasul 3: pagina principală.
- * Lista de antrenamente se generează din array-ul de date mock (js/data.js)
- * cu .map(), iar filtrele de grupă musculară sunt interactivitate de frontend (Pasul 4).
+ * Pagina principală (jurnalul): lista se generează din datele din js/data.js,
+ * iar filtrele de grupă musculară schimbă doar DOM-ul, fără reîncărcare.
+ * Toate valorile care ajung în innerHTML trec prin KineticSafe.escape.
  */
 (function () {
   var mock = window.KINETIC_MOCK || {};
   var antrenamente = mock.sync_antrenamente || [];
   var exercitii = mock.sync_exercitii || [];
+  var esc = window.KineticSafe.escape;
 
   var GRUPA_TODATE = 'Toate';
   var grupaActiva = GRUPA_TODATE;
@@ -37,14 +38,14 @@
   function card(a) {
     var info = seturiPentru(a.uuid);
     return (
-      '<article class="card" data-grupa="' + a.grupaMusculara + '">' +
-        '<div class="eyebrow">' + a.grupaMusculara + '</div>' +
+      '<article class="card" data-grupa="' + esc(a.grupaMusculara) + '">' +
+        '<div class="eyebrow">' + esc(a.grupaMusculara) + '</div>' +
         '<div class="date">' + fmtData.format(new Date(a.data)) + ' · ' + fmtOra.format(new Date(a.data)) + '</div>' +
         '<div class="value">' +
           '<span class="big">' + fmtNumar.format(a.totalWeight) + '</span>' +
           '<span class="unit">kg</span>' +
         '</div>' +
-        '<p class="notes">' + a.notes + '</p>' +
+        '<p class="notes">' + esc(a.notes) + '</p>' +
         '<div class="row">' +
           '<span class="meta">' + info.exercitii + ' exerciții · ' + info.seturi.length + ' seturi</span>' +
           '<a class="go" href="antrenament.html?id=' + encodeURIComponent(a.uuid) + '">Detalii ' + chevron + '</a>' +
@@ -68,8 +69,8 @@
     box.innerHTML = grupe().map(function (g) {
       var activ = g === grupaActiva;
       return (
-        '<button class="filter-btn" type="button" data-grupa="' + g + '" ' +
-          'aria-pressed="' + (activ ? 'true' : 'false') + '">' + g + '</button>'
+        '<button class="filter-btn" type="button" data-grupa="' + esc(g) + '" ' +
+          'aria-pressed="' + (activ ? 'true' : 'false') + '">' + esc(g) + '</button>'
       );
     }).join('');
   }
@@ -84,7 +85,7 @@
 
     box.innerHTML = afisate.length
       ? afisate.map(card).join('')
-      : '<div class="empty"><p>Niciun antrenament înregistrat pentru „' + grupaActiva + '”.</p>' +
+      : '<div class="empty"><p>Niciun antrenament înregistrat pentru „' + esc(grupaActiva) + '”.</p>' +
         '<button type="button" id="reset-filtre">Arată toate</button></div>';
 
     var count = document.getElementById('numar');

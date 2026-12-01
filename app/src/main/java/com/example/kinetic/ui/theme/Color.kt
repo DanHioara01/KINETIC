@@ -2,74 +2,43 @@ package com.example.kinetic.ui.theme
 
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 
-val Ember = Color(0xFFEC0123)
-val EmberDark = Color(0xFFAB0120)
-val EmberLight = Color(0xFFFF4444)
+val Ember = Color(0xFFFF3B30)
+val EmberDark = Color(0xFFD7263D)
+val EmberLight = Color(0xFFFF6B63)
 val DeepTealBlack = Color(0xFF121212)
 val DarkTeal = Color(0xFF1C1416)
 val MediumTeal = Color(0xFF1C1416)
-val TealAccent = Color(0xFF1C1416)
 val Cream = Color(0xFFF5EDDA)
-val LightCream = Color(0xFFF7F0E6)
-val TanGold = Color(0xFFC4A882)
-
+val TanGold = Color(0xFFB8B3AA)
 val Purple = Color(0xFF1C1416)
-val PurpleDark = Color(0xFF1C1416)
-val PurpleLight = Color(0xFF1C1416)
-val PurpleSurface = Color(0xFF1C1416)
-val PurpleCard = Color(0xFF1C1416)
-
 val Volcanico = Ember
 val VolcanicoDark = EmberDark
 val VolcanicoLight = EmberLight
-
-val Noturno = DeepTealBlack
-val NoturnoLight = Color(0xFF1C1416)
-val NoturnoMedium = Color(0xFF1C1416)
-val NoturnoSurface = Color(0xFF1C1416)
-val NoturnoCard = Color(0xFF1C1416)
-val NoturnoDivider = Color(0xFF2A1E20)
-val NoturnoTextMuted = Cream.copy(alpha = 0.55f)
-
 val AccentRed = Ember
 val AccentPurple = Purple
-
 val DarkBackground = DeepTealBlack
-val DarkCard = DarkTeal
-val DarkSurface = DarkTeal
-val DarkSurfaceVariant = MediumTeal
-
-// Carduri mai luminoase cu tentă roșie pentru vizibilitate pe fundalul întunecat
+val DarkCard = Color(0xFF2A2A2A)
 val DarkCardElevated = Color(0xFF2A1C1E)
-val DarkCardElevatedSub = Color(0xFF362225)
-val RedBorderSoft = Color(0x3DFF4444)
 val NeutralBorderDark = Color(0x2EFFFFFF)
 val DarkDivider = Color(0xFF2A1E20)
-val DarkDivider2 = Color(0xFF1C1416)
-val DarkDivider3 = Color(0xFF140E10)
-
 val LightBackground = Color(0xFFF8F5F0)
 val LightCard = Color(0xFFFFFFFF)
-val LightSurface = Color(0xFFFFFFFF)
 val LightTextPrimary = Color(0xFF1A2E32)
 val LightTextSecondary = Color(0xFF6B5E55)
 val LightDividerGray = Color(0xFFD4CEC8)
 val LightPrimaryRed = Ember
-
 val TextWarmWhite = Cream
 val TextGrayRed = Cream.copy(alpha = 0.55f)
 val TextTertiary = MediumTeal
-
 val WhiteText = Cream
 val GrayText = Cream.copy(alpha = 0.55f)
-
 val RecoveryGreen = Color(0xFF4CAF50)
 val RecoveryYellow = Color(0xFFFFEB3B)
 val RecoveryOrange = Color(0xFFFF9800)
 val RecoveryRed = Ember
 val RecoveryTrack = MediumTeal
-val RecoveryTrackLight = DarkTeal
 val GoldPR = Color(0xFFFFD700)
 val IconBackground = Color(0xFF616161)
 val LightIconBackground = Color(0xFF9E9E9E)
@@ -78,40 +47,139 @@ val Red = Ember
 val DarkCardHover = Color(0xFF221A1C)
 val LightCardHover = Color(0xFFF0EDE8)
 val TimerGreen = Color(0xFF00E676)
-val BestSetGold = Color(0xFFFFD700)
-
-val DrawerHeaderDark = DeepTealBlack
-val DrawerHeaderLight = Color(0xFFFFFFFF)
+val BestSetGold = Color(0xFFF2F1EF)
 val DrawerItemSelectedDark = DarkTeal
 val DrawerItemSelectedLight = Color(0xFFFFEBEE)
-val DrawerOverlay = Color(0x80000000)
 val GoogleBlue = Color(0xFF4285F4)
 val FacebookBlue = Color(0xFF1877F2)
-val GuestPurple = Purple
-val AccentTeal = Purple
-val LoginGradientStart = Ember
-val LoginGradientEnd = EmberDark
-val SubtleGray = Cream.copy(alpha = 0.55f)
-val CardStrokeDark = Color(0xFF2A1E20)
-val CardStrokeLight = Color(0xFFD4CEC8)
-val LanguageFlagBg = DeepTealBlack
-
 val LightRed = Ember
 val DividerGray = Color(0xFF616161)
-
-// Gradient coral pentru toate butoanele cu roșu (global, în ambele teme).
-// Se potrivește cu quick-add-ul de apă: coral aprins → roșcat-portocaliu.
-val RedButtonGradientTop = Color(0xFFFF3C3C)
-val RedButtonGradientBottom = Color(0xFFFF6B4A)
-val RedButtonGradient = Brush.verticalGradient(listOf(RedButtonGradientTop, RedButtonGradientBottom))
-
-val GlassSurfaceDark = Color(0xFF1A0000)
-val GlassBorderDark = Ember
-val GlassHighlightDark = EmberLight
-val GlassAccentDark = Ember.copy(alpha = 0.04f)
-
-val GlassSurfaceLight = Color.White
-val GlassBorderLight = Color.White
-val GlassHighlightLight = Color(0xFFD4CEC8)
-val GlassAccentLight = Ember.copy(alpha = 0.03f)
-val GlassBackgroundLight = Color(0xFFFFF5F5)
+val PearlButtonGradient: Brush = SolidColor(Color(0xFF232323))
+val PearlButtonTextColor = Color.White
+fun buttonBg(isDark: Boolean): Color = if (isDark) Color.White else Color(0xFF101010)
+fun buttonText(isDark: Boolean): Color = if (isDark) Color(0xFF101010) else Color.White
+val RedButtonGradient = PearlButtonGradient
+val TanGoldDial = Color(0xFFC8A882)
+val AquaTier = Color(0xFF7DD3FC)
+val BadgeTierGold = Color(0xFFC9A45C)
+val BadgeTierAqua = Color(0xFF7DD3FC)
+val DialTrackDark = Color(0xFF3A2A2C)
+val DialTrackLight = Color(0xFFE4DCD0)
+val SurfaceMutedLight = Color(0xFFF5F5F5)
+val SurfaceRaisedDark = Color(0xFF2A2A30)
+val CardDeepDark = Color(0xFF221619)
+val CardDeepDarkAlt = Color(0xFF241A1C)
+val CardWarmDark = Color(0xFF2A1517)
+val InputBgFocused = Color(0xFF1A1A1A)
+val InputBgIdle = Color(0xFF151515)
+val TrackSubtle = Color(0x06FFFFFF)
+val InkNearWhite = Color(0xFFF0F0F5)
+val InkBlackSolid = Color(0xFF101010)
+val TextWarmGray = Color(0xFFD9CFC7)
+val TextGrayMid = Color(0xFF888888)
+val TextGrayLight = Color(0xFFB0B0B0)
+val TextWarmWhiteSoft = Color(0xFFF5F3EE)
+val DialogTitleLight = Color(0xFF111111)
+val DialogBodyDark = Color(0xFFCCCCCC)
+val DialogBodyLight = Color(0xFF444444)
+val DialogMutedDark = Color(0xFF999999)
+val DialogMutedLight = Color(0xFF777777)
+val AccentBrightRed = Color(0xFFFF3C3C)
+val AccentDeepRed = Color(0xFFD91A34)
+val DangerSoft = Color(0xFFFF6B6B)
+val DangerStrong = Color(0xFFDC2626)
+val DangerMuted = Color(0xFFD94848)
+val DangerTextDark = Color(0xFFFF8A80)
+val DangerTextLight = Color(0xFFB71C1C)
+val FatMacro = Color(0xFFB3574A)
+val HydrationBlue = Color(0xFF38BDF8)
+val InfoBlue = Color(0xFF2196F3)
+val InfoBlueDeep = Color(0xFF1565C0)
+val InfoBlueLight = Color(0xFF42A5F5)
+val InfoBlueMid = Color(0xFF1976D2)
+val InfoCyan = Color(0xFF22D3EE)
+val InfoTeal = Color(0xFF34D399)
+val InfoPink = Color(0xFFE879F9)
+val InfoOrange = Color(0xFFF97316)
+val PurpleAccent = Color(0xFFA855F7)
+val RoseAccent = Color(0xFFFB7185)
+val EmberOrange = Color(0xFFFF8A00)
+val SpotifyGreen = Color(0xFF1DB954)
+val AppleMusicRed = Color(0xFFFA243C)
+val SuccessGreenDeep = Color(0xFF2E7D32)
+val SuccessGreenLight = Color(0xFF66BB6A)
+val WarningAmberDeep = Color(0xFFFFC107)
+val AmberCoral = Color(0xFFFF9F43)
+val GoldPale = Color(0xFFFFF176)
+val SuccessGreenPale = Color(0xFFA5D6A7)
+val SuccessLime = Color(0xFFB2FF59)
+val SuccessGreenVivid = Color(0xFF00C853)
+val DimTextDark = Color(0x73E8E8EC)
+val DimTextLight = Color(0x2A1A2E32)
+val LiveGreen = Color(0xFF2DD4A0)
+val AmberWarn = Color(0xFFF5A623)
+val InfoBlueSoft = Color(0xFF4E8CFF)
+val InkNearWhite56 = Color(0x8CF0F0F5)
+val InkNearWhite30 = Color(0x4DF0F0F5)
+val CardFaintWhite = Color(0x0AFFFFFF)
+val ActionBlue = Color(0xFF3B8ADE)
+val ActionGreen = Color(0xFF8BC34A)
+val ActionGray = Color(0xFF616161)
+val ActionGrayLight = Color(0xFF9E9E9E)
+val AccentBorderSoft = Color(0x14FF3C3C)
+val HeroScrimStart = Color(0xEE1A0C0F)
+val HeroScrimMid = Color(0x8C1A0C0F)
+val HeroScrimEnd = Color(0x331A0C0F)
+val ThemeToggleTrackLight = Color(0xFFE8E8E8)
+val ToggleTrackStartDark = Color(0xFFFF7A3C)
+val ToggleTrackStartLight = Color(0xFFFFB84D)
+val ToggleTrackEndDark = Color(0xFFD61B30)
+val ToggleTrackEndLight = Color(0xFFF97316)
+val ToggleFillDark = Color(0xFF170B09)
+val ToggleFillLight = Color(0xFFFFF2E4)
+val ToggleIconDark = Color(0xFF2B0E06)
+val ToggleIconLight = Color(0xFF5C2600)
+val ToggleShadowDark = Color(0xFFFF5A36)
+val ToggleShadowLight = Color(0xFFF97316)
+val BorderPearlLight = Color(0xFFB9B9B9)
+val TrackDarkGray = Color(0xFF333333)
+val TextGraySoft = Color(0xFFB3B3B3)
+val TextGrayDeep = Color(0xFF6A6A6A)
+val GoldStat = Color(0xFFF5B942)
+val MuscleCore = Color(0xFF4ECDC4)
+val MuscleLegs = Color(0xFF8BC34A)
+val MuscleCalves = Color(0xFFFFD54F)
+val MuscleForearms = Color(0xFF78909C)
+val MuscleArms = Color(0xFFFF7043)
+val PlateRed = Color(0xFFD32F2F)
+val PlateBlue = Color(0xFF1565C0)
+val PlateYellow = Color(0xFFFFCA28)
+val PlateGreen = Color(0xFF2E7D32)
+val PlateGray = Color(0xFF616161)
+val PlateSilver = Color(0xFF9E9E9E)
+val PlateLightGray = Color(0xFFBDBDBD)
+val PlateOffWhite = Color(0xFFE0E0E0)
+val PlateWhite = Color(0xFFF5F5F5)
+val PoseLineBlue = Color(0xFF6BB8FF)
+val PoseBgDark = Color(0xFF141416)
+val StretchBgDeep = Color(0xFF0A0A0F)
+val CardArtLight = Color(0xFFF1EDE8)
+val IconGrayWarm = Color(0xFFB7B1AA)
+val GlassWidgetBg = Color(0xF21C1416)
+val CreamSoft80 = Color(0x80F5EDDA)
+val CreamSoft60 = Color(0x99F5EDDA)
+val CreamSoft40 = Color(0x66F5EDDA)
+val ScrimDeep = Color(0xCC120A0D)
+val HairWhite10 = Color(0x1AFFFFFF)
+val AccentVeil = Color(0x22EC0123)
+val AccentVeilSoft = Color(0x0AEC0123)
+val AccentGlowSoft = Color(0x33EC0123)
+val AccentGlowFaint = Color(0x0DEC0123)
+val AccentSoft = Color(0x1FFF3C3C)
+val AccentGlow = Color(0x4DFF3C3C)
+val LiveSoft = Color(0x1F2DD4A0)
+val AmberSoft = Color(0x1FF5A623)
+val BlueSoft = Color(0x1F4E8CFF)
+val BorderFaintDark = Color(0x0FFFFFFF)
+val BorderFaintLight = Color(0x14000000)
+val TrackWhite33 = Color(0x33FFFFFF)

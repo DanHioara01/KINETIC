@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact · KINETIC</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="scrim"></div>
+  <aside id="sidebar-root"></aside>
+  <div class="shell">
+    <div id="header-root"></div>
+    <main class="content">
+      <div class="page-head">
+        <div class="eyebrow">KINETIC · contact</div>
+        <h1 class="page-title">Contact</h1>
+        <p class="page-sub">Scrie-ne și îți răspundem în maximum 2 zile lucrătoare.</p>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-card">
+          <h3>Informații</h3>
+          <div class="kv"><span>Email</span><span>contact@kinetic.app</span></div>
+          <div class="kv"><span>Telefon</span><span>+40 700 000 000</span></div>
+          <div class="kv"><span>Adresă</span><span>București, România</span></div>
+          <div class="kv"><span>Program</span><span>Lun–Vin, 09:00–17:00</span></div>
+        </div>
+        <div class="info-card">
+          <h3>Hartă</h3>
+          <div class="map">
+            <iframe src="https://www.google.com/maps?q=Bucharest&output=embed" loading="lazy" title="Hartă București"></iframe>
+          </div>
+        </div>
+      </div>
+
+      <section class="section" style="margin-top:30px">
+        <div class="page-head">
+          <div class="eyebrow">Formular de contact</div>
+          <h2 class="page-title" style="font-size:22px">Trimite un mesaj</h2>
+        </div>
+        <form class="form" id="contact-form" novalidate>
+          <div class="field">
+            <label for="nume">Nume</label>
+            <input id="nume" name="nume" type="text" required placeholder="Numele tău">
+            <small class="field-error"></small>
+          </div>
+          <div class="field">
+            <label for="email">E-mail</label>
+            <input id="email" name="email" type="email" required placeholder="nume@exemplu.com">
+            <small class="field-error"></small>
+          </div>
+          <div class="field">
+            <label for="subiect">Subiect</label>
+            <input id="subiect" name="subiect" type="text" required placeholder="Cum te putem ajuta?">
+            <small class="field-error"></small>
+          </div>
+          <div class="field">
+            <label for="mesaj">Mesaj</label>
+            <textarea id="mesaj" name="mesaj" rows="4" required placeholder="Scrie mesajul..."></textarea>
+            <small class="field-error"></small>
+          </div>
+          <div class="actions">
+            <button class="btn primary" type="submit">Trimite</button>
+          </div>
+        </form>
+      </section>
+    </main>
+    <div id="footer-root"></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/components/header.js"></script>
+  <script src="js/components/sidebar.js"></script>
+  <script src="js/components/footer.js"></script>
+  <script src="js/components/layout.js"></script>
+  <script src="js/components/modal.js"></script>
+  <script src="js/validation.js"></script>
+  <script>
+    (function () {
+      window.KineticLayout.mount({ active: 'home' });
+      var form = document.getElementById('contact-form');
+      var rules = {
+        nume: { required: true, minLength: 2, label: 'Numele' },
+        email: { required: true, email: true, label: 'E-mailul' },
+        subiect: { required: true, minLength: 3, label: 'Subiectul' },
+        mesaj: { required: true, minLength: 10, label: 'Mesajul' }
+      };
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!window.KineticValidate.attach(form, rules)) return;
+        window.KineticModal.alert({ title: 'Mesaj trimis', message: 'Mulțumim! Te contactăm în curând.', type: 'success' });
+        form.reset();
+      });
+    })();
+  </script>
+</body>
+</html>

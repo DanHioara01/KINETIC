@@ -1,0 +1,19 @@
+Image credits (Food Journal > Recipes)
+=====================================
+
+recipe_tuna_sweet_potato_zucchini.jpg (json-37)
+  "m1. tuna, tomato & zucchini salad" by jules:stonesoup
+  Source: https://www.flickr.com/photos/58367355@N00/21258078734
+  License: CC BY 2.0 - https://creativecommons.org/licenses/by/2.0/
+
+recipe_salmon_quinoa_mushrooms.jpg (json-33)
+  "Salmon on quinoa - Massachusetts" (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Salmon_on_quinoa_-_Massachusetts.jpg
+  License: CC0 (public domain dedication)
+
+recipe_beef_potatoes_bell_pepper.jpg (json-45)
+  "Steak, carrots, bok choy, sweet peppers, and mashed potatoes - Massachusetts"
+  https://commons.wikimedia.org/wiki/File:Steak,_carrots,_bok_choy,_sweet_peppers,_and_mashed_potatoes_-_Massachusetts.jpg
+  License: CC0 (public domain dedication)
+
+All other recipe_*.jpg images come from the user's local "Retete" folder.

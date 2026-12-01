@@ -5,8 +5,8 @@
 window.KineticFooter = function KineticFooter() {
   return (
     '<footer class="footer">' +
-      '<span>KINETIC · Laborator 5 — interfață statică + date mock</span>' +
-      '<span class="live"><i></i>Date mock · fără bază de date</span>' +
+      '<span>KINETIC · Laborator 6 — frontend complet (A→Z) + date mock</span>' +
+      '<span class="live"><i></i>Date mock · fără bază de date · <a href="delete-account.html">Ștergere cont</a></span>' +
     '</footer>'
   );
 };

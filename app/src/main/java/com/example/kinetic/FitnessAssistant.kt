@@ -38,8 +38,14 @@ object FitnessAssistant {
      * - home_no_equipment: only bodyweight
      * - home_dumbbells: bodyweight + dumbbells
      * - full_gym: everything (barbell, cable, band, kettlebell, ez bar, machine, etc.)
+     * - custom|Tag1|Tag2...: exact user-picked tags from onboarding CUSTOM (+ Bodyweight always)
      */
     private fun allowedEquipmentTags(equipment: String): Set<String> {
+        if (equipment.startsWith("custom|")) {
+            val picked = equipment.removePrefix("custom|").split("|")
+                .map { it.trim() }.filter { it.isNotBlank() }.toSet()
+            return picked + "Bodyweight"
+        }
         return when (equipment) {
             "home_no_equipment" -> setOf("Bodyweight")
             "home_dumbbells" -> setOf("Bodyweight", "Dumbbells", "Band", "Resistance band", "Weighted")

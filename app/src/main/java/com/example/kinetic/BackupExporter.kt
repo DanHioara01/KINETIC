@@ -3,6 +3,8 @@ package com.example.kinetic
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -35,11 +37,12 @@ object BackupExporter {
                     val exArr = JSONArray()
                     for (ex in exercises) {
                         exArr.put(JSONObject().apply {
-                            put("numeExercitiu", ex.numeExercitiu)
-                            put("setIndex", ex.setIndex)
-                            put("greutateKg", ex.greutateKg)
-                            put("repetari", ex.repetari)
-                            put("notes", ex.notes)
+                              put("numeExercitiu", ex.numeExercitiu)
+                              put("setIndex", ex.setIndex)
+                              put("greutateKg", ex.greutateKg)
+                              put("repetari", ex.repetari)
+                              put("notes", ex.notes)
+                              put("createdAt", ex.createdAt)
                         })
                     }
                     put("exercises", exArr)
@@ -188,6 +191,7 @@ object BackupExporter {
                                     greutateKg = exObj.optDouble("greutateKg", 0.0),
                                     repetari = exObj.optInt("repetari", 0),
                                     notes = exObj.optString("notes", ""),
+                                    createdAt = exObj.optLong("createdAt", System.currentTimeMillis()),
                                     updatedAt = System.currentTimeMillis()
                                 )
                             )
@@ -276,10 +280,19 @@ object BackupExporter {
     )
 
     fun shareBackup(context: Context, json: String) {
+        // Scriem fișierul într-un director expus de FileProvider: un String pus
+        // direct în EXTRA_STREAM nu poate fi deschis de aplicațiile receptoare.
+        val dir = (context.getExternalFilesDir(null) ?: context.filesDir).let { File(it, "exports") }
+        dir.mkdirs()
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val file = File(dir, "kinetic-export-$stamp.json")
+        file.writeText(json)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/json"
-            putExtra(Intent.EXTRA_STREAM, json)
-            putExtra(Intent.EXTRA_SUBJECT, "Kinetic Backup")
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Kinetic Export")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(intent, LanguageManager.getStrings(context).exportBackup))
     }

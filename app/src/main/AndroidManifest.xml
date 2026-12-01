@@ -2,6 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!--
+        connect-client declară minSdk 26, dar aplicația rulează de la 24.
+        Ecranul Sleep e compus doar pe API 28+ (vezi RestSleepScreen), deci
+        codul bibliotecii nu e atins pe 24-27.
+    -->
+    <uses-sdk tools:overrideLibrary="androidx.health.connect.client" />
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -20,9 +27,19 @@
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Health Connect: citirea somnului din smartwatch/band -->
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <!-- Health Connect: pulsul din ceas în timpul antrenamentului cardio -->
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+
+    <!-- Necesar pe Android < 14 ca să găsim aplicația Health Connect -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+
     <application
         android:name=".KineticApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/backup_rules"
@@ -37,8 +54,9 @@
             android:exported="true"
             android:label="@string/app_name"
             android:supportsPictureInPicture="true"
+            android:screenOrientation="portrait"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
-            android:theme="@style/Theme.Kinetic"
+            android:theme="@style/Theme.Kinetic.Launcher"
             android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -56,6 +74,20 @@
         </activity>
 
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
+
+        <!-- Ecranul de explicație cerut de Health Connect la cererea permisiunii -->
+        <activity
+            android:name=".HealthConnectRationaleActivity"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity>
 
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
@@ -127,12 +159,22 @@
             android:name=".StreakReminderReceiver"
             android:exported="false" />
 
+        <!-- Acțiunile rapide din notificarea de agendă (ex. „+250 ml") -->
+        <receiver
+            android:name=".DailyAgendaActionReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".GoalProgressReceiver"
             android:exported="false" />
 
         <receiver
             android:name=".AchievementReceiver"
+            android:exported="false" />
+
+        <!-- Finalul pauzei dintre seturi, cu aplicația închisă -->
+        <receiver
+            android:name=".RestTimerAlarmReceiver"
             android:exported="false" />
 
         <!-- KMP shared alarm receiver (F3.3 SharedNotify.scheduleDaily) -->

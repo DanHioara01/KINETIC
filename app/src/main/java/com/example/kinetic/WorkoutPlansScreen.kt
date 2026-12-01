@@ -2,9 +2,12 @@ package com.example.kinetic
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,6 +68,7 @@ fun WorkoutPlansScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var showAddExerciseDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf<PlanUi?>(null) }
+    var planToDelete by remember { mutableStateOf<PlanUi?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Back button: deselect plan or go back
@@ -109,7 +115,7 @@ fun WorkoutPlansScreen(
     }
 
     Scaffold(
-        containerColor = p.bg,
+        containerColor = Color.Transparent,
     ) { padding ->
         if (selectedPlan != null) {
             // ── Plan Detail ──
@@ -129,7 +135,7 @@ fun WorkoutPlansScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("📋", fontSize = 48.sp)
                         Spacer(Modifier.height(16.dp))
-                        Text("No plans yet", fontFamily = Varien, fontSize = 20.sp, color = p.tp)
+                        Text("No plans yet", fontFamily = EncodeSansSemiExpanded, fontSize = 20.sp, color = p.tp)
                         Spacer(Modifier.height(8.dp))
                         Text("Create your first workout plan", color = p.ts, fontSize = 14.sp)
                         Spacer(Modifier.height(24.dp))
@@ -154,7 +160,8 @@ fun WorkoutPlansScreen(
                         PlanCard(
                             plan = plan,
                             isDark = isDark,
-                            onClick = { selectedPlan = plan }
+                            onClick = { selectedPlan = plan },
+                            onDelete = { planToDelete = plan }
                         )
                     }
                 }
@@ -233,6 +240,47 @@ fun WorkoutPlansScreen(
         )
     }
 
+    // ── Delete Plan confirmation ──
+    planToDelete?.let { plan ->
+        AlertDialog(
+            onDismissRequest = { planToDelete = null },
+            containerColor = p.card,
+            titleContentColor = p.tp,
+            title = { Text("Delete plan?", fontFamily = EncodeSansSemiExpanded, fontSize = 20.sp) },
+            text = {
+                Text(
+                    "\"${plan.name}\" will be deleted from your plans together with its ${plan.exercises.size} exercises.",
+                    color = p.ts,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            val db = AppDatabase.getDatabase(context)
+                            // Exercițiile se șterg explicit, ca să nu rămână rânduri orfane
+                            // dacă FK-urile nu sunt active; apoi planul.
+                            db.workoutPlanExerciseDao().deleteAllForPlan(plan.id)
+                            db.workoutPlanDao().deleteById(plan.id)
+                            plans = plans.filterNot { it.id == plan.id }
+                            planToDelete = null
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = p.rs),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Delete", color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { planToDelete = null }) {
+                    Text("Cancel", color = p.ts)
+                }
+            }
+        )
+    }
+
     // ── Share Plan Dialog ──
     showShareDialog?.let { plan ->
         SharePlanDialog(
@@ -257,8 +305,10 @@ fun WorkoutPlansScreen(
                     )
                     db.messageDao().insert(
                         MessageEntity(
-                            title = "Plan Shared",
-                            body = "You shared \"${plan.name}\" with $toUserName",
+                            title = LanguageManager.getStrings(context).planSharedTitle,
+                            body = LanguageManager.getStrings(context).planSharedText
+                                .replace("__PLAN__", plan.name)
+                                .replace("__NAME__", toUserName),
                             type = "INFO",
                             timestamp = System.currentTimeMillis()
                         )
@@ -270,11 +320,17 @@ fun WorkoutPlansScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PlanCard(plan: PlanUi, isDark: Boolean, onClick: () -> Unit) {
+private fun PlanCard(plan: PlanUi, isDark: Boolean, onClick: () -> Unit, onDelete: () -> Unit) {
     val p = appPalette(isDark)
+    // Apăsarea lungă dezvăluie butonul de ștergere; tap simplu rămâne deschiderea planului.
+    var showDelete by remember(plan.id) { mutableStateOf(false) }
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().combinedClickable(
+            onClick = { if (showDelete) showDelete = false else onClick() },
+            onLongClick = { showDelete = true }
+        ),
         colors = CardDefaults.cardColors(containerColor = p.card),
         shape = RoundedCornerShape(14.dp),
         border = CardDefaults.outlinedCardBorder().copy(
@@ -298,6 +354,16 @@ private fun PlanCard(plan: PlanUi, isDark: Boolean, onClick: () -> Unit) {
                         Text(plan.description, fontSize = 12.sp, color = p.ts, maxLines = 1)
                     }
                 }
+                if (showDelete) {
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = "Delete plan",
+                            tint = p.rs,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {                        Badge(plan.exercises.size.toString() + " exercises", p.bl, p.bls)
@@ -316,7 +382,7 @@ private fun Badge(text: String, textColor: Color, bgColor: Color) {
         Text(
             text,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = textColor,
             fontFamily = JetBrainsMono
@@ -339,7 +405,7 @@ private fun PlanDetailContent(plan: PlanUi, isDark: Boolean, onAddExercise: () -
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text(plan.name, fontFamily = Varien, fontSize = 22.sp, color = p.tp)
+                    Text(plan.name, fontFamily = EncodeSansSemiExpanded, fontSize = 22.sp, color = p.tp)
                     if (plan.description.isNotBlank()) {
                         Spacer(Modifier.height(4.dp))
                         Text(plan.description, fontSize = 13.sp, color = p.ts)
@@ -382,14 +448,14 @@ private fun PlanDetailContent(plan: PlanUi, isDark: Boolean, onAddExercise: () -
 private fun ExerciseInPlanCard(exercise: PlanExerciseUi, index: Int, isDark: Boolean) {
     val p = appPalette(isDark)
     val mg = when (exercise.muscleGroup.lowercase()) {
-        "chest" -> MuscleGroupColor("Chest", Color(0xFFFF3C3C))
-        "back" -> MuscleGroupColor("Back", Color(0xFF4E8CFF))
-        "shoulders" -> MuscleGroupColor("Shoulders", Color(0xFFA855F7))
-        "biceps" -> MuscleGroupColor("Biceps", Color(0xFFF5A623))
-        "triceps" -> MuscleGroupColor("Triceps", Color(0xFF2DD4A0))
-        "legs" -> MuscleGroupColor("Legs", Color(0xFFFB7185))
-        "core" -> MuscleGroupColor("Core", Color(0xFFFF9800))
-        "cardio" -> MuscleGroupColor("Cardio", Color(0xFFE91E63))
+        "chest" -> MuscleGroupColor("Chest", p.ac)
+        "back" -> MuscleGroupColor("Back", p.bl)
+        "shoulders" -> MuscleGroupColor("Shoulders", p.pu)
+        "biceps" -> MuscleGroupColor("Biceps", p.am)
+        "triceps" -> MuscleGroupColor("Triceps", p.gn)
+        "legs" -> MuscleGroupColor("Legs", p.rs)
+        "core" -> MuscleGroupColor("Core", p.am)
+        "cardio" -> MuscleGroupColor("Cardio", p.rs)
         else -> MuscleGroupColor(exercise.muscleGroup, p.ac)
     }
 
@@ -409,7 +475,7 @@ private fun ExerciseInPlanCard(exercise: PlanExerciseUi, index: Int, isDark: Boo
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(exercise.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.tp)
-                    Text(exercise.equipment.replaceFirstChar { it.uppercase() }, fontSize = 11.sp, color = p.ts)
+                    Text(exercise.equipment.replaceFirstChar { it.uppercase() }, fontSize = 12.sp, color = p.ts)
                 }
                 Surface(
                     color = mg.color.copy(alpha = 0.1f),
@@ -418,7 +484,7 @@ private fun ExerciseInPlanCard(exercise: PlanExerciseUi, index: Int, isDark: Boo
                     Text(
                         mg.label,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = mg.color
                     )
@@ -432,15 +498,15 @@ private fun ExerciseInPlanCard(exercise: PlanExerciseUi, index: Int, isDark: Boo
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("SETS", fontSize = 9.sp, color = p.ts, letterSpacing = 1.sp)
+                    Text("SETS", fontSize = 12.sp, color = p.ts, letterSpacing = 1.sp)
                     Text(exercise.sets.toString(), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.tp, fontFamily = JetBrainsMono)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("REPS", fontSize = 9.sp, color = p.ts, letterSpacing = 1.sp)
+                    Text("REPS", fontSize = 12.sp, color = p.ts, letterSpacing = 1.sp)
                     Text(exercise.targetReps.toString(), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.tp, fontFamily = JetBrainsMono)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("WEIGHT", fontSize = 9.sp, color = p.ts, letterSpacing = 1.sp)
+                    Text("WEIGHT", fontSize = 12.sp, color = p.ts, letterSpacing = 1.sp)
                     Text("${exercise.targetWeight.toInt()}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.tp, fontFamily = JetBrainsMono)
                 }
             }
@@ -461,7 +527,7 @@ private fun CreatePlanDialog(isDark: Boolean, onDismiss: () -> Unit, onCreate: (
         onDismissRequest = onDismiss,
         containerColor = p.card,
         titleContentColor = p.tp,
-        title = { Text("Create Plan", fontFamily = Varien, fontSize = 20.sp) },
+        title = { Text("Create Plan", fontFamily = EncodeSansSemiExpanded, fontSize = 20.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -546,7 +612,7 @@ private fun AddExerciseToPlanDialog(isDark: Boolean, onDismiss: () -> Unit, onAd
         onDismissRequest = onDismiss,
         containerColor = p.card,
         titleContentColor = p.tp,
-        title = { Text("Add Exercise", fontFamily = Varien, fontSize = 20.sp) },
+        title = { Text("Add Exercise", fontFamily = EncodeSansSemiExpanded, fontSize = 20.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -747,7 +813,7 @@ private fun SharePlanDialog(
         onDismissRequest = onDismiss,
         containerColor = p.card,
         titleContentColor = p.tp,
-        title = { Text("Share Plan", fontFamily = Varien, fontSize = 20.sp) },
+        title = { Text("Share Plan", fontFamily = EncodeSansSemiExpanded, fontSize = 20.sp) },
         text = {
             Column {
                 Text("Share \"$planName\" with a friend", color = p.ts, fontSize = 13.sp)
@@ -762,7 +828,7 @@ private fun SharePlanDialog(
                             Text("👥", fontSize = 32.sp)
                             Spacer(Modifier.height(8.dp))
                             Text("No friends yet", color = p.ts, fontSize = 13.sp)
-                            Text("Add friends first to share plans", color = p.tt, fontSize = 11.sp)
+                            Text("Add friends first to share plans", color = p.tt, fontSize = 12.sp)
                         }
                     }
                 } else {
@@ -772,6 +838,7 @@ private fun SharePlanDialog(
                     ) {
                         items(friends) { friend ->
                             val friendId = if (friend.userId == userId) friend.friendId else friend.userId
+                            val friendPhoto = remember(friendId) { UserProfileManager(context).getProfile(friendId)?.photoUri ?: "" }
                             val isSelected = selectedFriend?.let {
                                 (it.userId == userId && it.friendId == friendId) ||
                                 (it.friendId == userId && it.userId == friendId)
@@ -784,12 +851,23 @@ private fun SharePlanDialog(
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier.size(36.dp).clip(CircleShape)
-                                        .background(p.ac.copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(friendId.take(1).uppercase(), color = p.ac, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                if (friendPhoto.isNotBlank()) {
+                                    coil.compose.AsyncImage(
+                                        model = friendPhoto,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        placeholder = painterResource(id = R.drawable.img_default_avatar),
+                                        error = painterResource(id = R.drawable.img_default_avatar),
+                                        fallback = painterResource(id = R.drawable.img_default_avatar),
+                                        modifier = Modifier.size(36.dp).clip(CircleShape)
+                                    )
+                                } else {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.img_default_avatar),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(36.dp).clip(CircleShape)
+                                    )
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Text(friendId.take(12), color = p.tp, fontSize = 14.sp, modifier = Modifier.weight(1f))

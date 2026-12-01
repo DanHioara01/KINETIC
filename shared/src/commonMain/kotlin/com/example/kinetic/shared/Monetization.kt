@@ -18,7 +18,10 @@ import kotlinx.coroutines.flow.Flow
  * app module — it depends on AdminManager (F3 services).
  */
 
-@Entity(tableName = "subscriptions")
+@Entity(
+    tableName = "subscriptions",
+    indices = [Index("userId"), Index("syncUuid")]
+)
 data class SubscriptionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,
@@ -69,7 +72,10 @@ data class AdUnlockEntity(
     val unlockedUntil: Long
 )
 
-@Entity(tableName = "messages")
+@Entity(
+    tableName = "messages",
+    indices = [Index(value = ["isRead", "timestamp"]), Index("timestamp")]
+)
 data class MessageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
@@ -176,6 +182,9 @@ interface MessageDao {
 
     @Query("SELECT COUNT(*) FROM messages WHERE isRead = 0")
     fun observeUnreadCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM messages")
+    fun observeCount(): Flow<Int>
 
     @Insert
     suspend fun insert(message: MessageEntity): Long

@@ -2,6 +2,7 @@ package com.example.kinetic.shared
 
 import androidx.room.Dao
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
@@ -13,7 +14,15 @@ import androidx.room.Query
  * Timestamp defaults removed (no clock in common code).
  */
 
-@Entity(tableName = "personal_records")
+@Entity(
+    tableName = "personal_records",
+    indices = [
+        Index(value = ["userId", "exerciseName"]),
+        Index(value = ["userId", "date"]),
+        Index("syncUuid"),
+        Index("exerciseId")
+    ]
+)
 data class PersonalRecordEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,
@@ -27,7 +36,11 @@ data class PersonalRecordEntity(
     val updatedAt: Long
 )
 
-@Entity(tableName = "muscle_recovery", primaryKeys = ["grupaMusculara", "userId"])
+@Entity(
+    tableName = "muscle_recovery",
+    primaryKeys = ["grupaMusculara", "userId"],
+    indices = [Index("userId"), Index("syncUuid")]
+)
 data class MuscleRecoveryEntity(
     val grupaMusculara: String,
     val userId: String,
@@ -37,7 +50,16 @@ data class MuscleRecoveryEntity(
     val updatedAt: Long
 )
 
-@Entity(tableName = "exercise_metadata", primaryKeys = ["exerciseName", "userId"])
+@Entity(
+    tableName = "exercise_metadata",
+    primaryKeys = ["exerciseName", "userId"],
+    indices = [
+        Index(value = ["userId", "grupaMusculara"]),
+        Index(value = ["userId", "isFavorite"]),
+        Index("syncUuid"),
+        Index("exerciseId")
+    ]
+)
 data class ExerciseMetadataEntity(
     val exerciseName: String,
     val userId: String,
@@ -65,6 +87,9 @@ interface PersonalRecordDao {
 
     @Query("SELECT * FROM personal_records WHERE userId = :userId AND exerciseName = :exerciseName ORDER BY weight DESC LIMIT 1")
     suspend fun getBest(userId: String, exerciseName: String): PersonalRecordEntity?
+
+    @Query("DELETE FROM personal_records WHERE id = :id")
+    suspend fun deleteById(id: Long)
 
     @Query("SELECT * FROM personal_records WHERE userId = :userId ORDER BY date DESC")
     suspend fun getAllForUser(userId: String): List<PersonalRecordEntity>

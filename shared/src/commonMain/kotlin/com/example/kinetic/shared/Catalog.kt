@@ -18,7 +18,10 @@ import androidx.room.Update
  * common code; callers pass timestamps explicitly).
  */
 
-@Entity(tableName = "workout_plans")
+@Entity(
+    tableName = "workout_plans",
+    indices = [Index("userId"), Index("syncUuid")]
+)
 data class WorkoutPlanEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,
@@ -30,12 +33,16 @@ data class WorkoutPlanEntity(
     val updatedAt: Long
 )
 
-@Entity(tableName = "workout_plan_exercises", foreignKeys = [ForeignKey(
-    entity = WorkoutPlanEntity::class,
-    parentColumns = ["id"],
-    childColumns = ["planId"],
-    onDelete = ForeignKey.CASCADE
-)], indices = [Index(value = ["planId"])])
+@Entity(
+    tableName = "workout_plan_exercises",
+    foreignKeys = [ForeignKey(
+        entity = WorkoutPlanEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["planId"],
+        onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index(value = ["planId"]), Index("syncUuid")]
+)
 data class WorkoutPlanExerciseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val planId: Long,
@@ -52,7 +59,13 @@ data class WorkoutPlanExerciseEntity(
     val updatedAt: Long
 )
 
-@Entity(tableName = "shared_plans")
+@Entity(
+    tableName = "shared_plans",
+    indices = [
+        Index(value = ["toUserId", "sharedAt"]),
+        Index(value = ["planId", "toUserId"])
+    ]
+)
 data class SharedPlanEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val planId: Long,
@@ -64,7 +77,15 @@ data class SharedPlanEntity(
     val sharedAt: Long
 )
 
-@Entity(tableName = "exercises")
+@Entity(
+    tableName = "exercises",
+    indices = [
+        Index("syncUuid"),
+        Index("name"),
+        Index("group"),
+        Index("exerciseId")
+    ]
+)
 data class ExerciseDefinitionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -78,7 +99,10 @@ data class ExerciseDefinitionEntity(
     val updatedAt: Long
 )
 
-@Entity(tableName = "templates")
+@Entity(
+    tableName = "templates",
+    indices = [Index("userId"), Index("syncUuid")]
+)
 data class TemplateEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val userId: String,
@@ -92,7 +116,11 @@ data class TemplateEntity(
     parentColumns = ["id"],
     childColumns = ["templateId"],
     onDelete = ForeignKey.CASCADE
-)], indices = [Index(value = ["templateId"])])
+)], indices = [
+    Index(value = ["templateId"]),
+    Index("syncUuid"),
+    Index("exerciseId")
+])
 data class TemplateExerciseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val templateId: Long,
@@ -212,6 +240,9 @@ interface WorkoutPlanDao {
 
     @Query("SELECT * FROM workout_plans WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): WorkoutPlanEntity?
+
+    @Query("DELETE FROM workout_plans WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }
 
 @Dao

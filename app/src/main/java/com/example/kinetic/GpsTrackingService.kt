@@ -385,6 +385,8 @@ class GpsTrackingService : Service() {
 
     private fun showStepGoalNotification() {
         // Shared notifier: shows the congratulation once per day, no matter the counting source.
-        StepGoalNotifier.notifyIfGoalReached(this, GpsTrackingState.estimatedSteps, GpsTrackingState.stepGoal)
+        // Uses the combined daily total (saved routes + pedometer + live session), same as the app.
+        val snapshot = TodaySteps.resolve(this)
+        StepGoalNotifier.notifyIfGoalReached(this, snapshot.steps, snapshot.goal)
     }
 }

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KINETIC · Acasă</title>
+  <meta name="description" content="KINETIC — jurnal de antrenamente, progres și comunitate.">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="scrim"></div>
+  <aside id="sidebar-root"></aside>
+  <div class="shell">
+    <div id="header-root"></div>
+    <main class="content">
+      <section class="hero">
+        <div class="eyebrow">KINETIC · platformă de fitness</div>
+        <h1 class="page-title">Antrenează-te mai inteligent. Urmărește progresul.</h1>
+        <p class="page-sub">
+          KINETIC te ajută să înregistrezi antrenamentele, să analizezi volumele și să
+          rămâi motivat prin provocări și comunitate. Totul într-o interfață curată,
+          gândită pentru mobil și desktop.
+        </p>
+        <div class="cta-row">
+          <a class="btn primary" href="index.html">Vezi jurnalul de antrenamente</a>
+          <a class="btn ghost" href="register.html">Creează cont</a>
+          <a class="btn ghost" href="login.html">Autentificare</a>
+        </div>
+      </section>
+
+      <div class="feature-grid">
+        <div class="feature">
+          <h3>Jurnal de antrenamente</h3>
+          <p>Înregistrează seturi, greutăți și repetări. Filtrează după grupa musculară.</p>
+        </div>
+        <div class="feature">
+          <h3>Detalii complete</h3>
+          <p>Fiecare antrenament are volum total, exerciții și seturi, cu note personale.</p>
+        </div>
+        <div class="feature">
+          <h3>Profil client</h3>
+          <p>Istoric, date personale și export/ștergere cont (GDPR).</p>
+        </div>
+        <div class="feature">
+          <h3>Panou admin</h3>
+          <p>Gestionare utilizatori, antrenamente și statusuri, cu acțiuni rapide.</p>
+        </div>
+      </div>
+
+      <section class="section" style="margin-top:36px">
+        <div class="page-head">
+          <div class="eyebrow">De ce KINETIC</div>
+          <h2 class="page-title" style="font-size:24px">Un produs, nu o pagină.</h2>
+          <p class="page-sub">Navighează de la pagina principală până în panoul de administrare, cu date mock consistente.</p>
+        </div>
+        <div class="cta-row">
+          <a class="btn ghost" href="about.html">Despre noi</a>
+          <a class="btn ghost" href="contact.html">Contact</a>
+          <a class="btn ghost" href="admin.html">Panou admin</a>
+        </div>
+      </section>
+    </main>
+    <div id="footer-root"></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/components/header.js"></script>
+  <script src="js/components/sidebar.js"></script>
+  <script src="js/components/footer.js"></script>
+  <script src="js/components/layout.js"></script>
+  <script src="js/components/modal.js"></script>
+  <script src="js/validation.js"></script>
+  <script>
+    (function () {
+      window.KineticLayout.mount({ active: 'home' });
+    })();
+  </script>
+</body>
+</html>

@@ -18,6 +18,9 @@ data class FoodProduct(
     val carbsG: Double = 0.0,
     val fatG: Double = 0.0,
     val fiberG: Double = 0.0,
+    val sodiumMg: Double = 0.0,
+    val potassiumMg: Double = 0.0,
+    val sugarsG: Double = 0.0,
     val found: Boolean = false
 )
 
@@ -72,10 +75,16 @@ object OpenFoodFactsApi {
             val servingSizeStr = product.optString("serving_size", "100g")
             val servingParsed = parseServingSize(servingSizeStr)
 
+            // Micronutrienți cheie & electroliți (Faza 4 — mockup „Detalii Nutriționale")
+            val sodiumMg = nutriments.optDouble("sodium_100g", 0.0) * 1000.0 // g → mg
+            val potassiumMg = nutriments.optDouble("potassium_100g", 0.0) * 1000.0
+            val sugarsG = nutriments.optDouble("sugars_100g", 0.0)
+                .let { if (it > 0) it else nutriments.optDouble("sugars_value", 0.0) }
+
             // Chiar dacă nu avem nume, verificăm dacă avem macronutrienți și setăm un nume implicit dacă nu găsim
             val finalName = if (name.isNotBlank()) name else "Produs (cod $barcode)"
             val found = name.isNotBlank() || calories > 0 || protein > 0 || carbs > 0 || fat > 0
-            
+
             FoodProduct(
                 barcode = barcode,
                 name = finalName,
@@ -87,6 +96,9 @@ object OpenFoodFactsApi {
                 carbsG = carbs,
                 fatG = fat,
                 fiberG = fiber,
+                sodiumMg = sodiumMg.coerceAtLeast(0.0),
+                potassiumMg = potassiumMg.coerceAtLeast(0.0),
+                sugarsG = sugarsG.coerceAtLeast(0.0),
                 found = found
             )
         } catch (e: Exception) {

@@ -2,6 +2,7 @@ package com.example.kinetic
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -14,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.History
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -38,7 +41,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.components.AppGlassCard
+import com.example.kinetic.ui.components.InPageTopActions
 import com.example.kinetic.ui.components.KineticAppBar
+import com.example.kinetic.ui.components.KineticPageAppBar
 import com.example.kinetic.ui.theme.*
 import com.example.kinetic.ui.theme.appPalette
 import com.example.kinetic.ui.theme.AppPalette
@@ -46,9 +51,9 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 private fun makeChatTitle(text: String, newChatLabel: String): String {
     val line = text.lineSequence().firstOrNull()?.trim().orEmpty()
@@ -66,6 +71,7 @@ fun AiTrainerScreen(
     userId: String,
     preferencesManager: PreferencesManager,
     onBack: () -> Unit,
+    onMenuClick: () -> Unit = {},
     onOpenMenu: () -> Unit
 ) {
     val context = LocalContext.current
@@ -86,6 +92,16 @@ fun AiTrainerScreen(
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
 
+    // Snapshot-ul de azi pentru răspunsurile locale instant (apă, calorii, pași, recuperare, mâine).
+    var todaySnapshot by remember { mutableStateOf<AiTodaySnapshot?>(null) }
+    LaunchedEffect(userId) {
+        todaySnapshot = AiContextBuilder.build(context, userId, preferencesManager, AppDatabase.getDatabase(context))
+    }
+    val translateGroup: (String) -> String = remember(strings) {
+        { LanguageManager.translateMuscleGroup(it, strings) }
+    }
+    val answerLocale = remember { Locale(LanguageManager.getLanguage()) }
+
     // Auto-scroll to the latest message when a new one arrives
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
@@ -95,6 +111,24 @@ fun AiTrainerScreen(
     var showHistoryDrawer by remember { mutableStateOf(false) }
     var currentSessionId by remember { mutableStateOf(System.currentTimeMillis()) }
     val historySessions = remember { mutableStateListOf<Long>() }
+
+    // Memoria trainerului: la deschidere continuăm ultima conversație (istoricul e deja
+    // persistat per utilizator în Room), ca să nu pară că a uitat tot la fiecare intrare.
+    // „New chat" rămâne explicit gol.
+    LaunchedEffect(userId) {
+        if (messages.isNotEmpty()) return@LaunchedEffect
+        val db = AppDatabase.getDatabase(context)
+        val latest = withContext(Dispatchers.IO) {
+            runCatching { db.aiChatHistoryDao().getSessionIds(userId).firstOrNull() }.getOrNull()
+        } ?: return@LaunchedEffect
+        val restored = withContext(Dispatchers.IO) {
+            runCatching { db.aiChatHistoryDao().getForSession(userId, latest) }.getOrNull()
+        }.orEmpty()
+        if (restored.isNotEmpty() && messages.isEmpty()) {
+            currentSessionId = latest
+            messages = restored.map { it.role to it.message }
+        }
+    }
 
     val historyOffsetX = animateFloatAsState(
         targetValue = if (showHistoryDrawer) 0f else 1f,
@@ -128,6 +162,22 @@ fun AiTrainerScreen(
             )
         }
     }
+
+    /** Răspunde local, instant, dacă întrebarea e numerică. true = răspuns dat.
+     *  Răspunsul e în limba în care a scris utilizatorul (poate diferi de limba UI). */
+    fun tryLocalAnswer(msg: String): Boolean {
+        val snap = todaySnapshot ?: return false
+        val intent = LocalAnswers.detectIntent(msg) ?: return false
+        val lang = LocalAnswers.detectMessageLanguage(msg, LanguageManager.getLanguage())
+        val langStrings = if (lang == LanguageManager.getLanguage()) strings
+            else com.example.kinetic.shared.stringsFor(lang)
+        val langTranslator: (String) -> String = { LanguageManager.translateMuscleGroup(it, langStrings) }
+        val reply = LocalAnswers.answer(intent, snap, langStrings, langTranslator, Locale(lang))
+        messages = messages + ("ai" to reply)
+        saveMessage("ai", reply)
+        return true
+    }
+
     fun loadSession(sessionId: Long) {
         currentSessionId = sessionId
         showHistoryDrawer = false
@@ -157,10 +207,12 @@ fun AiTrainerScreen(
             messages = messages + ("user" to msg)
             saveMessage("user", msg)
             inputText = ""
+            // Întrebări numerice (apă, calorii, pași...) → răspuns local instant, fără server.
+            if (tryLocalAnswer(msg)) return
             isLoading = true
             keyboardController?.hide()
             scope.launch {
-                val response = aiManager.chat(userId, msg, messages, preferencesManager)
+                val response = aiManager.chat(userId, msg, messages, preferencesManager, context)
                 messages = messages + ("ai" to response)
                 saveMessage("ai", response)
                 isLoading = false
@@ -172,16 +224,25 @@ fun AiTrainerScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-            topBar = {
-                KineticAppBar(
+            containerColor = Color.Transparent
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Transparent)
+                    .padding(innerPadding)
+                    .padding(bottom = 80.dp)
+            ) {
+                InPageTopActions(
                     onBack = onBack,
-                    actions = {
+                    onMenuClick = onMenuClick,
+                    extraActions = {
                         IconButton(onClick = { startNewChat() }) {
                             Icon(
                                 painterResource(R.drawable.ic_ai_new_chat),
                                 contentDescription = strings.newChat,
                                 tint = p.tp,
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                         IconButton(onClick = { showHistoryDrawer = true }) {
@@ -189,21 +250,11 @@ fun AiTrainerScreen(
                                 painterResource(R.drawable.ic_ai_history),
                                 contentDescription = strings.history,
                                 tint = p.tp,
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
                 )
-            },
-            containerColor = surfaceBg
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(surfaceBg)
-                    .padding(innerPadding)
-                    .padding(bottom = AppConstants.BOTTOM_NAV_PADDING)
-            ) {
                 if (messages.isEmpty()) {
                     val suggestions = remember(strings) {
                         listOf(
@@ -229,7 +280,13 @@ fun AiTrainerScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("✦", fontSize = 48.sp, color = accent)
+                            // Logo-ul din butonul flotant AI Trainer din Home — aceeași identitate.
+                            Image(
+                                painter = painterResource(R.drawable.ic_ai_trainer_bubble),
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(accent),
+                                modifier = Modifier.size(64.dp)
+                            )
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
                                 strings.aiTrainerWelcome,
@@ -252,7 +309,7 @@ fun AiTrainerScreen(
                                             messages = messages + ("user" to suggestion)
                                             saveMessage("user", suggestion)
                                             isLoading = true
-                                            val response = aiManager.chat(userId, suggestion, messages, preferencesManager)
+                                            val response = aiManager.chat(userId, suggestion, messages, preferencesManager, context)
                                             messages = messages + ("ai" to response)
                                             saveMessage("ai", response)
                                             isLoading = false
@@ -266,6 +323,41 @@ fun AiTrainerScreen(
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = accent)
                                 ) {
                                     Text(suggestion, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+
+                            // ── Chips-uri cu răspuns LOCALE instant (fără server) ──
+                            Spacer(modifier = Modifier.height(12.dp))
+                            val localChips = remember(strings) {
+                                listOf(
+                                    AiIntent.WATER to strings.aiChipWater,
+                                    AiIntent.CALORIES to strings.aiChipCalories,
+                                    AiIntent.STEPS to strings.aiChipSteps,
+                                    AiIntent.RECOVERY to strings.aiChipRecovery,
+                                    AiIntent.TOMORROW to strings.aiChipTomorrow
+                                )
+                            }
+                            localChips.forEach { (intent, chip) ->
+                                OutlinedButton(
+                                    onClick = {
+                                        val snap = todaySnapshot
+                                        if (snap != null && !isLoading) {
+                                            messages = messages + ("user" to chip)
+                                            saveMessage("user", chip)
+                                            val reply = LocalAnswers.answer(intent, snap, strings, translateGroup, answerLocale)
+                                            messages = messages + ("ai" to reply)
+                                            saveMessage("ai", reply)
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = accent)
+                                ) {
+                                    Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(chip, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -343,7 +435,7 @@ fun AiTrainerScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -352,7 +444,7 @@ fun AiTrainerScreen(
                         onValueChange = { inputText = it },
                         modifier = Modifier.weight(1f),
                         placeholder = { Text(strings.askAiTrainer, color = textSecondary.copy(alpha = 0.5f)) },
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(8.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = accent,
                             unfocusedBorderColor = textSecondary.copy(alpha = 0.3f),
@@ -404,7 +496,7 @@ fun AiTrainerScreen(
                     val offset = historyOffsetX.value * drawerWidthPx
                     IntOffset(offset.roundToInt(), 0)
                 }
-                .background(if (isDark) Color(0xFF1C1C1E) else Color.White)
+                .background(p.card)
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures { _, dragAmount ->
                         if (dragAmount > 30f) showHistoryDrawer = false
@@ -479,7 +571,7 @@ fun AiTrainerScreen(
                                                 ) {
                                                     Text(
                                                         strings.current,
-                                                        fontSize = 9.sp,
+                                                        fontSize = 12.sp,
                                                         color = accent,
                                                         fontWeight = FontWeight.Bold,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -488,7 +580,7 @@ fun AiTrainerScreen(
                                             }
                                         }
                                         Spacer(modifier = Modifier.height(4.dp))
-                                        Text(dateStr, fontSize = 11.sp, color = textSecondary)
+                                        Text(dateStr, fontSize = 12.sp, color = textSecondary)
                                     }
                                     IconButton(onClick = { deleteSession(sessionId) }) {
                                         Icon(

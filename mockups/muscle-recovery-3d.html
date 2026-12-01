@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kinetic · Muscle Recovery 3D — mockup</title>
+<style>
+  :root {
+    --bg: #080406;
+    --text: #f4ece8;
+    --muted: rgba(244, 236, 232, 0.55);
+    --red: #ec0123;
+    --green: #4caf50;
+    --orange: #ff9800;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background:
+      radial-gradient(900px 520px at 18% 8%, rgba(236, 1, 35, 0.16), transparent 62%),
+      radial-gradient(700px 500px at 92% 88%, rgba(236, 1, 35, 0.10), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 28px; min-height: 100vh; overflow: auto;
+  }
+  .wrap { display: flex; gap: 42px; align-items: flex-start; width: 1140px; max-width: 100%; }
+
+  .phone {
+    width: 430px; flex: 0 0 430px; border-radius: 34px; padding: 12px;
+    background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(255,255,255,.012) 38%, rgba(236,1,35,.08));
+    border: 1px solid rgba(255,255,255,.08);
+    box-shadow: 0 40px 100px rgba(0,0,0,.7), inset 0 0 0 1px rgba(0,0,0,.6);
+  }
+  .screen {
+    border-radius: 24px; overflow: hidden;
+    background:
+      radial-gradient(420px 300px at 50% 0%, rgba(236,1,35,.13), transparent 70%),
+      linear-gradient(180deg, #0d0609, #090406 60%, #0b0507);
+    min-height: 748px; display: flex; flex-direction: column;
+    border: 1px solid rgba(0,0,0,.8);
+  }
+  .status { display:flex; justify-content:space-between; padding: 14px 22px 4px; font-size: 11px; letter-spacing:.12em; color: var(--muted); }
+  .status b { color: #d9c9c4; font-weight: 600; }
+  .screen-head { padding: 10px 22px 0; }
+  .eyebrow { font-size: 10px; letter-spacing: .26em; color: var(--red); font-weight: 700; }
+  .screen-title { font-size: 25px; font-weight: 800; letter-spacing: -0.02em; margin-top: 6px; }
+  .screen-title span { color: var(--red); }
+  .screen-sub { color: var(--muted); font-size: 12px; margin-top: 5px; }
+
+  .figure-card {
+    margin: 16px 16px 0; position: relative; border-radius: 22px;
+    background:
+      radial-gradient(320px 300px at 50% 42%, rgba(236,1,35,.11), transparent 68%),
+      linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.012));
+    border: 1px solid rgba(255,255,255,.075);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+    overflow: hidden; height: 400px;
+  }
+  .figure-card:before {
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background: radial-gradient(120% 90% at 50% 50%, transparent 58%, rgba(0,0,0,.35));
+  }
+  #stage { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #stage.dragging { cursor: grabbing; }
+  #glstage { position: fixed; left: -9999px; top: 0; width: 400px; height: 400px; }
+
+  .hint {
+    position:absolute; left: 14px; top: 13px; display:flex; align-items:center; gap:7px;
+    font-size: 10px; letter-spacing: .13em; color: rgba(244,236,232,.55);
+    text-transform: uppercase; pointer-events:none;
+  }
+  .hint .dot { width: 6px; height: 6px; border-radius: 99px; background: var(--red); box-shadow: 0 0 12px var(--red); }
+  .hint .state { color: rgba(244,236,232,.35); }
+  .angle-pill {
+    position:absolute; right: 13px; top: 11px; font-size: 10px; letter-spacing:.08em;
+    color: rgba(244,236,232,.6); border: 1px solid rgba(255,255,255,.09);
+    background: rgba(10,4,6,.55); padding: 5px 9px; border-radius: 99px;
+    font-variant-numeric: tabular-nums;
+  }
+  .legend {
+    position:absolute; left: 0; right: 0; bottom: 12px; display:flex; justify-content:center; gap: 16px;
+    font-size: 10px; color: rgba(244,236,232,.6);
+  }
+  .legend i { display:inline-block; width:7px; height:7px; border-radius:99px; margin-right:5px; }
+
+  .chips { display:flex; gap:8px; padding: 14px 18px 0; overflow-x:auto; scrollbar-width:none; }
+  .chips::-webkit-scrollbar { display:none; }
+  .chip {
+    flex:0 0 auto; font-size: 10.5px; letter-spacing:.06em; color: rgba(244,236,232,.6);
+    padding: 8px 12px; border-radius: 99px;
+    border: 1px solid rgba(255,255,255,.075); background: rgba(255,255,255,.025);
+  }
+  .chip.strong { color:#fff; background: var(--red); border-color: var(--red); }
+  .bottom-note { margin: 12px 22px 18px; font-size: 10.5px; color: rgba(244,236,232,.4); line-height:1.5; }
+  .nav { margin-top:auto; padding: 12px 24px 16px; display:flex; justify-content:space-between; border-top:1px solid rgba(255,255,255,.06); font-size:9px; letter-spacing:.12em; color: rgba(244,236,232,.32); }
+
+  .side { width: 560px; flex: 1 1 auto; padding-top: 16px; }
+  .kicker { display:flex; align-items:center; gap:9px; color: var(--red); font-size: 11px; font-weight: 700; letter-spacing:.26em; }
+  .kicker .bar { width: 26px; height:1px; background: var(--red); }
+  h1 { font-size: 38px; line-height: 1.02; letter-spacing: -0.035em; margin: 16px 0 10px; font-weight: 800; }
+  h1 em { font-style: normal; color: var(--red); }
+  .lede { color: var(--muted); font-size: 14px; line-height: 1.65; max-width: 520px; }
+
+  .panel { margin-top: 24px; border:1px solid rgba(255,255,255,.075); background: rgba(255,255,255,.022); border-radius: 18px; padding: 16px 18px; }
+  .panel-head { display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px; }
+  .panel-title { font-size: 10px; letter-spacing:.2em; color: rgba(244,236,232,.5); font-weight: 700; }
+  .reset { background:none; border:1px solid rgba(255,255,255,.13); color: rgba(244,236,232,.72); font-size:10px; padding:5px 10px; border-radius:99px; cursor:pointer; }
+  .reset:hover { border-color: rgba(236,1,35,.6); color:#fff; }
+  .groups { display:grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+  .group { display:flex; align-items:center; gap:9px; padding:7px 4px; border-radius:8px; cursor:pointer; font-size: 12px; color: rgba(244,236,232,.72); }
+  .group:hover { background: rgba(255,255,255,.035); }
+  .sw { width: 9px; height:9px; border-radius:99px; flex:0 0 auto; box-shadow: 0 0 10px currentColor; }
+  .group .ro { flex:1; }
+  .group .key { color: rgba(244,236,232,.3); font-size: 9.5px; font-family: ui-monospace, Consolas, monospace; }
+  .group .pct { width: 34px; text-align:right; font-variant-numeric: tabular-nums; color: rgba(244,236,232,.5); font-size: 10.5px; }
+
+  .rules { margin-top: 18px; display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .rule { display:flex; gap:9px; font-size: 11.5px; color: rgba(244,236,232,.55); line-height:1.45; }
+  .rule b { color: rgba(244,236,232,.85); font-weight: 600; }
+  .rule .n { color: var(--red); font-family: ui-monospace, Consolas, monospace; font-size: 10px; padding-top:2px; }
+  .tag { display:inline-block; margin-top: 16px; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color: rgba(244,236,232,.4); border:1px solid rgba(255,255,255,.08); padding: 6px 10px; border-radius: 99px; }
+
+  @media (max-width: 1000px) {
+    body { padding: 12px; }
+    .wrap { flex-direction: column; align-items:center; gap: 26px; }
+    .phone { width: 420px; flex: 0 0 420px; }
+    .figure-card { height: 376px; }
+    .side { width: 430px; }
+    h1 { font-size: 30px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="phone">
+    <div class="screen">
+      <div class="status"><b>9:41</b><span>KINETIC · 360°</span><b>◉ ▮</b></div>
+      <div class="screen-head">
+        <div class="eyebrow">ANATOMIE · RECUPERARE</div>
+        <div class="screen-title">Mușchii tăi, <span>într-o singură privire</span></div>
+        <div class="screen-sub">Rotație automată · trage pentru unghiul dorit</div>
+      </div>
+      <div class="figure-card">
+        <canvas id="glstage"></canvas>
+        <canvas id="stage"></canvas>
+        <div class="hint"><span class="dot"></span>360° <span class="state" id="rotState">auto</span></div>
+        <div class="angle-pill" id="anglePill">000°</div>
+        <div class="legend">
+          <span><i style="background:var(--green)"></i>Recuperat</span>
+          <span><i style="background:var(--orange)"></i>Aproape</span>
+          <span><i style="background:var(--red)"></i>Obosit</span>
+        </div>
+      </div>
+      <div class="chips">
+        <div class="chip strong">Toate grupele</div>
+        <div class="chip">Piept</div><div class="chip">Spate</div><div class="chip">Picioare</div><div class="chip">Brațe</div>
+      </div>
+      <div class="bottom-note">Atinge o grupă musculară pentru a o evidenția. Culorile se recalculează automat după fiecare antrenament.</div>
+      <div class="nav"><span>ACASĂ</span><span>ANTRENAMENT</span><span>PROGRES</span><span>PROFIL</span></div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="kicker"><span class="bar"></span>MOCKUP INTERACTIV · PENTRU APROBARE</div>
+    <h1>Un corp.<br /><em>Treisprezece grupe.</em><br />O singură rotație.</h1>
+    <p class="lede">O singură figură 3D low-poly, randată direct în Compose, înlocuiește cele două siluete 2D. Fiecare grupă musculară este un mesh separat, colorat independent cu exact aceeași logică și paletă ca acum.</p>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">SIMULEAZĂ NIVELUL DE RECUPERARE · CLICK PE GRUPĂ</div>
+        <button class="reset" id="reset">Reset</button>
+      </div>
+      <div class="groups" id="groups"></div>
+    </div>
+
+    <div class="rules">
+      <div class="rule"><span class="n">01</span><span><b>Rotație continuă</b> pe axa verticală, cu revenire automată la 3 secunde după drag.</span></div>
+      <div class="rule"><span class="n">02</span><span><b>Mesh-uri separate</b>: tricepsul nu include antebrațul, bicepsul nu include umărul.</span></div>
+      <div class="rule"><span class="n">03</span><span><b>Aceeași paletă</b> verde / portocaliu / roșu, cu aceleași praguri 0.3 și 0.6.</span></div>
+      <div class="rule"><span class="n">04</span><span><b>Fundal transparent</b>, fără XML, oprire din randat când ecranul nu e vizibil.</span></div>
+    </div>
+    <span class="tag">↻ trage de figură · click pe grupe pentru test de culoare</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------------------------------------------------------------- groups
+  const GROUPS = [
+    { ro: "Piept",           key: "Piept",      level: 0.82 },
+    { ro: "Umeri",           key: "Umeri",      level: 0.42 },
+    { ro: "Biceps",          key: "Biceps",     level: 0.18 },
+    { ro: "Triceps",         key: "Triceps",    level: 0.10 },
+    { ro: "Antebraț",        key: "Antebrate",  level: 0.04 },
+    { ro: "Abdomen",         key: "Abdomen",    level: 0.55 },
+    { ro: "Oblici",          key: "Abdomen",    level: 0.48 },
+    { ro: "Spate superior",  key: "Spate",      level: 0.90 },
+    { ro: "Spate inferior",  key: "Spate",      level: 0.66 },
+    { ro: "Fesieri",         key: "Fese",       level: 0.30 },
+    { ro: "Cvadricepși",     key: "Picioare",   level: 0.72 },
+    { ro: "Femurali",        key: "Picioare",   level: 0.44 },
+    { ro: "Gambe",           key: "Gambe",      level: 0.08 }
+  ];
+  const G = {};
+  GROUPS.forEach((g, i) => { G[g.ro] = i; });
+  const NEUTRAL = -1;
+
+  // ------------------------------------------------------------- geometry
+  const tris = [];
+  const v3 = (x, y, z) => [x, y, z];
+  const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+  const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const dot = (a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const norm = (a) => { const l = Math.hypot(a[0],a[1],a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  function triN(a, b, c, na, nb, nc, group, hint, ao = [1, 1, 1]) {
+    const fn = cross(sub(b, a), sub(c, a));
+    if (dot(fn, hint) < 0) {
+      let t = b; b = c; c = t;
+      t = nb; nb = nc; nc = t;
+      t = ao[1]; ao[1] = ao[2]; ao[2] = t;
+    }
+    tris.push({ a, b, c, na, nb, nc, g: group, ao });
+  }
+  function quadN(p0, p1, p2, p3, n0, n1, n2, n3, group, hint, ao = [1, 1, 1, 1]) {
+    triN(p0, p1, p2, n0, n1, n2, group, hint, [ao[0], ao[1], ao[2]]);
+    triN(p0, p2, p3, n0, n2, n3, group, hint, [ao[0], ao[2], ao[3]]);
+  }
+
+  function ellipsoid(cx, cy, cz, rx, ry, rz, group, seg = 12, rings = 8) {
+    const pt = (phi, th) => [
+      cx + rx * Math.sin(phi) * Math.sin(th),
+      cy + ry * Math.cos(phi),
+      cz + rz * Math.sin(phi) * Math.cos(th)
+    ];
+    const nrm = (phi, th) => norm([
+      Math.sin(phi) * Math.sin(th) / rx,
+      Math.cos(phi) / ry,
+      Math.sin(phi) * Math.cos(th) / rz
+    ]);
+    for (let j = 0; j < rings; j++) {
+      const p0 = Math.PI * (j + 0.035) / rings;
+      const p1 = Math.PI * (j + 0.965) / rings;
+      for (let i = 0; i < seg; i++) {
+        const t0 = 2 * Math.PI * i / seg;
+        const t1 = 2 * Math.PI * (i + 1) / seg;
+        const tm = (t0 + t1) / 2, pm = (p0 + p1) / 2;
+        quadN(pt(p0,t0), pt(p1,t0), pt(p1,t1), pt(p0,t1),
+              nrm(p0,t0), nrm(p1,t0), nrm(p1,t1), nrm(p0,t1),
+              group, nrm(pm, tm));
+      }
+    }
+  }
+
+  // tapered tube along p0 -> p1; optional angular patch
+  function tube(p0, p1, r0, r1, group, o = {}) {
+    const axis = norm(sub(p1, p0));
+    const len = Math.hypot(...sub(p1, p0));
+    let front = norm([0 - axis[0] * axis[2], 0 - axis[1] * axis[2], 1 - axis[2] * axis[2]]);
+    if (Math.hypot(...front) < 0.01) front = norm([1, 0, 0]);
+    const side = norm(cross(axis, front));
+    const t0 = o.t0 ?? 0, t1 = o.t1 ?? 1;
+    const th0 = o.th0 ?? 0, th1 = o.th1 ?? Math.PI * 2;
+    const seg = o.seg ?? 10, rings = o.rings ?? 6;
+    const rs = o.radiusScale ?? 1;
+    const bulge = o.bulge ?? 0;
+    const radial = (th) => [Math.cos(th)*front[0] + Math.sin(th)*side[0],
+                            Math.cos(th)*front[1] + Math.sin(th)*side[1],
+                            Math.cos(th)*front[2] + Math.sin(th)*side[2]];
+    const pt = (t, th) => {
+      const c = [p0[0] + axis[0]*len*t, p0[1] + axis[1]*len*t, p0[2] + axis[2]*len*t];
+      const r = lerp(r0, r1, t) * rs * (1 + bulge * Math.sin(Math.PI * t));
+      const d = radial(th);
+      return [c[0] + d[0]*r, c[1] + d[1]*r, c[2] + d[2]*r];
+    };
+    for (let j = 0; j < rings; j++) {
+      const ta = lerp(t0, t1, j / rings), tb = lerp(t0, t1, (j + 1) / rings);
+      for (let i = 0; i < seg; i++) {
+        const a = lerp(th0, th1, i / seg), b = lerp(th0, th1, (i + 1) / seg);
+        const vm = (j + 0.5) / rings, um = (i + 0.5) / seg;
+        const edge = Math.pow(Math.sin(Math.PI * vm) * Math.sin(Math.PI * um), 0.35);
+        const ao = 0.62 + 0.38 * edge;
+        quadN(pt(ta,a), pt(tb,a), pt(tb,b), pt(ta,b),
+              radial(a), radial(a), radial(b), radial(b),
+              group, radial((a+b)/2), [ao, ao, ao, ao]);
+      }
+    }
+    if (o.capEnd) {
+      const c = [p1[0], p1[1], p1[2]];
+      for (let i = 0; i < seg; i++) {
+        const a = lerp(th0, th1, i / seg), b = lerp(th0, th1, (i + 1) / seg);
+        triN(c, pt(t1, a), pt(t1, b), axis, axis, axis, group, axis);
+      }
+    }
+  }
+
+  // -------------------------------------------------------------- torso
+  const RINGS = [
+    { y:  0.585, rx: 0.168, rz: 0.088, z:  0.000 },
+    { y:  0.540, rx: 0.208, rz: 0.112, z:  0.002 },
+    { y:  0.480, rx: 0.240, rz: 0.136, z:  0.010 },
+    { y:  0.410, rx: 0.248, rz: 0.152, z:  0.014 },
+    { y:  0.330, rx: 0.236, rz: 0.145, z:  0.008 },
+    { y:  0.235, rx: 0.214, rz: 0.134, z:  0.000 },
+    { y:  0.140, rx: 0.190, rz: 0.121, z: -0.002 },
+    { y:  0.050, rx: 0.183, rz: 0.117, z:  0.000 },
+    { y: -0.040, rx: 0.197, rz: 0.126, z: -0.002 },
+    { y: -0.130, rx: 0.216, rz: 0.139, z: -0.006 },
+    { y: -0.220, rx: 0.196, rz: 0.128, z: -0.010 },
+    { y: -0.275, rx: 0.164, rz: 0.113, z: -0.012 }
+  ];
+
+  function shellAt(y) {
+    if (y >= RINGS[0].y) return { ...RINGS[0] };
+    for (let i = 0; i < RINGS.length - 1; i++) {
+      const a = RINGS[i], b = RINGS[i + 1];
+      if (y <= a.y && y >= b.y) {
+        const t = (a.y - y) / (a.y - b.y);
+        return { rx: lerp(a.rx,b.rx,t), rz: lerp(a.rz,b.rz,t), z: lerp(a.z,b.z,t) };
+      }
+    }
+    return { ...RINGS[RINGS.length - 1] };
+  }
+  function shellPoint(y, th, off = 0) {
+    const s = shellAt(y);
+    return [Math.sin(th) * (s.rx + off), y, s.z + Math.cos(th) * (s.rz + off)];
+  }
+  function shellNormal(y, th) {
+    const s = shellAt(y);
+    return norm([Math.sin(th) / s.rx, 0, Math.cos(th) / s.rz]);
+  }
+
+  function torsoBase() {
+    const seg = 22;
+    for (let j = 0; j < RINGS.length - 1; j++) {
+      for (let i = 0; i < seg; i++) {
+        const y0 = RINGS[j].y - 0.004, y1 = RINGS[j + 1].y + 0.004;
+        const a = 2 * Math.PI * i / seg, b = 2 * Math.PI * (i + 1) / seg;
+        quadN(shellPoint(y0,a), shellPoint(y1,a), shellPoint(y1,b), shellPoint(y0,b),
+              shellNormal(y0,a), shellNormal(y1,a), shellNormal(y1,b), shellNormal(y0,b),
+              NEUTRAL, shellNormal((y0+y1)/2, (a+b)/2));
+      }
+    }
+  }
+
+  function shellPatch(y0, y1, th0, th1, group, cols = 6, rows = 4, bulge = 0.012) {
+    const baseOff = 0.007;
+    const p = (u, v) => {
+      const y = lerp(y0, y1, v);
+      const th = lerp(th0, th1, u);
+      const lift = baseOff + bulge * Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
+      return shellPoint(y, th, lift);
+    };
+    const nAt = (y, th) => shellNormal(y, th);
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const u0 = i / cols, u1 = (i + 1) / cols;
+        const v0 = j / rows, v1 = (j + 1) / rows;
+        const edge = Math.pow(Math.sin(Math.PI * (u0+u1)/2) * Math.sin(Math.PI * (v0+v1)/2), 0.35);
+        const ao = 0.60 + 0.40 * edge;
+        quadN(p(u0,v0), p(u0,v1), p(u1,v1), p(u1,v0),
+              nAt(lerp(y0,y1,v0), lerp(th0,th1,u0)),
+              nAt(lerp(y0,y1,v1), lerp(th0,th1,u0)),
+              nAt(lerp(y0,y1,v1), lerp(th0,th1,u1)),
+              nAt(lerp(y0,y1,v0), lerp(th0,th1,u1)),
+              group, nAt(lerp(y0,y1,(v0+v1)/2), lerp(th0,th1,(u0+u1)/2)), [ao, ao, ao, ao]);
+      }
+    }
+  }
+
+  function buildScene() {
+    const P = Math.PI;
+
+    // ---- neutral core ----
+    torsoBase();
+    ellipsoid(0, -0.195, -0.005, 0.195, 0.110, 0.120, NEUTRAL, 14, 7);
+    tube([0, 0.558, 0.000], [0, 0.708, 0.006], 0.060, 0.052, NEUTRAL, { seg: 10, rings: 3 });
+    ellipsoid(0, 0.802, 0.006, 0.106, 0.124, 0.114, NEUTRAL, 14, 9);
+    ellipsoid(0, 0.736, 0.028, 0.082, 0.066, 0.088, NEUTRAL, 12, 6);
+    ellipsoid(0, 0.566, -0.018, 0.145, 0.048, 0.078, G["Spate superior"], 12, 5);
+
+    // ---- chest ----
+    shellPatch(0.342, 0.508, 0.068, 0.78, G["Piept"], 7, 6, 0.030);
+    shellPatch(0.342, 0.508, -0.068, -0.78, G["Piept"], 7, 6, 0.030);
+
+    // ---- abs: 3 rows x 2 columns ----
+    const absRows = [[0.238, 0.298], [0.166, 0.226], [0.094, 0.154]];
+    for (const [a, b] of absRows) {
+      shellPatch(a, b, 0.058, 0.335, G["Abdomen"], 4, 2, 0.011);
+      shellPatch(a, b, -0.058, -0.335, G["Abdomen"], 4, 2, 0.011);
+    }
+
+    // ---- obliques ----
+    shellPatch(0.040, 0.236, 0.430, 1.100, G["Oblici"], 4, 5, 0.016);
+    shellPatch(0.040, 0.236, -0.430, -1.100, G["Oblici"], 4, 5, 0.016);
+
+    // ---- upper back: lats + traps ----
+    shellPatch(0.218, 0.540, P - 1.06, P - 0.095, G["Spate superior"], 7, 6, 0.020);
+    shellPatch(0.218, 0.540, -(P - 1.06), -(P - 0.095), G["Spate superior"], 7, 6, 0.020);
+    shellPatch(0.455, 0.578, P - 0.54, P + 0.54, G["Spate superior"], 7, 3, 0.012);
+
+    // ---- lower back ----
+    shellPatch(-0.058, 0.180, P - 0.43, P - 0.072, G["Spate inferior"], 3, 4, 0.010);
+    shellPatch(-0.058, 0.180, P + 0.072, P + 0.43, G["Spate inferior"], 3, 4, 0.010);
+
+    // ---- glutes ----
+    ellipsoid(-0.096, -0.170, -0.078, 0.094, 0.112, 0.092, G["Fesieri"], 12, 7);
+    ellipsoid( 0.096, -0.170, -0.078, 0.094, 0.112, 0.092, G["Fesieri"], 12, 7);
+
+    // ---- shoulders ----
+    for (const s of [-1, 1]) {
+      tube([s*0.242, 0.552, 0.000], [s*0.252, 0.466, 0.002], 0.056, 0.060, G["Umeri"], { seg: 10, rings: 5, bulge: 0.26 });
+      ellipsoid(s*0.242, 0.552, 0.000, 0.056, 0.036, 0.062, G["Umeri"], 10, 5);
+    }
+
+    // ---- arms ----
+    const arms = [
+      { s: -1, sh: [-0.252, 0.500, 0.001], el: [-0.300, 0.200, 0.003], wr: [-0.332, -0.112, 0.018] },
+      { s:  1, sh: [ 0.252, 0.500, 0.001], el: [ 0.300, 0.200, 0.003], wr: [ 0.332, -0.112, 0.018] }
+    ];
+    for (const a of arms) {
+      tube(a.sh, a.el, 0.067, 0.054, NEUTRAL, { seg: 10, rings: 6, radiusScale: 0.955 });
+      tube(a.sh, a.el, 0.068, 0.055, G["Biceps"], { seg: 8, rings: 5, th0: -P*0.40, th1: P*0.40, t0: 0.06, t1: 0.94, radiusScale: 1.03, bulge: 0.11 });
+      tube(a.sh, a.el, 0.068, 0.055, G["Triceps"], { seg: 8, rings: 5, th0: P*0.60, th1: P*1.40, t0: 0.06, t1: 0.94, radiusScale: 1.03, bulge: 0.09 });
+      ellipsoid(a.el[0], a.el[1], a.el[2], 0.054, 0.056, 0.054, NEUTRAL, 10, 5);
+      tube(a.el, a.wr, 0.056, 0.031, G["Antebraț"], { seg: 10, rings: 6, t0: 0.02, t1: 1.0, bulge: 0.08 });
+      ellipsoid(a.wr[0], a.wr[1], a.wr[2], 0.032, 0.033, 0.032, NEUTRAL, 8, 4);
+      ellipsoid(a.wr[0] + a.s*0.007, a.wr[1] - 0.062, a.wr[2] + 0.011, 0.034, 0.066, 0.027, NEUTRAL, 9, 5);
+    }
+
+    // ---- legs ----
+    const legs = [
+      { hip: [-0.102, -0.140, 0.000], knee: [-0.110, -0.472, 0.010], ankle: [-0.106, -0.840, 0.000] },
+      { hip: [ 0.102, -0.140, 0.000], knee: [ 0.110, -0.472, 0.010], ankle: [ 0.106, -0.840, 0.000] }
+    ];
+    for (const l of legs) {
+      tube(l.hip, l.knee, 0.100, 0.064, NEUTRAL, { seg: 10, rings: 6, radiusScale: 0.955 });
+      tube(l.hip, l.knee, 0.101, 0.065, G["Cvadricepși"], { seg: 8, rings: 6, th0: -P*0.43, th1: P*0.43, t0: 0.05, t1: 0.94, radiusScale: 1.03, bulge: 0.08 });
+      tube(l.hip, l.knee, 0.101, 0.065, G["Femurali"], { seg: 8, rings: 6, th0: P*0.57, th1: P*1.43, t0: 0.05, t1: 0.94, radiusScale: 1.03, bulge: 0.08 });
+      ellipsoid(l.knee[0], l.knee[1], l.knee[2], 0.063, 0.061, 0.063, NEUTRAL, 10, 5);
+      tube([l.knee[0], l.knee[1] - 0.014, l.knee[2]], l.ankle, 0.062, 0.032, G["Gambe"], { seg: 10, rings: 6, t0: 0.02, t1: 1.0, bulge: 0.16 });
+      ellipsoid(l.ankle[0], l.ankle[1] - 0.006, l.ankle[2], 0.035, 0.037, 0.037, NEUTRAL, 8, 4);
+      ellipsoid(l.ankle[0], l.ankle[1] - 0.030, l.ankle[2] + 0.060, 0.046, 0.040, 0.104, NEUTRAL, 10, 6);
+    }
+  }
+
+  buildScene();
+
+  // -------------------------------------------------------------- WebGL
+  const stage = document.getElementById("stage");
+  const glStage = document.getElementById("glstage");
+  const ctx2d = stage.getContext("2d");
+  const gl = glStage.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
+  if (!gl) { document.body.insertAdjacentHTML("beforeend", "<p style='color:#f88'>WebGL indisponibil</p>"); return; }
+
+  const vsSrc = `
+    attribute vec3 aPos;
+    attribute vec3 aNormal;
+    attribute vec3 aColor;
+    attribute float aAO;
+    uniform float uAngle;
+    uniform vec2 uScale;
+    varying vec3 vNormal;
+    varying vec3 vColor;
+    varying float vAO;
+    void main() {
+      float c = cos(uAngle), s = sin(uAngle);
+      vec3 p = vec3(aPos.x*c + aPos.z*s, aPos.y, -aPos.x*s + aPos.z*c);
+      vec3 n = vec3(aNormal.x*c + aNormal.z*s, aNormal.y, -aNormal.x*s + aNormal.z*c);
+      float w = 4.2 - p.z;
+      vec2 ndc = vec2(p.x * uScale.x / w, p.y * uScale.y / w - 0.012);
+      float z = (w - 4.2) * 1.6;
+      gl_Position = vec4(ndc, z, 1.0);
+      vNormal = n;
+      vColor = aColor;
+      vAO = aAO;
+    }
+  `;
+  const fsSrc = `
+    precision mediump float;
+    varying vec3 vNormal;
+    varying vec3 vColor;
+    varying float vAO;
+    void main() {
+      vec3 n = normalize(vNormal);
+      vec3 L = normalize(vec3(-0.48, 0.74, 0.95));
+      float diff = max(0.0, dot(n, L));
+      vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+      float spec = pow(max(dot(n, H), 0.0), 34.0) * 0.10;
+      float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.4);
+      vec3 col = vColor * (0.38 + 0.80 * diff) * vAO + vec3(0.84, 0.07, 0.10) * rim * 0.30 + vec3(spec);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+  function compile(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  const N = tris.length;
+  const pos = new Float32Array(N * 9);
+  const nrm = new Float32Array(N * 9);
+  const col = new Float32Array(N * 9);
+  const grp = new Int16Array(N * 3);
+  const aoArr = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const t = tris[i];
+    const vs = [t.a, t.b, t.c], ns = [t.na, t.nb, t.nc];
+    for (let k = 0; k < 3; k++) {
+      const o = i * 9 + k * 3;
+      pos[o] = vs[k][0]; pos[o+1] = vs[k][1]; pos[o+2] = vs[k][2];
+      nrm[o] = ns[k][0]; nrm[o+1] = ns[k][1]; nrm[o+2] = ns[k][2];
+      grp[i * 3 + k] = t.g;
+      aoArr[i * 3 + k] = t.ao[k];
+    }
+  }
+
+  function makeBuf(data, loc) {
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+    return b;
+  }
+  const locPos = gl.getAttribLocation(prog, "aPos");
+  const locNrm = gl.getAttribLocation(prog, "aNormal");
+  const locCol = gl.getAttribLocation(prog, "aColor");
+  const locAO = gl.getAttribLocation(prog, "aAO");
+  makeBuf(pos, locPos);
+  makeBuf(nrm, locNrm);
+  const colBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, colBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, col, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(locCol);
+  gl.vertexAttribPointer(locCol, 3, gl.FLOAT, false, 0, 0);
+  const aoBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, aoBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, aoArr, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(locAO);
+  gl.vertexAttribPointer(locAO, 1, gl.FLOAT, false, 0, 0);
+
+  const uAngle = gl.getUniformLocation(prog, "uAngle");
+  const uScale = gl.getUniformLocation(prog, "uScale");
+  window.__dbgScene = () => ({ N, pos: Array.from(pos.slice(0, 18)), nrm: Array.from(nrm.slice(0, 9)) });
+
+  const NEUTRAL_BASE = [0.210, 0.170, 0.186];
+  const NEUTRAL_MUSCLE = [0.335, 0.275, 0.300];
+
+  function tintFor(level) {
+    if (level < 0.3) return [0.298, 0.686, 0.314];
+    if (level < 0.6) return [1.000, 0.596, 0.000];
+    return [0.925, 0.004, 0.137];
+  }
+  function mixAmt(level) {
+    if (level < 0.05) return 0;
+    if (level < 0.3) return 0.55;
+    if (level < 0.6) return 0.65;
+    return 0.75;
+  }
+  function updateColors() {
+    const groupCols = GROUPS.map(g => {
+      const t = tintFor(g.level), a = mixAmt(g.level);
+      return [lerp(NEUTRAL_MUSCLE[0], t[0], a),
+              lerp(NEUTRAL_MUSCLE[1], t[1], a),
+              lerp(NEUTRAL_MUSCLE[2], t[2], a)];
+    });
+    for (let i = 0; i < N; i++) {
+      const g = tris[i].g;
+      const c = g === NEUTRAL ? NEUTRAL_BASE : groupCols[g];
+      for (let k = 0; k < 3; k++) {
+        const o = i * 9 + k * 3;
+        col[o] = c[0]; col[o+1] = c[1]; col[o+2] = c[2];
+      }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, colBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, col);
+  }
+  updateColors();
+
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  gl.disable(gl.CULL_FACE);
+  gl.clearColor(0, 0, 0, 0);
+
+  let rotation = 18, speed = 23, auto = true, dragging = false, paused = false;
+  let lastInteraction = performance.now(), lastFrame = performance.now();
+  window.__pauseFigure = (v) => { paused = !!v; };
+  window.__setAngle = (a) => { rotation = a; lastInteraction = performance.now() + 1e9; draw(); };
+  const IDLE_MS = 3000, AUTO = 23;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const r = stage.getBoundingClientRect();
+    stage.width = Math.max(1, Math.round(r.width * dpr));
+    stage.height = Math.max(1, Math.round(r.height * dpr));
+    glStage.width = stage.width;
+    glStage.height = stage.height;
+    gl.viewport(0, 0, stage.width, stage.height);
+  }
+
+  function draw() {
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const h = stage.height, w = stage.width;
+    const focal = h * 1.94;
+    gl.uniform1f(uAngle, rotation * Math.PI / 180);
+    gl.uniform2f(uScale, focal / (w / 2), focal / (h / 2));
+    gl.drawArrays(gl.TRIANGLES, 0, N * 3);
+    // copy the GPU frame into a 2D canvas so the preview compositor can capture it
+    ctx2d.clearRect(0, 0, w, h);
+    ctx2d.drawImage(glStage, 0, 0, w, h);
+  }
+
+  function frame(now) {
+    if (paused) { requestAnimationFrame(frame); return; }
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    const idle = now - lastInteraction;
+    const target = (auto && idle > IDLE_MS && !dragging) ? AUTO : 0;
+    speed += (target - speed) * Math.min(1, dt * 3.2);
+    if (Math.abs(speed) > 0.05) {
+      rotation = (rotation + speed * dt) % 360;
+      if (rotation < 0) rotation += 360;
+    }
+    draw();
+    document.getElementById("anglePill").textContent = String(Math.round(rotation)).padStart(3, "0") + "°";
+    document.getElementById("rotState").textContent = dragging ? "drag" : (speed > 1 ? "auto" : "pauză");
+    requestAnimationFrame(frame);
+  }
+
+  // --------------------------------------------------------------- input
+  let downX = 0, startAngle = 0;
+  stage.addEventListener("pointerdown", (e) => {
+    stage.setPointerCapture(e.pointerId);
+    dragging = true; stage.classList.add("dragging");
+    downX = e.clientX; startAngle = rotation;
+    lastInteraction = performance.now();
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    rotation = startAngle + (e.clientX - downX) * 0.55;
+    lastInteraction = performance.now();
+  });
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false; stage.classList.remove("dragging");
+    lastInteraction = performance.now();
+  }
+  stage.addEventListener("pointerup", endDrag);
+  stage.addEventListener("pointercancel", endDrag);
+  stage.addEventListener("pointerleave", endDrag);
+
+  // ------------------------------------------------------------ side UI
+  const groupsEl = document.getElementById("groups");
+  function swatchColor(level) {
+    if (level < 0.05) return "#4a3a40";
+    if (level < 0.3) return "#4caf50";
+    if (level < 0.6) return "#ff9800";
+    return "#ec0123";
+  }
+  GROUPS.forEach((g) => {
+    const row = document.createElement("div");
+    row.className = "group";
+    row.innerHTML = `<span class="sw"></span><span class="ro">${g.ro}</span><span class="key">${g.key}</span><span class="pct"></span>`;
+    row.addEventListener("click", () => {
+      g.level = g.level >= 0.8 ? 0 : g.level >= 0.5 ? 0.82 : g.level >= 0.25 ? 0.52 : 0.22;
+      syncUI(); updateColors();
+    });
+    groupsEl.appendChild(row);
+    g._row = row;
+  });
+  function syncUI() {
+    GROUPS.forEach((g) => {
+      const row = g._row;
+      row.querySelector(".sw").style.background = swatchColor(g.level);
+      row.querySelector(".sw").style.color = swatchColor(g.level);
+      row.querySelector(".pct").textContent = Math.round(g.level * 100) + "%";
+    });
+  }
+  document.getElementById("reset").addEventListener("click", () => {
+    const defaults = [0.82,0.42,0.18,0.10,0.04,0.55,0.48,0.90,0.66,0.30,0.72,0.44,0.08];
+    GROUPS.forEach((g,i) => g.level = defaults[i]);
+    syncUI(); updateColors();
+  });
+  syncUI();
+
+  window.addEventListener("resize", resize);
+  resize();
+  requestAnimationFrame((t) => { lastFrame = t; frame(t); });
+})();
+</script>
+</body>
+</html>

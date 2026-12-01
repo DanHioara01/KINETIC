@@ -77,6 +77,9 @@ interface DeloadWeekDao {
         BadgeEntity::class,
         UserBadgeEntity::class,
         StreakEntity::class,
+        ChallengeEntity::class,
+        ChallengeEntryEntity::class,
+        ChallengeDailyEntity::class,
         SubscriptionEntity::class,
         FeatureFlagEntity::class,
         UserProfileEntity::class,
@@ -93,11 +96,17 @@ interface DeloadWeekDao {
         InjuryRiskEntity::class,
         MessageEntity::class,
         WorkoutPlanEntity::class,
+        RecipeEntity::class,
+        RecipeIngredientEntity::class,
         WorkoutPlanExerciseEntity::class,
-        SharedPlanEntity::class
+        SharedPlanEntity::class,
+        MonthlyChallengeEntity::class,
+        MonthlyChallengeProgressEntity::class,
+        MonthlyChallengeDayLogEntity::class,
+        MonthlyChallengeMemberEntity::class
     ],
-    version = 30,
-    exportSchema = false
+    version = 39,
+    exportSchema = true
 )
 @TypeConverters(FoodUnitTypeConverter::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -117,6 +126,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun badgeDao(): BadgeDao
     abstract fun userBadgeDao(): UserBadgeDao
     abstract fun streakDao(): StreakDao
+    abstract fun challengeDao(): ChallengeDao
+    abstract fun monthlyChallengeDao(): MonthlyChallengeDao
+    abstract fun challengeDailyDao(): ChallengeDailyDao
     abstract fun subscriptionDao(): SubscriptionDao
     abstract fun featureFlagDao(): FeatureFlagDao
     abstract fun userProfileDao(): UserProfileDao
@@ -132,6 +144,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun weightGoalDao(): WeightGoalDao
     abstract fun injuryRiskDao(): InjuryRiskDao
     abstract fun messageDao(): MessageDao
+    abstract fun recipeDao(): RecipeDao
     abstract fun workoutPlanDao(): WorkoutPlanDao
     abstract fun workoutPlanExerciseDao(): WorkoutPlanExerciseDao
     abstract fun sharedPlanDao(): SharedPlanDao
@@ -406,6 +419,12 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // v20 -> v21: no schema change recorded (latent gap). Empty migration keeps the chain intact
+        // so existing databases at v20 can upgrade instead of crashing with "missing migration".
+        private val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) { }
+        }
+
         private val MIGRATION_21_22 = object : Migration(21, 22) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `antrenamente` ADD COLUMN `durationMs` INTEGER NOT NULL DEFAULT 0")
@@ -604,15 +623,241 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_30_31 = object : Migration(30, 31) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // createdAt pe seturi — backfill din data antrenamentului părinte
+                db.execSQL("ALTER TABLE `exercitii` ADD COLUMN `createdAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `exercitii` SET `createdAt` = COALESCE((SELECT `data` FROM `antrenamente` WHERE `antrenamente`.`id` = `exercitii`.`antrenamentId`), 0)")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS recipes (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        userId TEXT NOT NULL DEFAULT '',
+                        name TEXT NOT NULL,
+                        imageUri TEXT NOT NULL DEFAULT '',
+                        videoUrl TEXT NOT NULL DEFAULT '',
+                        stepsJson TEXT NOT NULL DEFAULT '[]',
+                        prepMinutes INTEGER NOT NULL DEFAULT 0,
+                        difficulty TEXT NOT NULL DEFAULT '',
+                        servings INTEGER NOT NULL DEFAULT 1,
+                        kcalPerServing REAL NOT NULL DEFAULT 0,
+                        proteinPerServing REAL NOT NULL DEFAULT 0,
+                        carbsPerServing REAL NOT NULL DEFAULT 0,
+                        fatPerServing REAL NOT NULL DEFAULT 0,
+                        totalGrams REAL NOT NULL DEFAULT 0,
+                        searchKey TEXT NOT NULL DEFAULT '',
+                        isSeed INTEGER NOT NULL DEFAULT 0,
+                        syncUuid TEXT NOT NULL DEFAULT '',
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS recipe_ingredients (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        recipeId TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        grams REAL NOT NULL DEFAULT 0,
+                        calories REAL NOT NULL DEFAULT 0,
+                        proteinG REAL NOT NULL DEFAULT 0,
+                        carbsG REAL NOT NULL DEFAULT 0,
+                        fatG REAL NOT NULL DEFAULT 0,
+                        FOREIGN KEY (recipeId) REFERENCES recipes(id) ON DELETE CASCADE
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_recipe_ingredients_recipeId ON recipe_ingredients(recipeId)")
+            }
+        }
+
+        private val MIGRATION_31_32 = object : Migration(31, 32) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `meal` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `nameEn` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `nameRu` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `nameUk` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `nameFr` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `nameDe` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `nameEs` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `nameIt` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `nameTr` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `namePt` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `namePl` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        private val MIGRATION_34_35 = object : Migration(34, 35) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `challenge_daily` (`challengeId` TEXT NOT NULL, `day` TEXT NOT NULL, `reps` INTEGER NOT NULL, `lastTs` INTEGER NOT NULL, PRIMARY KEY(`challengeId`, `day`))")
+            }
+        }
+
+        /**
+         * 35 → 36: indecși pentru interogările fierbinți (sync + istorice pe utilizator).
+         *
+         * Până acum existau doar indecșii de foreign key, deci fiecare `WHERE syncUuid = ?`
+         * și fiecare sumar zilnic (userId + dată) făcea full table scan. Numele indecșilor
+         * respectă exact convenția Room (`index_<tabel>_<coloane>`), altfel validarea
+         * schemei eșuează la deschiderea bazei.
+         *
+         * Indecșii unici (likes / friendships / user_badges) sunt precedați de deduplicare,
+         * ca migrarea să nu eșueze pe instalații care au deja rânduri duplicate.
+         */
+        internal val MIGRATION_35_36 = object : Migration(35, 36) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Curăță un index orfan creat de o migrare veche (28→29), dar care nu
+                // există în schema entităților. Fără el, validarea Room la 36 ar eșua.
+                db.execSQL("DROP INDEX IF EXISTS `index_deload_weeks_userId`")
+
+                // ── deduplicare înainte de indecșii UNIQUE ──
+                db.execSQL("DELETE FROM `friendships` WHERE `id` NOT IN (SELECT MIN(`id`) FROM `friendships` GROUP BY `userId`, `friendId`)")
+                db.execSQL("DELETE FROM `likes` WHERE `id` NOT IN (SELECT MIN(`id`) FROM `likes` GROUP BY `postId`, `userId`)")
+                db.execSQL("DELETE FROM `user_badges` WHERE `id` NOT IN (SELECT MIN(`id`) FROM `user_badges` GROUP BY `userId`, `badgeKey`)")
+
+                // ── workout / catalog ──
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_antrenamente_userId_data` ON `antrenamente` (`userId`, `data`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_antrenamente_syncUuid` ON `antrenamente` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercitii_syncUuid` ON `exercitii` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercitii_exerciseId` ON `exercitii` (`exerciseId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_recipes_userId` ON `recipes` (`userId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_recipes_syncUuid` ON `recipes` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_workout_plans_userId` ON `workout_plans` (`userId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_workout_plans_syncUuid` ON `workout_plans` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_workout_plan_exercises_syncUuid` ON `workout_plan_exercises` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_shared_plans_toUserId_sharedAt` ON `shared_plans` (`toUserId`, `sharedAt`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_shared_plans_planId_toUserId` ON `shared_plans` (`planId`, `toUserId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercises_syncUuid` ON `exercises` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercises_name` ON `exercises` (`name`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercises_group` ON `exercises` (`group`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercises_exerciseId` ON `exercises` (`exerciseId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_templates_userId` ON `templates` (`userId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_templates_syncUuid` ON `templates` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_template_exercises_syncUuid` ON `template_exercises` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_template_exercises_exerciseId` ON `template_exercises` (`exerciseId`)")
+
+                // ── progres ──
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_personal_records_userId_exerciseName` ON `personal_records` (`userId`, `exerciseName`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_personal_records_userId_date` ON `personal_records` (`userId`, `date`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_personal_records_syncUuid` ON `personal_records` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_personal_records_exerciseId` ON `personal_records` (`exerciseId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_muscle_recovery_userId` ON `muscle_recovery` (`userId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_muscle_recovery_syncUuid` ON `muscle_recovery` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercise_metadata_userId_grupaMusculara` ON `exercise_metadata` (`userId`, `grupaMusculara`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercise_metadata_userId_isFavorite` ON `exercise_metadata` (`userId`, `isFavorite`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercise_metadata_syncUuid` ON `exercise_metadata` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercise_metadata_exerciseId` ON `exercise_metadata` (`exerciseId`)")
+
+                // ── sănătate / nutriție / cardio ──
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_biometric_entries_userId_timestamp` ON `biometric_entries` (`userId`, `timestamp`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_biometric_entries_syncUuid` ON `biometric_entries` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_weight_goals_userId_isActive` ON `weight_goals` (`userId`, `isActive`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_weight_goals_syncUuid` ON `weight_goals` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_injury_risks_userId_muscleGroup` ON `injury_risks` (`userId`, `muscleGroup`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_injury_risks_userId_assessedAt` ON `injury_risks` (`userId`, `assessedAt`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_injury_risks_syncUuid` ON `injury_risks` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_food_entries_userId_timestamp` ON `food_entries` (`userId`, `timestamp`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_food_entries_syncUuid` ON `food_entries` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cardio_routes_userId_startTime` ON `cardio_routes` (`userId`, `startTime`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cardio_routes_syncUuid` ON `cardio_routes` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_rest_days_userId_date` ON `rest_days` (`userId`, `date`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_rest_days_syncUuid` ON `rest_days` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_chat_history_userId_timestamp` ON `ai_chat_history` (`userId`, `timestamp`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_chat_history_userId_sessionId_timestamp` ON `ai_chat_history` (`userId`, `sessionId`, `timestamp`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_chat_history_syncUuid` ON `ai_chat_history` (`syncUuid`)")
+
+                // ── social ──
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_friendships_userId_status` ON `friendships` (`userId`, `status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_friendships_friendId_status` ON `friendships` (`friendId`, `status`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_friendships_userId_friendId` ON `friendships` (`userId`, `friendId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_feed_posts_createdAt` ON `feed_posts` (`createdAt`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_feed_posts_authorId` ON `feed_posts` (`authorId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_comments_postId` ON `comments` (`postId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_comments_authorId` ON `comments` (`authorId`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_likes_postId_userId` ON `likes` (`postId`, `userId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_leaderboard_entries_metric_value` ON `leaderboard_entries` (`metric`, `value`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_leaderboard_entries_userId` ON `leaderboard_entries` (`userId`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_user_badges_userId_badgeKey` ON `user_badges` (`userId`, `badgeKey`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_streaks_userId` ON `streaks` (`userId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_challenges_weekStartMs_weekEndMs` ON `challenges` (`weekStartMs`, `weekEndMs`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_challenges_weekEndMs` ON `challenges` (`weekEndMs`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_challenge_entries_challengeId` ON `challenge_entries` (`challengeId`)")
+
+                // ── monetizare / mesaje / deload ──
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_subscriptions_userId` ON `subscriptions` (`userId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_subscriptions_syncUuid` ON `subscriptions` (`syncUuid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_isRead_timestamp` ON `messages` (`isRead`, `timestamp`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_timestamp` ON `messages` (`timestamp`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_deload_weeks_userId_completed_endDate` ON `deload_weeks` (`userId`, `completed`, `endDate`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_deload_weeks_userId_startDate` ON `deload_weeks` (`userId`, `startDate`)")
+            }
+        }
+
+        internal val MIGRATION_36_37 = object : Migration(36, 37) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `monthly_challenges` (`id` TEXT NOT NULL, `slug` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `type` TEXT NOT NULL, `targetValue` INTEGER NOT NULL, `unit` TEXT NOT NULL, `monthStartMs` INTEGER NOT NULL, `monthEndMs` INTEGER NOT NULL, `imageUrl` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_monthly_challenges_monthStartMs` ON `monthly_challenges` (`monthStartMs`)")
+                db.execSQL("DROP INDEX IF EXISTS `index_monthly_challenges_monthStartMs`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_monthly_challenges_monthEndMs` ON `monthly_challenges` (`monthEndMs`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_monthly_challenges_monthStartMs_monthEndMs` ON `monthly_challenges` (`monthStartMs`, `monthEndMs`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `monthly_challenge_progress` (`userId` TEXT NOT NULL, `challengeId` TEXT NOT NULL, `totalValue` INTEGER NOT NULL, `chosenSplit` TEXT NOT NULL, `isVerified` INTEGER NOT NULL, `lastUpdatedAt` INTEGER NOT NULL, PRIMARY KEY(`userId`, `challengeId`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_monthly_challenge_progress_challengeId` ON `monthly_challenge_progress` (`challengeId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `monthly_challenge_day_logs` (`userId` TEXT NOT NULL, `challengeId` TEXT NOT NULL, `dayIndex` INTEGER NOT NULL, `value` INTEGER NOT NULL, `isVerified` INTEGER NOT NULL, `loggedAt` INTEGER NOT NULL, PRIMARY KEY(`userId`, `challengeId`, `dayIndex`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_monthly_challenge_day_logs_challengeId` ON `monthly_challenge_day_logs` (`challengeId`)")
+            }
+        }
+        internal val MIGRATION_37_38 = object : Migration(37, 38) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS `index_monthly_challenges_monthStartMs`")
+            }
+        }
+        internal val MIGRATION_38_39 = object : Migration(38, 39) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `monthly_challenge_members` (`challengeId` TEXT NOT NULL, `userId` TEXT NOT NULL, `displayName` TEXT NOT NULL, `avatarUrl` TEXT NOT NULL, `isBot` INTEGER NOT NULL, `joinedAt` INTEGER NOT NULL, PRIMARY KEY(`challengeId`, `userId`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_monthly_challenge_members_challengeId` ON `monthly_challenge_members` (`challengeId`)")
+            }
+        }
+
+
+        private val MIGRATION_33_34 = object : Migration(33, 34) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `challenges` (`id` TEXT NOT NULL, `slug` TEXT NOT NULL, `exerciseId` TEXT NOT NULL, `exerciseName` TEXT NOT NULL, `targetReps` INTEGER NOT NULL, `weekStartMs` INTEGER NOT NULL, `weekEndMs` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `challenge_entries` (`userId` TEXT NOT NULL, `challengeId` TEXT NOT NULL, `totalReps` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`userId`, `challengeId`))")
+            }
+        }
+
+        private val MIGRATION_32_33 = object : Migration(32, 33) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `recipe_ingredients` ADD COLUMN `nameEn` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipe_ingredients` ADD COLUMN `nameRu` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipe_ingredients` ADD COLUMN `nameUk` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipe_ingredients` ADD COLUMN `nameFr` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipe_ingredients` ADD COLUMN `nameDe` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipe_ingredients` ADD COLUMN `nameEs` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipe_ingredients` ADD COLUMN `nameIt` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipe_ingredients` ADD COLUMN `nameTr` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipe_ingredients` ADD COLUMN `namePt` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipe_ingredients` ADD COLUMN `namePl` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `stepsEn` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `stepsRu` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `stepsUk` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `stepsFr` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `stepsDe` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `stepsEs` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `stepsIt` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `stepsTr` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `stepsPt` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `recipes` ADD COLUMN `stepsPl` TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
                 private fun seedDemoMessages(db: AppDatabase) {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     val dao = db.messageDao()
                     if (dao.count() > 0) return@launch
+                    val s = LanguageManager.getStrings(AppHolder.context ?: return@launch)
                     val now = System.currentTimeMillis()
-                    dao.insert(MessageEntity(title = "Welcome to KINETIC!", body = "Your fitness journey starts here. Track workouts, set goals, and crush your PRs.", type = "SUCCESS", timestamp = now - 3600000))
-                    dao.insert(MessageEntity(title = "Stay hydrated", body = "Drinking water during workouts improves performance by up to 20%. Set a reminder!", type = "REMINDER", timestamp = now - 7200000))
-                    dao.insert(MessageEntity(title = "New: Messages inbox", body = "This is your messages inbox. You will receive workout reminders, sync notifications, and achievement alerts here.", type = "INFO", timestamp = now - 10800000))
+                    dao.insert(MessageEntity(title = s.seedWelcomeTitle, body = s.seedWelcomeText, type = "SUCCESS", timestamp = now - 3600000))
+                    dao.insert(MessageEntity(title = s.seedHydrationTitle, body = s.seedHydrationText, type = "REMINDER", timestamp = now - 7200000))
+                    dao.insert(MessageEntity(title = s.seedInboxTitle, body = s.seedInboxText, type = "INFO", timestamp = now - 10800000))
                 } catch (_: Exception) {}
             }
         }
@@ -627,7 +872,7 @@ abstract class AppDatabase : RoomDatabase() {
                     // Migrații sigure: lanțul complet 1→28 e acoperit, deci NU folosim
                     // fallbackToDestructiveMigration — dacă o migrare lipsește, app-ul
                     // eșuează controlat în loc să șteargă datele utilizatorilor.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39)
                     .build()
                 startExerciseIdBackfill(instance)
                 INSTANCE = instance

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KINETIC — Mockup fundal procedural (scântei + gradient pulsant)</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#000; overflow:hidden; }
+  body { font-family:'JetBrains Mono', monospace; }
+
+  .stage { position:fixed; inset:0; }
+
+  /* ── 1. GRADIENT PULSANT (sub helix) ─────────────────────────── */
+  .glow { position:absolute; inset:0; pointer-events:none; }
+  .glow.a {
+    background:radial-gradient(ellipse 70% 55% at 50% 78%,
+      rgba(236,1,35,.20) 0%, rgba(171,1,32,.10) 38%, transparent 72%);
+    animation:breatheA 4.2s ease-in-out infinite;
+  }
+  .glow.b {
+    background:radial-gradient(ellipse 60% 45% at 22% 12%,
+      rgba(255,68,68,.10) 0%, transparent 65%);
+    animation:breatheB 5.6s ease-in-out infinite;
+  }
+  @keyframes breatheA { 0%,100%{opacity:.55;} 50%{opacity:1;} }
+  @keyframes breatheB { 0%,100%{opacity:.35;} 50%{opacity:.9;} }
+
+  /* ── 2. HELIX 3D simulat (canvas) ────────────────────────────── */
+  #helix { position:absolute; inset:0; z-index:2; }
+
+  /* ── 3. VOAL negru 55% (ca în app) ───────────────────────────── */
+  .veil { position:absolute; inset:0; background:#000; opacity:.55; z-index:3; }
+
+  /* lumină colorată DEASUPRA voalului — glow-ul rămâne viu */
+  .glow.front {
+    z-index:4;
+    background:radial-gradient(ellipse 75% 50% at 50% 72%,
+      rgba(236,1,35,.10) 0%, transparent 70%);
+  }
+
+  /* flash de bass drop — layer separat, controlat din JS */
+  .flashlayer {
+    position:absolute; inset:0; z-index:4; opacity:0;
+    background:radial-gradient(ellipse 80% 60% at 50% 45%,
+      rgba(236,1,35,.34) 0%, rgba(171,1,32,.12) 45%, transparent 75%);
+  }
+
+  /* ── 5. SCÂNTEI (canvas, deasupra voalului) ──────────────────── */
+  #sparks { position:absolute; inset:0; z-index:5; pointer-events:none; }
+
+  /* ── 6. CONȚINUT ─────────────────────────────────────────────── */
+  .content {
+    position:absolute; inset:0; z-index:6;
+    display:flex; flex-direction:column; align-items:center;
+    justify-content:space-between;
+    padding:96px 28px 160px;
+  }
+  .title { display:flex; gap:.24em; font-size:clamp(26px, 11vw, 76px); }
+  .title span {
+    font-family:'Archivo Black', Impact, sans-serif;
+    font-size:1em; color:#fff;
+    opacity:0; will-change:transform,opacity,text-shadow;
+  }
+  .title span.in {
+    animation-name:letterIn, letterGlow;
+    animation-duration:.42s,.9s;
+    animation-delay:var(--d), calc(var(--d) + .30s);
+    animation-fill-mode:forwards;
+    animation-timing-function:cubic-bezier(.34,1.56,.64,1), ease-out;
+  }
+  @keyframes letterIn {
+    0%   { opacity:0; transform:translate(var(--dx),var(--dy)) scale(1.35); }
+    100% { opacity:1; transform:translate(0,0) scale(1); }
+  }
+  @keyframes letterGlow {
+    0%   { text-shadow:0 0 0 rgba(236,1,35,0); }
+    35%  { text-shadow:0 0 26px rgba(236,1,35,.9), 0 0 60px rgba(236,1,35,.5); }
+    100% { text-shadow:0 0 0 rgba(236,1,35,0); }
+  }
+
+  .card {
+    width:min(340px, 86vw);
+    padding:30px 28px; border-radius:24px;
+    background:linear-gradient(180deg, rgba(58,58,61,.72), rgba(28,28,30,.62));
+    border:1px solid rgba(255,255,255,.22);
+    box-shadow:0 18px 40px rgba(236,1,35,.30), 0 4px 18px rgba(0,0,0,.5);
+    text-align:center;
+    opacity:0; transform:translateY(18px);
+    transition:opacity .9s cubic-bezier(.4,0,.2,1), transform .9s cubic-bezier(.4,0,.2,1);
+  }
+  .card.visible { opacity:1; transform:translateY(0); }
+  .card .wlabel { font-size:24px; letter-spacing:2px; color:rgba(255,255,255,.85); font-weight:500; }
+  .card .name { font-size:22px; letter-spacing:1px; font-weight:900; color:#EC0123; margin-top:6px; }
+  .card .quote { font-size:13px; line-height:1.5; letter-spacing:1px; color:rgba(255,255,255,.65); margin-top:18px; }
+
+  /* HUD mockup */
+  .hud {
+    position:fixed; top:12px; left:0; right:0; z-index:9;
+    display:flex; justify-content:space-between; align-items:center;
+    padding:0 14px; pointer-events:none;
+  }
+  .hud .badge { font-size:10px; letter-spacing:1px; color:rgba(255,255,255,.4); }
+  .hud button {
+    pointer-events:auto; cursor:pointer;
+    font-family:inherit; font-size:11px; letter-spacing:1px;
+    color:rgba(255,255,255,.75); background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.18); border-radius:8px; padding:6px 12px;
+  }
+  .hud button:hover { background:rgba(236,1,35,.25); border-color:rgba(236,1,35,.5); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glow.a,.glow.b { animation:none; opacity:.7; }
+    .title span { opacity:1; transform:none; }
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="glow a"></div>
+  <div class="glow b"></div>
+  <canvas id="helix"></canvas>
+  <div class="veil"></div>
+  <div class="glow front"></div>
+  <div class="flashlayer" id="flash"></div>
+  <canvas id="sparks"></canvas>
+
+  <div class="content">
+    <div class="title" id="title"></div>
+    <div class="card" id="card">
+      <div class="wlabel">WELCOME,</div>
+      <div class="name">Dan</div>
+      <div class="quote" id="quote"></div>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="badge">MOCKUP · fundal procedural: gradient pulsant + scântei · fără PNG</div>
+    <button onclick="replay()">↻ Replay</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ============ HELIX 3D simulat (rotire ~5s/tură, estompat de voal) ============ */
+const hc = document.getElementById('helix'), hctx = hc.getContext('2d');
+const sc = document.getElementById('sparks'), sctx = sc.getContext('2d');
+const flashEl = document.getElementById('flash');
+let W = 0, H = 0, DPR = 1;
+function resize(){
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  for (const c of [hc, sc]) {
+    c.width = W * DPR; c.height = H * DPR;
+    c.getContext('2d').setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+}
+addEventListener('resize', resize);
+
+const EMBER = '#EC0123', EMBER_L = '#FF4444', EMBER_D = '#AB0120';
+function drawHelix(t){
+  hctx.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H * 0.47;
+  const len = Math.min(H * 0.70, 600), R = Math.min(W, H) * 0.135;
+  const N = 46, phase = t * 1.3;
+  hctx.lineCap = 'round';
+  // punți între catene
+  for (let i = 0; i <= N; i += 3) {
+    const y = cy - len / 2 + i * (len / N), a = i * (2 * Math.PI * 2.6 / N) + phase;
+    const x1 = cx + Math.cos(a) * R, x2 = cx + Math.cos(a + Math.PI) * R;
+    const d = 0.5 + 0.5 * Math.sin(a);
+    hctx.strokeStyle = 'rgba(255,68,68,' + (0.08 + 0.18 * d).toFixed(3) + ')';
+    hctx.lineWidth = 1.8;
+    hctx.beginPath(); hctx.moveTo(x1, y); hctx.lineTo(x2, y); hctx.stroke();
+  }
+  // cele două catene cu sferulețe glow
+  for (let strand = 0; strand < 2; strand++) {
+    for (let i = 0; i <= N; i++) {
+      const y = cy - len / 2 + i * (len / N);
+      const a = i * (2 * Math.PI * 2.6 / N) + phase + strand * Math.PI;
+      const x = cx + Math.cos(a) * R, d = 0.5 + 0.5 * Math.sin(a);
+      const r = 1.8 + 3.0 * d;
+      const g = hctx.createRadialGradient(x, y, 0, x, y, r * 2.2);
+      g.addColorStop(0, strand ? EMBER_L : EMBER);
+      g.addColorStop(.55, strand ? EMBER : EMBER_D);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      hctx.fillStyle = g;
+      hctx.beginPath(); hctx.arc(x, y, r * 2.2, 0, 7); hctx.fill();
+    }
+  }
+}
+
+/* ============ SCÂNTEI (ambient + burst pe bass drop) ============ */
+const sparks = [], burst = [], rings = [];
+const SPARK_COLORS = [[255,68,68],[236,1,35],[171,1,32],[255,120,110]];
+function spawnAmbient(){
+  if (sparks.length >= 64) return;
+  sparks.push({
+    x: Math.random() * W, y: H * (0.55 + Math.random() * 0.5),
+    vy: -(8 + Math.random() * 26), drift: (Math.random() * 2 - 1) * 7,
+    size: 0.8 + Math.random() * 2.2, life: 0, ttl: 6 + Math.random() * 7,
+    c: SPARK_COLORS[(Math.random() * SPARK_COLORS.length) | 0],
+    fl: 0.5 + Math.random() * 0.5, ph: Math.random() * 7
+  });
+}
+function flash(alpha){
+  flashEl.style.transition = 'none';
+  flashEl.style.opacity = alpha;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    flashEl.style.transition = 'opacity 1.2s ease';
+    flashEl.style.opacity = 0;
+  }));
+}
+function spawnBurst(n){
+  const bx = W / 2, by = H * 0.42;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 90 + Math.random() * 330;
+    burst.push({
+      x: bx, y: by,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+      size: 1 + Math.random() * 2.6, life: 0, ttl: 0.7 + Math.random() * 0.8,
+      c: SPARK_COLORS[(Math.random() * SPARK_COLORS.length) | 0], ph: Math.random() * 7
+    });
+  }
+  rings.push({ r: 8, life: 0 });
+  flash(0.45);
+}
+function drawSparks(dt, t){
+  sctx.clearRect(0, 0, W, H);
+  if (Math.random() < dt * 28) spawnAmbient();
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i]; s.life += dt;
+    s.y += s.vy * dt; s.x += Math.sin(t * 0.7 + s.ph) * s.drift * dt;
+    if (s.life > s.ttl || s.y < -10) { sparks.splice(i, 1); continue; }
+    const k = Math.min(s.life * 2, 1) * (1 - Math.pow(s.life / s.ttl, 2));
+    const a = k * (0.35 + 0.65 * Math.abs(Math.sin(t * 3 + s.ph))) * s.fl;
+    sctx.shadowColor = 'rgba(' + s.c[0] + ',' + s.c[1] + ',' + s.c[2] + ',' + a.toFixed(3) + ')';
+    sctx.shadowBlur = 7 + s.size * 4;
+    sctx.fillStyle = 'rgba(' + s.c[0] + ',' + s.c[1] + ',' + s.c[2] + ',' + a.toFixed(3) + ')';
+    sctx.beginPath(); sctx.arc(s.x, s.y, s.size, 0, 7); sctx.fill();
+  }
+  sctx.shadowBlur = 0;
+  for (let i = burst.length - 1; i >= 0; i--) {
+    const p = burst[i]; p.life += dt;
+    if (p.life > p.ttl) { burst.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.985; p.vy = p.vy * 0.985 - 26 * dt;
+    const a = (1 - p.life / p.ttl) * 0.9;
+    sctx.shadowColor = 'rgba(' + p.c[0] + ',' + p.c[1] + ',' + p.c[2] + ',' + a.toFixed(3) + ')';
+    sctx.shadowBlur = 10;
+    sctx.fillStyle = 'rgba(' + p.c[0] + ',' + p.c[1] + ',' + p.c[2] + ',' + a.toFixed(3) + ')';
+    sctx.beginPath(); sctx.arc(p.x, p.y, p.size, 0, 7); sctx.fill();
+  }
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i]; r.life += dt;
+    if (r.life > 0.9) { rings.splice(i, 1); continue; }
+    const p = r.life / 0.9, rad = 8 + p * Math.max(W, H) * 0.45, a = (1 - p) * 0.5;
+    sctx.strokeStyle = 'rgba(255,68,68,' + a.toFixed(3) + ')';
+    sctx.lineWidth = 2.5 * (1 - p) + 0.5;
+    sctx.beginPath(); sctx.arc(W / 2, H * 0.42, rad, 0, 7); sctx.stroke();
+  }
+}
+
+/* ============ TIMELINE (varianta „sound off" din app) ============ */
+const LETTERS = 'KINETIC';
+const DIRS = [[-1,0],[0,-1],[1,0],[0,1],[-1,0],[0,-1],[1,0]];
+const QUOTES = [
+  'Fiecare repetare te apropie de versiunea ta mai puternică.',
+  'Disciplina bate motivația. Zilnic.',
+  'Corpul tău poate. E mintea care trebuie convinsă.',
+  'Nu există vreme rea — există scuze.'
+];
+document.getElementById('quote').textContent = '“' + QUOTES[(Math.random() * QUOTES.length) | 0] + '”';
+const title = document.getElementById('title'), card = document.getElementById('card');
+let timers = [];
+function buildTitle(){
+  title.innerHTML = '';
+  [...LETTERS].forEach((ch, i) => {
+    const s = document.createElement('span');
+    s.textContent = ch;
+    s.style.setProperty('--dx', DIRS[i][0] * 80 + 'px');
+    s.style.setProperty('--dy', DIRS[i][1] * 80 + 'px');
+    title.appendChild(s);
+  });
+}
+function replay(){
+  timers.forEach(clearTimeout); timers = [];
+  card.classList.remove('visible');
+  buildTitle();
+  const T0 = 350, STEP = 150;
+  [...title.children].forEach((s, i) => {
+    s.style.setProperty('--d', (T0 + i * STEP) + 'ms');
+    timers.push(setTimeout(() => s.classList.add('in'), T0 + i * STEP));
+  });
+  const bassDrop = T0 + LETTERS.length * STEP + 800; // ca în app: pauza după litere
+  timers.push(setTimeout(() => { spawnBurst(70); card.classList.add('visible'); }, bassDrop));
+}
+buildTitle();
+
+/* ============ LOOP ============ */
+let last = performance.now();
+function loop(now){
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  const t = now / 1000;
+  drawHelix(t);
+  drawSparks(dt, t);
+  requestAnimationFrame(loop);
+}
+resize();
+replay();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
