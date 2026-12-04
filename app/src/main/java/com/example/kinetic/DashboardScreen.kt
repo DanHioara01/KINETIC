@@ -2,6 +2,7 @@ package com.example.kinetic
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.CubicBezierEasing
@@ -12,14 +13,19 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,16 +44,22 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -136,7 +148,8 @@ fun DashboardScreen(
     onMoodSelected: (Int) -> Unit = {},
     onMonthlyChallengeClick: (String) -> Unit = {},
     onOpenMonthlyChallenges: () -> Unit = {},
-    isManualRestDay: Boolean = false
+    isManualRestDay: Boolean = false,
+    tiredMoodStreak: Int = 0
 ) {
     val p = appPalette(isDark)
 
@@ -199,6 +212,21 @@ fun DashboardScreen(
     val dayOfYear = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
     var activeTipIndex by remember(generatedTips) {
         mutableIntStateOf(if (generatedTips.isNotEmpty()) dayOfYear % generatedTips.size else 0)
+    }
+
+    // Rotația automată a sfaturilor se oprește definitiv la primul gest manual.
+    var moodTipsAutoRotate by remember { mutableStateOf(true) }
+    // „Ce s-a schimbat azi" are sens doar când există antrenament real azi.
+    val hasWorkoutToday = todayWorkout != null &&
+        todayWorkout.dayType == GymDayType.TRAINING &&
+        todayWorkout.exercises.isNotEmpty() &&
+        !isManualRestDay
+    // Zi de repaus: starea nu mai modifică volumul, deci cardul împinge spre recuperare.
+    val isRestDayToday = !hasWorkoutToday
+    val deloadActiveToday = todayWorkout?.isDeloadActive == true
+    // Ordinea sfaturilor urmează ziua: tehnică/energie înainte de antrenament, recuperare în repaus.
+    val moodTips = remember(generatedTips, isRestDayToday, deloadActiveToday) {
+        moodTipsForDay(generatedTips, isRestDayToday, deloadActiveToday)
     }
 
     val greeting = remember {
@@ -343,159 +371,40 @@ fun DashboardScreen(
                     }
                 }
 
-                // ── Mood selector (4 stări) ──────────────────────────────
+                // ── Mood card (HOW DO YOU FEEL?) + sfatul care se rotește ──
                 item {
-                        MoodSelector(
+                        MoodCard(
                             selected = selectedMood,
                             onMoodSelected = { mood ->
                                 selectedMood = mood
                                 // Starea ajunge în prefs și remodelează antrenamentul de azi.
                                 onMoodSelected(mood)
                             },
+                            tips = moodTips,
+                            tipIndex = activeTipIndex,
+                            onNextTip = {
+                                if (moodTips.isNotEmpty()) {
+                                    activeTipIndex = (activeTipIndex + 1) % moodTips.size
+                                }
+                            },
+                            onManualNext = {
+                                // Primul swipe/tap oprește rotația automată pentru tot restul sesiunii.
+                                moodTipsAutoRotate = false
+                                if (moodTips.isNotEmpty()) {
+                                    activeTipIndex = (activeTipIndex + 1) % moodTips.size
+                                }
+                            },
+                            autoRotate = moodTipsAutoRotate,
+                            hasWorkoutToday = hasWorkoutToday,
+                            isRestDay = isRestDayToday,
+                            tiredStreak = tiredMoodStreak,
+                            deloadActive = deloadActiveToday,
+                            onDeloadClick = onOpenDeload,
                             strings = strings,
-                            accent = p.ac,
-                            textPrimary = p.tp,
-                            textSecondary = p.ts,
-                            cardBg = p.cr,
-                        isDark = isDark
+                            isDark = isDark
                         )
                 }
 
-                // ── Tips card (mood + objective based) ───────────────────
-                item {
-                    if (generatedTips.isNotEmpty()) {
-                        val currentTip = generatedTips.getOrNull(activeTipIndex)
-                        if (currentTip != null) {
-                            val (tipLabel, tipIcon) = when (currentTip.category) {
-                                "performanta" -> Pair(strings.performLabel, androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Default.TrendingUp))
-                                "sfat_obiectiv" -> Pair(strings.goalLabel, androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Default.EmojiEvents))
-                                "sfat_tehnic" -> Pair(strings.technicalTip, androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Default.Lightbulb))
-                                "nutritie" -> Pair(strings.nutritionLabel, androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Default.Restaurant))
-                                "energie" -> Pair(strings.energizeLabel, androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Default.Battery1Bar))
-                                "recuperare" -> Pair(strings.recovery, androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Default.Accessibility))
-                                "motivatie" -> Pair(strings.motivationLabel, androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Default.EmojiEvents))
-                                "forteaza_te" -> Pair(strings.pushItLabel, androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Default.BatteryFull))
-                                else -> Pair(strings.performLabel, androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Default.TrendingUp))
-                            }
-
-                            // Accent bar color per mood (1 tired, 2 normal, 3 energic)
-                            // Monocrom + un accent: starea nu se mai codifică în trei nuanțe.
-                            val accentBarColor = when (selectedMood) {
-                                1 -> p.am
-                                2 -> p.tp
-                                else -> p.ac
-                            }
-
-                            // Badge-ul de categorie e o etichetă, nu o serie de date:
-                            // un singur accent, diferența o face textul.
-                            val categoryBadgeColor = p.ac
-
-                            LaunchedEffect(activeTipIndex) {
-                                delay(10000)
-                                activeTipIndex = (activeTipIndex + 1) % generatedTips.size
-                            }
-
-                            AnimatedContent(
-                                targetState = selectedMood,
-                                transitionSpec = {
-                                    slideInVertically(animationSpec = tween(400)) { it / 4 } + fadeIn(tween(300)) togetherWith
-                                        slideOutVertically(animationSpec = tween(300)) { -it / 4 } + fadeOut(tween(200))
-                                },
-                                label = "moodTipEntrance"
-                            ) { _ ->
-                                AppGlassCard(
-                                    modifier = Modifier
-                                        .pressable {
-                                            activeTipIndex = (activeTipIndex + 1) % generatedTips.size
-                                        },
-                                    p = p,
-                                    cornerRadius = 24.dp,
-                                    contentPadding = PaddingValues(0.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.height(IntrinsicSize.Min)
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(horizontal = 16.dp, vertical = 14.dp)
-                                        ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = categoryBadgeColor.copy(alpha = 0.12f)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    // Fără iconiță la Motivation + Push it (doar text).
-                                                    val hideBadgeIcon = tipLabel == strings.motivationLabel || tipLabel == strings.pushItLabel
-                                                    if (!hideBadgeIcon) {
-                                                        Icon(
-                                                            tipIcon,
-                                                            contentDescription = null,
-                                                            tint = if (tipLabel == strings.goalLabel) Color.Unspecified else categoryBadgeColor,
-                                                            modifier = Modifier.size(if (tipLabel == strings.goalLabel) 16.dp else 14.dp)
-                                                        )
-                                                    }
-                                                    Text(
-                                                        tipLabel,
-                                                        fontSize = 12.sp,
-                                                        color = categoryBadgeColor,
-                                                        fontWeight = FontWeight.SemiBold
-                                                    )
-                                                }
-                                            }
-
-                                            Spacer(Modifier.height(10.dp))
-
-                                            AnimatedContent(
-                                                targetState = TipsTranslator.translateTip(currentTip.text, LanguageManager.getLanguage()),
-                                                transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(200)) },
-                                                label = "tipTransition"
-                                            ) { tipText ->
-                                                Text(
-                                                    tipText,
-                                                    fontSize = 13.sp,
-                                                    color = p.ts,
-                                                    lineHeight = 19.sp
-                                                )
-                                            }
-
-                                            Spacer(Modifier.height(12.dp))
-
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.Center
-                                            ) {
-                                                repeat(generatedTips.size) { i ->
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(if (i == activeTipIndex) 8.dp else 6.dp)
-                                                            .background(
-                                                                if (i == activeTipIndex) accentBarColor else p.ts.copy(alpha = 0.2f),
-                                                                CircleShape
-                                                            )
-                                                    )
-                                                    if (i < generatedTips.size - 1) {
-                                                        Spacer(Modifier.width(6.dp))
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .width(3.dp)
-                                                .fillMaxHeight()
-                                                .background(accentBarColor)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
 
                 // ── Weekly challenge ─────────────────────────────────────
                 item(key = "monthly_challenges") {
@@ -1200,79 +1109,486 @@ private fun StreakCard(
     }
 }
 
-// ── MOOD SELECTOR (3 stări) ────────────────────────────────────────
+// ── MOOD CARD (HOW DO YOU FEEL?) ───────────────────────────────────
+
+/** Accentul stării: pastilele pastelate din design pe dark, variante închise pe light. */
+private fun moodAccent(mood: Int, isDark: Boolean): Color = when (mood) {
+    1 -> if (isDark) Color(0xFFDCB8FF) else Color(0xFF7A4BC8)
+    3 -> if (isDark) Color(0xFFFF5267) else Color(0xFFD92B45)
+    else -> if (isDark) Color(0xFFE0C29A) else Color(0xFF8A6A33)
+}
+
+private fun moodSubtitle(mood: Int, strings: Strings): String = when (mood) {
+    1 -> strings.moodTiredSubtitle
+    3 -> strings.moodEnergeticSubtitle
+    else -> strings.moodNormalSubtitle
+}
+
+/**
+ * Reordonează (fără să schimbe conținutul) sfaturile după ziua de azi: într-o zi de
+ * antrenament trec primele sfaturile de tehnică și energie, în repaus cele de recuperare.
+ * Sortarea e stabilă, deci ordinea aleasă de TipsBank se păstrează în interiorul grupei.
+ */
+private fun moodTipsForDay(
+    tips: List<FitnessTip>,
+    isRestDay: Boolean,
+    deloadActive: Boolean
+): List<FitnessTip> {
+    fun weight(tip: FitnessTip): Int = if (isRestDay || deloadActive) {
+        when (tip.category) {
+            "recuperare" -> 0
+            "energie" -> 1
+            "nutritie" -> 2
+            else -> 3
+        }
+    } else {
+        when (tip.category) {
+            "sfat_tehnic" -> 0
+            "energie" -> 1
+            "forteaza_te" -> 2
+            "nutritie" -> 3
+            else -> 4
+        }
+    }
+    return tips.sortedBy { weight(it) }
+}
+
+/** Iconița categoriei unui sfat existent (TipsBank): Recovery = inimă, Technique = țintă, Motivation = flacără. */
+private fun tipCategoryIcon(category: String): ImageVector = when (category) {
+    "recuperare" -> Icons.Default.FavoriteBorder
+    "sfat_tehnic" -> Icons.Default.MyLocation
+    "motivatie" -> Icons.Default.LocalFireDepartment
+    "nutritie" -> Icons.Default.Restaurant
+    "energie" -> Icons.Default.Battery1Bar
+    "forteaza_te" -> Icons.Default.BatteryFull
+    "sfat_obiectiv" -> Icons.Default.EmojiEvents
+    else -> Icons.Default.TrendingUp
+}
+
+private fun tipCategoryLabel(category: String, strings: Strings): String = when (category) {
+    "recuperare" -> strings.recovery
+    "sfat_tehnic" -> strings.technicalTip
+    "motivatie" -> strings.motivationLabel
+    "nutritie" -> strings.nutritionLabel
+    "energie" -> strings.energizeLabel
+    "forteaza_te" -> strings.pushItLabel
+    "sfat_obiectiv" -> strings.goalLabel
+    else -> strings.performLabel
+}
+
+// Pauza pe fiecare sfat: 1,5 s de bază + 55 ms pe caracter, între 4 s și 14 s,
+// ca sfaturile lungi să poată fi citite complet înainte de rotire.
+// Trecerea la următorul sfat durează 1 s (swipe stânga).
+private const val MoodTipBaseMs = 1500L
+private const val MoodTipPerCharMs = 55L
+private const val MoodTipMinHoldMs = 4000L
+private const val MoodTipMaxHoldMs = 14000L
+
+private fun moodTipHoldMs(text: String): Long =
+    (MoodTipBaseMs + text.trim().length * MoodTipPerCharMs)
+        .coerceIn(MoodTipMinHoldMs, MoodTipMaxHoldMs)
+private const val MoodTipSlideMs = 1000
+private const val MoodStateFadeMs = 200
+private val MoodEaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
 @Composable
-private fun MoodSelector(
+private fun MoodCard(
     selected: Int,
     onMoodSelected: (Int) -> Unit,
+    tips: List<FitnessTip>,
+    tipIndex: Int,
+    onNextTip: () -> Unit,
+    onManualNext: () -> Unit,
+    autoRotate: Boolean,
+    hasWorkoutToday: Boolean,
+    isRestDay: Boolean,
+    tiredStreak: Int,
+    deloadActive: Boolean,
+    onDeloadClick: () -> Unit,
     strings: Strings,
-    accent: Color,
-    textPrimary: Color,
-    textSecondary: Color,
-    cardBg: Color,
     isDark: Boolean
 ) {
-    val moods = listOf(
-        Triple(1, R.drawable.ic_mood_tired, strings.tiredLabel),     // Obosit
-        Triple(2, R.drawable.ic_mood_normal, strings.normalLabel),   // Normal
-        Triple(3, R.drawable.ic_mood_energic, strings.energeticLabel) // Energic
+    val p = appPalette(isDark)
+    val shape = RoundedCornerShape(24.dp)
+    // Schimbarea stării = dissolve 0,2 s pe accent.
+    val accent by animateColorAsState(
+        targetValue = moodAccent(selected, isDark),
+        animationSpec = tween(MoodStateFadeMs),
+        label = "moodAccent"
     )
-    val borderColor = if (isDark) BorderFaintDark else BorderFaintLight
-    // Selecția folosește accentul aplicației — verdele separat ieșea din paletă.
-    val selectedColor = accent
+    val cardBg = if (isDark) Color(0xFF261D1F) else p.cr
+    val tipBg = if (isDark) Color(0xFF31282A) else p.bg
+    val titleColor = if (isDark) Color(0xFFEFDFE1) else p.tp
+    val mutedColor = if (isDark) Color(0xFFAF8783) else p.ts
+    val activeText = if (isDark) Color.White else accent
+    val inactivePill = if (isDark) Color(0xFF140C0E).copy(alpha = 0.6f) else p.bg
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = cardBg),
-        border = BorderStroke(1.dp, borderColor)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = strings.howDoYouFeel.uppercase(),
-                fontSize = 12.sp,
-                letterSpacing = 2.sp,
-                color = textSecondary,
-                fontWeight = FontWeight.SemiBold
+    // Confirmare tactilă la alegere + puls scurt pe pastilă: selecția pare intenționată.
+    val haptics = LocalHapticFeedback.current
+    val pillPulse = remember { Animatable(1f) }
+    var pillPulseArmed by remember { mutableStateOf(false) }
+    LaunchedEffect(selected) {
+        if (pillPulseArmed) {
+            pillPulse.snapTo(1.10f)
+            pillPulse.animateTo(1f, tween(280))
+        } else {
+            // Prima compunere nu e o selecție — fără puls inițial.
+            pillPulseArmed = true
+        }
+    }
+
+    // Rotația sfaturilor: pauza e calculată din lungimea textului, apoi trecerea
+    // la următorul (buclă). După primul gest manual (swipe/tap) nu mai rotește singură.
+    val currentTipText = tips.getOrNull(tipIndex)?.let {
+        TipsTranslator.translateTip(it.text, LanguageManager.getLanguage())
+    }.orEmpty()
+    LaunchedEffect(selected, tips.size, tipIndex, autoRotate, currentTipText) {
+        if (autoRotate && tips.size > 1) {
+            delay(moodTipHoldMs(currentTipText))
+            onNextTip()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(12.dp, shape)
+            .clip(shape)
+            .background(cardBg)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(accent.copy(alpha = 0.16f), Color.Transparent)
+                )
             )
-            Spacer(Modifier.height(12.dp))
+            .border(1.dp, accent.copy(alpha = 0.22f), shape)
+            .padding(16.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Antet: titlu + mesajul scurt al stării
+            Column {
+                Text(
+                    text = strings.howDoYouFeel.uppercase(),
+                    color = titleColor,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.3.sp,
+                    fontFamily = EncodeSansSemiExpanded
+                )
+                Spacer(Modifier.height(2.dp))
+                AnimatedContent(
+                    targetState = selected,
+                    transitionSpec = {
+                        fadeIn(tween(MoodStateFadeMs)) togetherWith fadeOut(tween(MoodStateFadeMs))
+                    },
+                    label = "moodSubtitle"
+                ) { mood ->
+                    Text(
+                        text = if (isRestDay) strings.moodRestSubtitle else moodSubtitle(mood, strings),
+                        color = accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            // Selector: trei pastile cu iconiță
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                moods.forEach { (mood, iconRes, label) ->
+                listOf(
+                    Triple(1, R.drawable.ic_mood_tired, strings.tiredLabel),
+                    Triple(2, R.drawable.ic_mood_normal, strings.normalLabel),
+                    Triple(3, R.drawable.ic_mood_energic, strings.energeticLabel)
+                ).forEach { (mood, iconRes, label) ->
                     val isActive = mood == selected
-                    Column(
+                    val pillShape = RoundedCornerShape(50)
+                    Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isActive) selectedColor.copy(alpha = 0.12f) else Color.Transparent)
+                            .height(62.dp)
+                            .clip(pillShape)
+                            .background(
+                                if (isActive) accent.copy(alpha = if (isDark) 0.20f else 0.16f)
+                                else inactivePill
+                            )
                             .border(
                                 1.dp,
-                                if (isActive) selectedColor.copy(alpha = 0.35f) else borderColor,
-                                RoundedCornerShape(10.dp)
+                                if (isActive) accent.copy(alpha = 0.9f) else Color.Transparent,
+                                pillShape
                             )
-                            .pressable { onMoodSelected(mood) }
-                            .padding(vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .graphicsLayer(
+                                scaleX = if (isActive) pillPulse.value else 1f,
+                                scaleY = if (isActive) pillPulse.value else 1f
+                            )
+                            .pressable {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onMoodSelected(mood)
+                            }
                     ) {
+                        // Iconița mare, centrată sus…
                         Image(
                             painter = painterResource(iconRes),
                             contentDescription = null,
-                            modifier = Modifier.size(26.dp)
+                            // Iconițele vin colorate pe stare, deci NU le mai tunăm;
+                            // pastila inactivă se distinge prin transparență.
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 6.dp)
+                                .size(30.dp)
+                                .alpha(if (isActive) 1f else 0.45f)
                         )
-                        Spacer(Modifier.height(4.dp))
+                        // …iar eticheta centrată jos.
                         Text(
-                            text = label,
-                            fontSize = 12.sp,
+                            text = label.uppercase(),
+                            color = if (isActive) activeText else mutedColor,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.Medium,
-                            color = if (isActive) selectedColor else textSecondary
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 7.dp, start = 4.dp, end = 4.dp)
                         )
                     }
                 }
+            }
+
+            // Zi de repaus: nicio consecință pe volum, deci cardul îndreaptă spre recuperare.
+            if (isRestDay) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(RecoveryOrange.copy(alpha = if (isDark) 0.12f else 0.09f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Bedtime,
+                        contentDescription = null,
+                        tint = RecoveryOrange,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = strings.moodRestTitle.uppercase(),
+                            color = RecoveryOrange,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = strings.moodRestBody,
+                            color = if (isDark) Color(0xFFD8C4C6) else p.ts,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            // Ce se schimbă în antrenamentul de azi, după starea aleasă.
+            AnimatedVisibility(
+                visible = hasWorkoutToday && selected != 2,
+                enter = fadeIn(tween(MoodStateFadeMs)) + expandVertically(tween(220)),
+                exit = fadeOut(tween(MoodStateFadeMs)) + shrinkVertically(tween(200))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accent.copy(alpha = if (isDark) 0.10f else 0.07f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = (if (selected == 1) strings.moodTiredTitle else strings.moodEnergicTitle)
+                            .uppercase(),
+                        color = accent,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = if (selected == 1) strings.moodTiredBody else strings.moodEnergicBody,
+                        color = if (isDark) Color(0xFFD8C4C6) else p.ts,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // Istoricul stării (mood_<dayKey>): mai multe zile la rând cu energie scăzută
+            // devin o sugestie de deload, nu doar o notă pierdută în prefs.
+            if (!isRestDay && tiredStreak >= 3 && !deloadActive) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(RecoveryOrange.copy(alpha = if (isDark) 0.14f else 0.10f))
+                        .pressable { onDeloadClick() }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = RecoveryOrange,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = strings.moodDeloadTitle.uppercase(),
+                            color = RecoveryOrange,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = strings.moodDeloadBody,
+                            color = if (isDark) Color(0xFFD8C4C6) else p.ts,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = RecoveryOrange,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            // Zona de sfaturi: swipe stânga (sau tap) trece la următorul sfat
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 88.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(tipBg)
+                    .pointerInput(tips.size) {
+                        var drag = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { drag = 0f },
+                            onDragEnd = {
+                                if (drag < -36.dp.toPx() && tips.size > 1) onManualNext()
+                                drag = 0f
+                            }
+                        ) { _, amount -> drag += amount }
+                    }
+                    .clickable(enabled = tips.size > 1) { onManualNext() }
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                AnimatedContent(
+                    targetState = tipIndex,
+                    transitionSpec = {
+                        (
+                            slideInHorizontally(tween(MoodTipSlideMs, easing = MoodEaseInOut)) { it } +
+                                fadeIn(tween(MoodTipSlideMs))
+                            ) togetherWith (
+                            slideOutHorizontally(tween(MoodTipSlideMs, easing = MoodEaseInOut)) { -it } +
+                                fadeOut(tween(MoodTipSlideMs))
+                            )
+                    },
+                    label = "moodTip"
+                ) { index ->
+                    val tip = tips.getOrNull(index)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(accent.copy(alpha = if (isDark) 0.14f else 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = tipCategoryIcon(tip?.category ?: ""),
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = tipCategoryLabel(tip?.category ?: "", strings).uppercase(),
+                                color = accent,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = tip?.let {
+                                    TipsTranslator.translateTip(it.text, LanguageManager.getLanguage())
+                                }.orEmpty(),
+                                color = if (isDark) Color(0xFFD8C4C6) else p.ts,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Indicator: punctul activ e alungit
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(maxOf(tips.size, 1)) { i ->
+                    val active = i == tipIndex
+                    Box(
+                        modifier = Modifier
+                            .height(5.dp)
+                            .width(if (active) 16.dp else 5.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (active) accent else mutedColor.copy(alpha = 0.35f))
+                    )
+                    if (i < maxOf(tips.size, 1) - 1) Spacer(Modifier.width(5.dp))
+                }
+            }
+
+            // Descoperire: că zona se poate glisa se spune doar până la primul gest manual.
+            AnimatedVisibility(
+                visible = tips.size > 1 && autoRotate,
+                enter = fadeIn(tween(MoodStateFadeMs)),
+                exit = fadeOut(tween(MoodStateFadeMs))
+            ) {
+                Text(
+                    text = strings.moodSwipeHint,
+                    color = mutedColor,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.4.sp,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

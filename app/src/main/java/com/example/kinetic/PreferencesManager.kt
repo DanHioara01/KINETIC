@@ -622,31 +622,44 @@ class PreferencesManager(
 
     // ---------- Coadă de sincronizare (per cont) ----------
     // Un push eșuat nu se mai pierde: uuid-ul rămâne aici până când reușește,
-    // iar la login / următorul sync este reîncercat.
-    fun getPendingSyncUuids(): List<String> =
-        (userPrefs().getString("pending_sync_workouts", "") ?: "")
+    // iar la login / următorul sync este reîncercat. Fiecare tip de date are
+    // coada lui, ca o masă blocată să nu țină în loc antrenamentele.
+    // Cheia pentru antrenamente păstrează numele vechi, ca să nu se piardă
+    // uuid-urile deja puse în coadă de versiunile anterioare.
+    private fun pendingSyncKey(table: String): String =
+        if (table == SYNC_WORKOUTS) "pending_sync_workouts" else "pending_sync_$table"
+
+    fun getPendingSyncUuids(table: String = SYNC_WORKOUTS): List<String> =
+        (userPrefs().getString(pendingSyncKey(table), "") ?: "")
             .split(',')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
-    fun enqueuePendingSync(uuid: String) {
+    fun enqueuePendingSync(uuid: String, table: String = SYNC_WORKOUTS) {
         if (uuid.isBlank()) return
-        val current = getPendingSyncUuids().toMutableSet()
+        val current = getPendingSyncUuids(table).toMutableSet()
         if (current.add(uuid)) {
-            userPrefs().edit().putString("pending_sync_workouts", current.joinToString(",")).apply()
+            userPrefs().edit().putString(pendingSyncKey(table), current.joinToString(",")).apply()
         }
     }
 
-    fun removePendingSync(uuid: String) {
-        val current = getPendingSyncUuids().toMutableSet()
+    fun removePendingSync(uuid: String, table: String = SYNC_WORKOUTS) {
+        val current = getPendingSyncUuids(table).toMutableSet()
         if (current.remove(uuid)) {
-            userPrefs().edit().putString("pending_sync_workouts", current.joinToString(",")).apply()
+            userPrefs().edit().putString(pendingSyncKey(table), current.joinToString(",")).apply()
         }
     }
 
-    fun clearPendingSync() {
-        userPrefs().edit().remove("pending_sync_workouts").apply()
+    /** Fără argument șterge toate cozile (ex: la logout). */
+    fun clearPendingSync(table: String? = null) {
+        val editor = userPrefs().edit()
+        if (table == null) SYNC_QUEUE_TABLES.forEach { editor.remove(pendingSyncKey(it)) }
+        else editor.remove(pendingSyncKey(table))
+        editor.apply()
     }
+
+    /** Câte rânduri așteaptă să ajungă pe server, toate tipurile la un loc. */
+    fun totalPendingSyncCount(): Int = SYNC_QUEUE_TABLES.sumOf { getPendingSyncUuids(it).size }
 
     /** Zile cu cel puțin o serie bifată (istoric complet, toate zilele). */
     fun countActiveTrainingDays(): Int {
@@ -668,6 +681,30 @@ class PreferencesManager(
             .apply()
     }
 
+    /**
+     * Câte zile consecutive (inclusiv azi, dacă azi are stare salvată) au fost „obosit”.
+     * citește retroactiv cheile mood_<dayKey> deja salvate pe zi; o zi fără
+     * înregistrare sau cu altă stare oprește numărătoarea.
+     */
+    fun consecutiveTiredMoods(): Int {
+        val prefs = userPrefs()
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        val cal = java.util.Calendar.getInstance()
+        // Dacă azi nu are stare salvată, istoricul se numără de ieri înapoi.
+        if (!prefs.contains("mood_" + fmt.format(cal.time))) {
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+        }
+        var streak = 0
+        while (streak < 14) {
+            val key = "mood_" + fmt.format(cal.time)
+            if (!prefs.contains(key)) break
+            if (prefs.getInt(key, MOOD_NORMAL) != MOOD_TIRED) break
+            streak++
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+        }
+        return streak
+    }
+
     // ---------- Migration ----------
 
     /**
@@ -676,6 +713,19 @@ class PreferencesManager(
      * "migrated" flag is set and subsequent calls are no-ops.
      */
     companion object {
+        // Tipurile de date care au coadă de retry la push (vezi SyncRepository).
+        const val SYNC_WORKOUTS = "antrenamente"
+        const val SYNC_FOOD_ENTRIES = "food_entries"
+        const val SYNC_BIOMETRIC_ENTRIES = "biometric_entries"
+        const val SYNC_CARDIO_ROUTES = "cardio_routes"
+        const val SYNC_REST_DAYS = "rest_days"
+        const val SYNC_PERSONAL_RECORDS = "personal_records"
+
+        val SYNC_QUEUE_TABLES = listOf(
+            SYNC_WORKOUTS, SYNC_FOOD_ENTRIES, SYNC_BIOMETRIC_ENTRIES,
+            SYNC_CARDIO_ROUTES, SYNC_REST_DAYS, SYNC_PERSONAL_RECORDS
+        )
+
         /** „Obosit” — volum redus la antrenamentul de azi. */
         const val MOOD_TIRED = 1
 

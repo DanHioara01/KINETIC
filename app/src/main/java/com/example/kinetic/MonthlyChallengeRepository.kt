@@ -122,16 +122,30 @@ class MonthlyChallengeRepository(private val db: AppDatabase) {
         }
         // Nu suprascriem un nume deja cunoscut cu unul gol (ex. cont fără displayName setat).
         val existingMember = dao.membersFor(challengeId).firstOrNull { it.userId == userId }
+        val memberName = displayName.ifBlank { existingMember?.displayName ?: "" }
+        val memberAvatar = avatarUrl.ifBlank { existingMember?.avatarUrl ?: "" }
         dao.upsertMember(
             MonthlyChallengeMemberEntity(
                 challengeId = challengeId,
                 userId = userId,
-                displayName = displayName.ifBlank { existingMember?.displayName ?: "" },
-                avatarUrl = avatarUrl.ifBlank { existingMember?.avatarUrl ?: "" },
+                displayName = memberName,
+                avatarUrl = memberAvatar,
                 isBot = false,
                 joinedAt = existingMember?.joinedAt ?: System.currentTimeMillis()
             )
         )
+        // Numele merge și pe server la înscriere, ca membrii provocării să apară cu nume
+        // pe orice telefon (nu doar pe cel care are profilul salvat local).
+        if (memberName.isNotBlank()) {
+            runCatching {
+                FirestoreHelper().saveChallengeMembership(
+                    userId = userId,
+                    challengeId = challengeId,
+                    name = memberName,
+                    avatarUrl = memberAvatar
+                )
+            }
+        }
     }
 
     /** Loghează o valoare (manual sau verificată). Adaugă la total și la ziua curentă. */

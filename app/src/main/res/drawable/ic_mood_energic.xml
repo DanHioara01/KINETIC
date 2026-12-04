@@ -1,31 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Față fericită cu fulger - vector curat, scalabil (înlocuiește PNG-ul neclar) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="100"
-    android:viewportHeight="100">
+    android:width="30dp"
+    android:height="30dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
 
-    <!-- Fundal (gradient radial) -->
-    <path android:pathData="M50,6 A44,44 0 1,1 50,94 A44,44 0 1,1 50,6 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="radial" android:centerX="40" android:centerY="35" android:gradientRadius="65">
-                <item android:offset="0" android:color="#FFFFD54F"/>
-                <item android:offset="1" android:color="#FFFF8F00"/>
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- Highlight -->
-    <path android:pathData="M40,20 A20,12 0 1,1 40,44 A20,12 0 1,1 40,20 Z" android:fillColor="#33FFFFFF"/>
+    <!-- Fața: cerc contur -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF5267"
+        android:strokeWidth="4.5"
+        android:pathData="M14,52 a32,32 0 1,0 64,0 a32,32 0 1,0 -64,0" />
 
-    <!-- Ochii fericiti -->
-    <path android:pathData="M30,42 Q37,32 44,42" android:strokeColor="#FF5D4037" android:strokeWidth="3" android:strokeLineCap="round" android:fillColor="#00000000"/>
-    <path android:pathData="M56,42 Q63,32 70,42" android:strokeColor="#FF5D4037" android:strokeWidth="3" android:strokeLineCap="round" android:fillColor="#00000000"/>
+    <!-- Ochi fericiți închiși (^ ^) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF5267"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M27,44 l7,-6 l7,6" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF5267"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M50,44 l7,-6 l7,6" />
 
-    <!-- Zambet larg -->
-    <path android:pathData="M30,58 Q50,76 70,58" android:strokeColor="#FF5D4037" android:strokeWidth="3" android:strokeLineCap="round" android:fillColor="#00000000"/>
+    <!-- Gură mare deschisă, plină -->
+    <path
+        android:fillColor="#FF5267"
+        android:pathData="M30,58 A16,16 0 0,0 62,58 Z" />
 
-    <!-- Raze de soare -->
-    <path android:pathData="M83,14 L90,8" android:strokeColor="#CCFFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round"/>
-    <path android:pathData="M92,24 L98,22" android:strokeColor="#CCFFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round"/>
-    <path android:pathData="M88,36 L95,38" android:strokeColor="#99FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round"/>
+    <!-- Fulger -->
+    <path
+        android:fillColor="#FF5267"
+        android:pathData="M78,6 L60,34 h10 l-5,22 L88,26 h-11 z" />
 </vector>

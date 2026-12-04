@@ -68,6 +68,20 @@ class UserProfileManager(context: Context) {
         return firebaseUid ?: prefs.getString("own_user_id", null) ?: "local_user"
     }
 
+    /**
+     * Numele afișabil al utilizatorului curent: profilul local → numele din Firebase Auth → email.
+     * Firebase `displayName` e gol la conturile create cu email/parolă, deși numele real e salvat
+     * local (sau în Firestore), așa că ecranele care afișează numele trebuie să treacă pe aici.
+     */
+    fun getOwnDisplayName(): String {
+        val localName = getOwnProfile()?.name?.trim().orEmpty()
+        if (localName.isNotBlank()) return localName
+        val authUser = FirebaseAuth.getInstance().currentUser
+        val authName = authUser?.displayName?.trim().orEmpty()
+        if (authName.isNotBlank()) return authName
+        return authUser?.email?.substringBefore("@")?.trim().orEmpty()
+    }
+
     fun getOwnBio(): String {
         return prefs.getString("own_bio", "") ?: ""
     }

@@ -50,8 +50,14 @@ fun ChallengeLeaderboardScreen(
     var loading by remember { mutableStateOf(true) }
     var showFriendsOnly by remember { mutableStateOf(false) }
     var friendIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val ownName = remember { runCatching { AuthManager(context).getDisplayName() }.getOrDefault("") }
-    val ownPhoto = remember { runCatching { AuthManager(context).getPhotoUrl() }.getOrDefault("") }
+    val profileManager = remember { UserProfileManager(context) }
+    val ownProfile = remember { profileManager.getOwnProfile() }
+    // Numele propriu: profil local → Firebase Auth → email (displayName e gol la login cu email).
+    val ownName = remember { profileManager.getOwnDisplayName() }
+    val ownPhoto = remember {
+        ownProfile?.photoUri?.takeIf { it.isNotBlank() }
+            ?: runCatching { AuthManager(context).getPhotoUrl() }.getOrDefault("")
+    }
 
     LaunchedEffect(challengeId, userId, showFriendsOnly) {
         val ch = repo.challengeById(challengeId)
@@ -62,13 +68,47 @@ fun ChallengeLeaderboardScreen(
         val filtered = if (showFriendsOnly) {
             all.filter { it.isYou || it.userId in friendIds }
         } else all
+        // 1) Numele cunoscute local (propriul profil + profilele prietenilor salvați la
+        // adăugare/acceptare) se aplică ÎNAINTE de afișare: sunt în SharedPreferences, deci
+        // instant, fără rețea. Așa nu rămâne „—" când numele există deja local.
+        val withLocalNames = filtered.map { e ->
+            if (e.isBot) e else {
+                val local = profileManager.getProfile(e.userId)
+                val localPhoto = local?.photoUri?.usablePhotoUrl().orEmpty()
+                // La rândul propriu profilul local e autoritar (poate fi mai nou decât numele
+                // din tabelă); la ceilalți păstrăm numele existent și completăm doar dacă lipsește.
+                val resolvedName = if (e.userId == userId) {
+                    ownName.ifBlank { e.displayName }
+                } else {
+                    e.displayName.ifBlank { local?.name?.trim().orEmpty() }
+                }
+                e.copy(
+                    displayName = resolvedName,
+                    avatarUrl = e.avatarUrl.ifBlank { localPhoto }
+                )
+            }
+        }
+        // Ce s-a aflat local se persistă în tabelul de membri, ca rândurile să aibă numele
+        // și la următoarea deschidere, chiar fără rețea.
+        withLocalNames
+            .filter { !it.isBot && it.displayName.isNotBlank() }
+            .forEach { e -> repo.updateMemberName(challengeId, e.userId, e.displayName, e.avatarUrl) }
         // re-numără rangul după filtrare
-        entries = filtered.mapIndexed { i, e -> e.copy(rank = i + 1) }
+        entries = withLocalNames.mapIndexed { i, e -> e.copy(rank = i + 1) }
         loading = false
+        val firestore = FirestoreHelper()
+        // Numele propriu se trimite pe server dacă sunt înscris în provocare — inclusiv pentru
+        // înscrierile mai vechi, făcute când numele nu era cunoscut — ca să apară pe orice telefon.
+        if (ownName.isNotBlank() && repo.progressFor(userId, challengeId) != null) {
+            runCatching {
+                withTimeoutOrNull(4000) {
+                    firestore.saveChallengeMembership(userId, challengeId, ownName, ownPhoto)
+                }
+            }
+        }
         // Completează numele și poza lipsă din profilul public (membri vechi/prieteni salvați doar cu ID).
         val incomplete = entries.filter { !it.isBot && (it.displayName.isBlank() || !it.avatarUrl.isUsablePhotoUrl()) }
         if (incomplete.isNotEmpty()) {
-            val firestore = FirestoreHelper()
             val social = SocialRepository(AppDatabase.getDatabase(context))
             val found = incomplete.mapNotNull { entry ->
                 var name = entry.displayName
@@ -81,6 +121,11 @@ fun ChallengeLeaderboardScreen(
                     val profile = runCatching {
                         withTimeoutOrNull(4000) { firestore.getUserProfile(entry.userId) }
                     }.getOrNull()
+                    // Numele salvat pe server pentru această provocare (înscriere făcută de pe alt telefon).
+                    val membership = (profile?.get("challengeMembers") as? Map<*, *>)
+                        ?.get(challengeId) as? Map<*, *>
+                    if (name.isBlank()) name = (membership?.get("name") as? String)?.trim().orEmpty()
+                    if (photo.isBlank()) photo = (membership?.get("avatarUrl") as? String).orEmpty().usablePhotoUrl()
                     if (name.isBlank()) name = (profile?.get("name") as? String)?.trim().orEmpty()
                     if (photo.isBlank()) photo = (profile?.get("photoUri") as? String).orEmpty().usablePhotoUrl()
                 }
@@ -99,7 +144,8 @@ fun ChallengeLeaderboardScreen(
                 val byId = found.toMap()
                 entries = entries.map { e ->
                     byId[e.userId]?.let { (n, ph) ->
-                        e.copy(displayName = n.ifBlank { e.displayName }, avatarUrl = ph)
+                        // Poza existentă (ex. file:// de pe acest device) nu se pierde dacă serverul nu are una.
+                        e.copy(displayName = n.ifBlank { e.displayName }, avatarUrl = ph.ifBlank { e.avatarUrl })
                     } ?: e
                 }
             }

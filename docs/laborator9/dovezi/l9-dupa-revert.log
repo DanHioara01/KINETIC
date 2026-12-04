@@ -1,0 +1,40 @@
+
+> kinetic-backend@1.0.0 test
+> node --test
+
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+No service account file found, push notifications disabled
+▶ Autorizare (401)
+  ✔ GET /users/:id fără token → 401 (87.3841ms)
+  ✔ POST /users fără token → 401 (62.7683ms)
+Token verification failed: invalid id token
+  ✔ token invalid → 401 (nu trece de verifyIdToken) (4.2798ms)
+✔ Autorizare (401) (156.1559ms)
+▶ Rol greșit (403)
+  ✔ POST /users cu token userA dar id userB → 403 (8.2846ms)
+  ✔ același user poate scrie propriul profil → 200 (4.6671ms)
+✔ Rol greșit (403) (13.5793ms)
+▶ Date invalide (400)
+  ✔ POST /users fără id → 400 (9.3579ms)
+  ✔ POST /users cu id doar spații → 400 (4.3208ms)
+✔ Date invalide (400) (14.1941ms)
+▶ Funcționalitate principală
+  ✔ caz bun: GET /users/userA → 200 cu profilul propriu (6.0092ms)
+  ✔ caz limită: 404 pentru un utilizator inexistent (5.1082ms)
+  ✔ caz limită: numele mai lung de 500 caractere e trunchiat (4.8045ms)
+  ✔ antete de securitate pe răspuns (2.9813ms)
+✔ Funcționalitate principală (19.5785ms)
+▶ Teste unitare — sanitizare input
+  ✔ sanitizeId elimină caracterele periculoase (0.3233ms)
+  ✔ sanitizeInt limitează la intervalul cerut (0.4704ms)
+  ✔ sanitizeFloat limitează greutățile negative la 0 (1.3718ms)
+  ✔ sanitizeString taie spațiile și lungimea (0.2986ms)
+✔ Teste unitare — sanitizare input (2.7958ms)
+ℹ tests 15
+ℹ suites 5
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1242.4926

@@ -1,0 +1,69 @@
+
+> kinetic-backend@1.0.0 test
+> node --test
+
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+No service account file found, push notifications disabled
+▶ Autorizare (401)
+  ✔ GET /users/:id fără token → 401 (76.2616ms)
+  ✔ POST /users fără token → 401 (58.3295ms)
+Token verification failed: invalid id token
+  ✔ token invalid → 401 (nu trece de verifyIdToken) (6.7775ms)
+✔ Autorizare (401) (142.7506ms)
+▶ Rol greșit (403)
+  ✔ POST /users cu token userA dar id userB → 403 (18.4003ms)
+  ✔ același user poate scrie propriul profil → 200 (6.0612ms)
+✔ Rol greșit (403) (24.9978ms)
+▶ Date invalide (400)
+  ✔ POST /users fără id → 400 (8.5891ms)
+  ✔ POST /users cu id doar spații → 400 (4.6267ms)
+✔ Date invalide (400) (13.6767ms)
+▶ Funcționalitate principală
+  ✔ caz bun: GET /users/userA → 200 cu profilul propriu (3.9973ms)
+  ✔ caz limită: 404 pentru un utilizator inexistent (5.0948ms)
+  ✔ caz limită: numele mai lung de 500 caractere e trunchiat (5.2614ms)
+  ✔ antete de securitate pe răspuns (2.7947ms)
+✔ Funcționalitate principală (17.6832ms)
+▶ Teste unitare — sanitizare input
+  ✖ sanitizeId elimină caracterele periculoase (1.9061ms)
+  ✔ sanitizeInt limitează la intervalul cerut (0.1336ms)
+  ✔ sanitizeFloat limitează greutățile negative la 0 (0.0849ms)
+  ✔ sanitizeString taie spațiile și lungimea (0.084ms)
+✖ Teste unitare — sanitizare input (2.4355ms)
+ℹ tests 15
+ℹ suites 5
+ℹ pass 14
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1785.1345
+
+✖ failing tests:
+
+test at tests\api.test.js:138:3
+✖ sanitizeId elimină caracterele periculoase (1.9061ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'abcscri'
+  - 'abcscriptalert1script'
+            ^
+  
+      at TestContext.<anonymous> (C:\Users\danhi\OneDrive\Desktop\Kinetic_KMP\backend\tests\api.test.js:139:12)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.start (node:internal/test_runner/test:1003:17)
+      at node:internal/test_runner/test:1516:71
+      at node:internal/per_context/primordials:464:82
+      at new Promise (<anonymous>)
+      at new SafePromise (node:internal/per_context/primordials:433:3)
+      at node:internal/per_context/primordials:464:9
+      at Array.map (<anonymous>) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'abcscri',
+    expected: 'abcscriptalert1script',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -46,6 +46,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kinetic.ui.theme.JetBrainsMono
@@ -57,6 +58,25 @@ data class GlassNavTab(val iconRes: Int, val label: String, val tabIndex: Int)
 private val GlassNavRowPadding = 6.dp
 /** Padding-ul vertical al Row-ului (cardul are înălțimea = 66 - 2*5). */
 private const val GlassNavRowVerticalPaddingDp = 5
+/** Înălțimea de bază a pilulei, înainte de scalarea cu fontScale. */
+private const val GlassNavBaseHeightDp = 66
+/** Cât crește bara cu fontScale-ul sistemului (plafonat ca etichetele să nu iasă). */
+private const val GlassNavFontScaleCap = 1.3f
+/** Marginea de jos a pilulei flotante față de marginea ecranului (aplicată în MainActivity). */
+val GlassNavBottomMargin = 10.dp
+
+/**
+ * Înălțimea reală a pilulei la fontScale-ul curent — aceeași formulă pe care o folosește
+ * [GlassBottomNavBar]. Ecranele care lasă loc sub conținut o folosesc ca să rămână corecte
+ * și la font mare.
+ */
+@Composable
+fun glassBottomNavBarHeight(): Dp =
+    GlassNavBaseHeightDp.dp * LocalDensity.current.fontScale.coerceAtMost(GlassNavFontScaleCap)
+
+/** Tot spațiul ocupat pe verticală de navbar-ul flotant: pilula + marginea de jos. */
+@Composable
+fun glassBottomNavOccupiedHeight(): Dp = glassBottomNavBarHeight() + GlassNavBottomMargin
 
 /**
  * Navbar flotant „Translucent Glass": pilulă dark translucidă cu bordură fină,
@@ -80,8 +100,8 @@ fun GlassBottomNavBar(
     val rowVerticalPadding = GlassNavRowVerticalPaddingDp.dp
     // Bara creste putin cu fontScale-ul sistemului (plafonat la 1.3x), ca
     // etichetele sa nu iasa din pilula la 2.0x.
-    val navFontCap = LocalDensity.current.fontScale.coerceAtMost(1.3f)
-    val navBarHeight = 66.dp * navFontCap
+    val navFontCap = LocalDensity.current.fontScale.coerceAtMost(GlassNavFontScaleCap)
+    val navBarHeight = glassBottomNavBarHeight()
     val cardHeight = navBarHeight - rowVerticalPadding * 2
 
     // 9. Fundal plat, fără gradient: un singur strat, separare prin hairline.

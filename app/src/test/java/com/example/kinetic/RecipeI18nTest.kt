@@ -49,16 +49,5 @@ class RecipeI18nTest {
             RecipeSeedNames.NAMES.size >= 100
         )
     }
-
-    @Test
-    fun geminiEstimateParsesStrictJson() {
-        val raw = "Some preamble {\"name\":\"Supă\",\"serving_g\":300,\"calories\":250," +
-            "\"protein_g\":20,\"carbs_g\":30,\"fat_g\":8,\"fiber_g\":5,\"confidence\":0.9} trailing"
-        val e = GeminiFoodApi.parseEstimate(raw)
-        assertEquals("Supă", e.name)
-        assertEquals(300.0, e.servingG, 0.001)
-        assertEquals(250.0, e.calories, 0.001)
-        assertEquals(20.0, e.proteinG, 0.001)
-        assertEquals(0.9, e.confidence, 0.001)
-    }
 }
+

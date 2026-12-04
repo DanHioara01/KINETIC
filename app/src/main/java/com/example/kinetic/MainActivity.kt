@@ -146,6 +146,7 @@ import com.example.kinetic.ui.components.KineticHeaderController
 import com.example.kinetic.ui.components.LocalKineticHeader
 import com.example.kinetic.ui.components.LiveDot
 import com.example.kinetic.ui.components.GlassBottomNavBar
+import com.example.kinetic.ui.components.GlassNavBottomMargin
 import com.example.kinetic.ui.components.GlassNavTab
 import com.example.kinetic.ui.components.TabKeepAliveHost
 import com.example.kinetic.ui.theme.*
@@ -2176,7 +2177,11 @@ fun MuscleGroupList(
                     },
                     onOpenServerSettings = { showServerDialog = true },
                     onOpenPricing = { showPricing = true },
-                    isPremium = subscription.isPremium || AdminManager.isAdmin(userEmail)
+                    isPremium = subscription.isPremium || AdminManager.isAdmin(userEmail),
+                    onOpenAdmin = {
+                        scope.launch { drawerState.close() }
+                        navController.navigate("admin")
+                    }
                 )
             }
         ) {
@@ -3093,7 +3098,8 @@ fun MuscleGroupList(
                                     showMonthlyChallenges = true
                                 },
                                 onOpenMonthlyChallenges = { showMonthlyChallenges = true },
-                                isManualRestDay = isTodayScheduledRest
+                                isManualRestDay = isTodayScheduledRest,
+                                tiredMoodStreak = preferencesManager.consecutiveTiredMoods()
                             )
                         }
                             1 -> {
@@ -3879,7 +3885,7 @@ fun MuscleGroupList(
                             translationY = navbarEntranceOffsetY.value
                         }
                         .padding(horizontal = 16.dp)
-                        .padding(bottom = 10.dp)
+                        .padding(bottom = GlassNavBottomMargin)
                 ) {
                     GlassBottomNavBar(
                         tabs = listOf(

@@ -2069,7 +2069,22 @@ async function init() {
   });
 }
 
-init().catch((e) => {
-  console.error('FATAL: backend failed to initialize:', e.message);
-  process.exit(1);
-});
+// Pornirea reală (DB + listen) se face doar când fișierul e rulat direct
+// (`npm start` / `node index.js`). Testele importă app-ul fără Postgres.
+if (require.main === module) {
+  init().catch((e) => {
+    console.error('FATAL: backend failed to initialize:', e.message);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  app,
+  init,
+  sanitizeId,
+  sanitizeString,
+  sanitizeInt,
+  sanitizeFloat,
+  MAX_ID_LEN,
+  MAX_STRING_LEN,
+};

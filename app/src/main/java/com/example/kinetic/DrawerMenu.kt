@@ -95,18 +95,11 @@ data class LanguageOption(
     val flag: String
 )
 
+/** Limbile disponibile în aplicație: română, engleză, rusă. */
 fun getLanguageOptions(strings: Strings) = listOf(
-    LanguageOption("en", strings.englishUS, "\uD83C\uDDEC\uD83C\uDDE7"),
     LanguageOption("ro", strings.romana, "\uD83C\uDDF7\uD83C\uDDF4"),
     LanguageOption("ru", strings.russkiy, "\uD83C\uDDF7\uD83C\uDDFA"),
-    LanguageOption("uk", strings.ukrainska, "\uD83C\uDDFA\uD83C\uDDE6"),
-    LanguageOption("fr", strings.francais, "\uD83C\uDDEB\uD83C\uDDF7"),
-    LanguageOption("de", strings.deutsch, "\uD83C\uDDE9\uD83C\uDDEA"),
-    LanguageOption("es", strings.espanol, "\uD83C\uDDEA\uD83C\uDDF8"),
-    LanguageOption("it", strings.italiano, "\uD83C\uDDEE\uD83C\uDDF9"),
-    LanguageOption("tr", strings.turkce, "\uD83C\uDDF9\uD83C\uDDF7"),
-    LanguageOption("pt", strings.portugues, "\uD83C\uDDE7\uD83C\uDDF7"),
-    LanguageOption("pl", strings.polski, "\uD83C\uDDF5\uD83C\uDDF1")
+    LanguageOption("en", strings.englishUS, "\uD83C\uDDEC\uD83C\uDDE7")
 )
 
 @Composable
@@ -136,7 +129,8 @@ fun DrawerMenu(
     onToggleTheme: () -> Unit = {},
     onOpenServerSettings: () -> Unit = {},
     onOpenPricing: () -> Unit = {},
-    isPremium: Boolean = false
+    isPremium: Boolean = false,
+    onOpenAdmin: () -> Unit = {}
 ) {
     val bg = if (isDark) DarkBackground else LightBackground
     // ── Tema comută instant (fără animație per-frame → zero jank). ──
@@ -445,6 +439,23 @@ fun DrawerMenu(
                     isDark = isDark,
                     onClick = { onImportCsv(); onClose() }
                 )
+                // Panoul de admin era construit, dar nu putea fi deschis din nicio
+                // parte a aplicației: intrările din meniu erau doar pentru utilizatori
+                // obișnuiți. Apare exclusiv pentru conturile de admin.
+                if (AdminManager.isCurrentUserAdmin()) {
+                    DrawerNavItem(
+                        icon = Icons.Default.AdminPanelSettings,
+                        label = "Admin",
+                        selected = false,
+                        accent = accent,
+                        selectedBg = selectedBg,
+                        textPrimary = textPrimary,
+                        textSecondary = textSecondary,
+                        iconBg = iconBg,
+                        isDark = isDark,
+                        onClick = { onOpenAdmin(); onClose() }
+                    )
+                }
                 DrawerNavItem(
                     icon = Icons.Default.ContactSupport,
                     label = strings.contact,

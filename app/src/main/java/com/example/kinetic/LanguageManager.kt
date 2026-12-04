@@ -16,6 +16,9 @@ typealias Strings = com.example.kinetic.shared.Strings
 typealias TranslatedBadge = com.example.kinetic.shared.TranslatedBadge
 
 object LanguageManager {
+    /** Limbile disponibile în aplicație. */
+    private val SUPPORTED = setOf("ro", "en", "ru")
+
     private const val PREF_NAME = "lang_prefs"
     private const val KEY_LANGUAGE = "current_language"
     private var currentLanguage: String = "ro"
@@ -52,7 +55,9 @@ object LanguageManager {
         val saved = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .getString(KEY_LANGUAGE, null)
         if (!saved.isNullOrEmpty()) {
-            currentLanguage = saved
+            // Doar română, engleză și rusă mai sunt suportate: o limbă veche salvată
+            // (ex. „de", „fr") cade pe română în loc să rămână agățată.
+            currentLanguage = if (saved in SUPPORTED) saved else "ro"
         }
         loadedFromPrefs = true
         // Romanian is now the default language

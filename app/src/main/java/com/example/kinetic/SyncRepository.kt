@@ -306,18 +306,11 @@ class SyncRepository(
             db.personalRecordDao().upsert(withUuid)
 
             try {
-                api.upsertPersonalRecord(mapOf(
-                    "uuid" to uuid,
-                    "userId" to withUuid.userId,
-                    "exerciseName" to withUuid.exerciseName,
-                    "exerciseId" to (withUuid.exerciseId.ifEmpty { exerciseIdFor(withUuid.exerciseName) }),
-                    "weight" to withUuid.weight,
-                    "reps" to withUuid.reps,
-                    "volume" to withUuid.volume,
-                    "date" to withUuid.date,
-                    "updatedAt" to now
-                ))
+                pushPersonalRecord(withUuid)
+                preferencesManager.removePendingSync(uuid, PreferencesManager.SYNC_PERSONAL_RECORDS)
             } catch (e: Exception) {
+                preferencesManager.enqueuePendingSync(uuid, PreferencesManager.SYNC_PERSONAL_RECORDS)
+                SyncStateStore.markPending(preferencesManager.totalPendingSyncCount())
                 e.printStackTrace()
             }
         }
@@ -465,21 +458,11 @@ class SyncRepository(
             val localId = db.biometricDao().insert(withUuid)
 
             try {
-                api.upsertBiometricEntry(mapOf(
-                    "uuid" to uuid,
-                    "userId" to withUuid.userId,
-                    "timestamp" to withUuid.timestamp,
-                    "weightKg" to withUuid.weightKg,
-                    "bodyFatPercent" to withUuid.bodyFatPercent,
-                    "waistCm" to withUuid.waistCm,
-                    "hipsCm" to withUuid.hipsCm,
-                    "thighsCm" to withUuid.thighsCm,
-                    "chestCm" to withUuid.chestCm,
-                    "armsCm" to withUuid.armsCm,
-                    "notes" to withUuid.notes,
-                    "updatedAt" to now
-                ))
+                pushBiometricEntry(withUuid)
+                preferencesManager.removePendingSync(uuid, PreferencesManager.SYNC_BIOMETRIC_ENTRIES)
             } catch (e: Exception) {
+                preferencesManager.enqueuePendingSync(uuid, PreferencesManager.SYNC_BIOMETRIC_ENTRIES)
+                SyncStateStore.markPending(preferencesManager.totalPendingSyncCount())
                 e.printStackTrace()
             }
             localId
@@ -527,24 +510,13 @@ class SyncRepository(
             val localId = db.foodDao().insert(withUuid)
 
             try {
-                api.upsertFoodEntry(mapOf(
-                    "uuid" to uuid,
-                    "userId" to withUuid.userId,
-                    "barcode" to withUuid.barcode,
-                    "name" to withUuid.name,
-                    "brand" to withUuid.brand,
-                    "mealType" to withUuid.mealType,
-                    "servingSize" to withUuid.servingSize,
-                    "servingUnit" to withUuid.servingUnit,
-                    "calories" to withUuid.calories,
-                    "proteinG" to withUuid.proteinG,
-                    "carbsG" to withUuid.carbsG,
-                    "fatG" to withUuid.fatG,
-                    "fiberG" to withUuid.fiberG,
-                    "timestamp" to withUuid.timestamp,
-                    "updatedAt" to now
-                ))
+                pushFoodEntry(withUuid)
+                preferencesManager.removePendingSync(uuid, PreferencesManager.SYNC_FOOD_ENTRIES)
             } catch (e: Exception) {
+                // Fără net rândul rămâne doar local: uuid-ul intră în coadă și
+                // SyncWorker îl urcă la prima conexiune.
+                preferencesManager.enqueuePendingSync(uuid, PreferencesManager.SYNC_FOOD_ENTRIES)
+                SyncStateStore.markPending(preferencesManager.totalPendingSyncCount())
                 e.printStackTrace()
             }
             localId
@@ -595,22 +567,11 @@ class SyncRepository(
             val localId = db.cardioRouteDao().insert(withUuid)
 
             try {
-                api.upsertCardioRoute(mapOf(
-                    "uuid" to uuid,
-                    "userId" to withUuid.userId,
-                    "name" to withUuid.name,
-                    "routePoints" to withUuid.routePoints,
-                    "distanceKm" to withUuid.distanceKm,
-                    "durationMs" to withUuid.durationMs,
-                    "avgSpeedKmh" to withUuid.avgSpeedKmh,
-                    "avgPaceMinKm" to withUuid.avgPaceMinKm,
-                    "caloriesBurned" to withUuid.caloriesBurned,
-                    "startTime" to withUuid.startTime,
-                    "endTime" to withUuid.endTime,
-                    "activityType" to withUuid.activityType,
-                    "updatedAt" to now
-                ))
+                pushCardioRoute(withUuid)
+                preferencesManager.removePendingSync(uuid, PreferencesManager.SYNC_CARDIO_ROUTES)
             } catch (e: Exception) {
+                preferencesManager.enqueuePendingSync(uuid, PreferencesManager.SYNC_CARDIO_ROUTES)
+                SyncStateStore.markPending(preferencesManager.totalPendingSyncCount())
                 e.printStackTrace()
             }
             localId
@@ -659,17 +620,11 @@ class SyncRepository(
             val localId = db.restDayDao().insert(withUuid)
 
             try {
-                api.upsertRestDay(mapOf(
-                    "uuid" to uuid,
-                    "userId" to withUuid.userId,
-                    "date" to withUuid.date,
-                    "type" to withUuid.type,
-                    "notes" to withUuid.notes,
-                    "activities" to withUuid.activities,
-                    "completed" to withUuid.completed,
-                    "updatedAt" to now
-                ))
+                pushRestDay(withUuid)
+                preferencesManager.removePendingSync(uuid, PreferencesManager.SYNC_REST_DAYS)
             } catch (e: Exception) {
+                preferencesManager.enqueuePendingSync(uuid, PreferencesManager.SYNC_REST_DAYS)
+                SyncStateStore.markPending(preferencesManager.totalPendingSyncCount())
                 e.printStackTrace()
             }
             localId
@@ -802,6 +757,34 @@ class SyncRepository(
                     preferencesManager.removePendingSync(uuid)
                 }
 
+                // 2. Aceleași cozi, pentru restul tipurilor de date: dacă netul a
+                // picat exact la salvare, rândul e încă doar local.
+                drainPendingQueue(PreferencesManager.SYNC_FOOD_ENTRIES) { uuid ->
+                    val row = db.foodDao().getByUuid(uuid)
+                    if (row == null || row.userId != userId) true
+                    else { pushFoodEntry(row); true }
+                }
+                drainPendingQueue(PreferencesManager.SYNC_BIOMETRIC_ENTRIES) { uuid ->
+                    val row = db.biometricDao().getByUuid(uuid)
+                    if (row == null || row.userId != userId) true
+                    else { pushBiometricEntry(row); true }
+                }
+                drainPendingQueue(PreferencesManager.SYNC_CARDIO_ROUTES) { uuid ->
+                    val row = db.cardioRouteDao().getByUuid(uuid)
+                    if (row == null || row.userId != userId) true
+                    else { pushCardioRoute(row); true }
+                }
+                drainPendingQueue(PreferencesManager.SYNC_REST_DAYS) { uuid ->
+                    val row = db.restDayDao().getByUuid(uuid)
+                    if (row == null || row.userId != userId) true
+                    else { pushRestDay(row); true }
+                }
+                drainPendingQueue(PreferencesManager.SYNC_PERSONAL_RECORDS) { uuid ->
+                    val row = db.personalRecordDao().getByUuid(uuid)
+                    if (row == null || row.userId != userId) true
+                    else { pushPersonalRecord(row); true }
+                }
+
                 val unsyncedRecoveries = db.muscleRecoveryDao().getUnsynced().filter { it.userId == userId }
                 Log.d("SyncRepository", "pushAllToServer: unsynced recoveries=${unsyncedRecoveries.size}")
                 for (recovery in unsyncedRecoveries) {
@@ -865,8 +848,118 @@ class SyncRepository(
         }
     }
 
+    /**
+     * Reîncearcă fiecare uuid din coada unui tip de date.
+     * [pushOne] întoarce `true` când rândul nu mai trebuie reîncercat (trimis sau
+     * șters între timp). O eroare de rețea oprește bucla: restul cozii așteaptă
+     * următoarea rulare a SyncWorker, nu are rost să încercăm 20 de request-uri
+     * care oricum pică.
+     */
+    private suspend fun drainPendingQueue(
+        table: String,
+        pushOne: suspend (String) -> Boolean
+    ) {
+        for (uuid in preferencesManager.getPendingSyncUuids(table)) {
+            val done = try {
+                pushOne(uuid)
+            } catch (e: java.io.IOException) {
+                return
+            } catch (e: Exception) {
+                e.printStackTrace()
+                false
+            }
+            if (done) preferencesManager.removePendingSync(uuid, table)
+        }
+    }
+
+    // ========================================
+    // PUSH PE TIP DE DATE (folosite și la retry)
+    // ========================================
+
+    private suspend fun pushFoodEntry(entry: FoodEntity) {
+        api.upsertFoodEntry(mapOf(
+            "uuid" to entry.syncUuid,
+            "userId" to entry.userId,
+            "barcode" to entry.barcode,
+            "name" to entry.name,
+            "brand" to entry.brand,
+            "mealType" to entry.mealType,
+            "servingSize" to entry.servingSize,
+            "servingUnit" to entry.servingUnit,
+            "calories" to entry.calories,
+            "proteinG" to entry.proteinG,
+            "carbsG" to entry.carbsG,
+            "fatG" to entry.fatG,
+            "fiberG" to entry.fiberG,
+            "timestamp" to entry.timestamp,
+            "updatedAt" to entry.updatedAt
+        ))
+    }
+
+    private suspend fun pushBiometricEntry(entry: BiometricEntity) {
+        api.upsertBiometricEntry(mapOf(
+            "uuid" to entry.syncUuid,
+            "userId" to entry.userId,
+            "timestamp" to entry.timestamp,
+            "weightKg" to entry.weightKg,
+            "bodyFatPercent" to entry.bodyFatPercent,
+            "waistCm" to entry.waistCm,
+            "hipsCm" to entry.hipsCm,
+            "thighsCm" to entry.thighsCm,
+            "chestCm" to entry.chestCm,
+            "armsCm" to entry.armsCm,
+            "notes" to entry.notes,
+            "updatedAt" to entry.updatedAt
+        ))
+    }
+
+    private suspend fun pushCardioRoute(route: CardioRouteEntity) {
+        api.upsertCardioRoute(mapOf(
+            "uuid" to route.syncUuid,
+            "userId" to route.userId,
+            "name" to route.name,
+            "routePoints" to route.routePoints,
+            "distanceKm" to route.distanceKm,
+            "durationMs" to route.durationMs,
+            "avgSpeedKmh" to route.avgSpeedKmh,
+            "avgPaceMinKm" to route.avgPaceMinKm,
+            "caloriesBurned" to route.caloriesBurned,
+            "startTime" to route.startTime,
+            "endTime" to route.endTime,
+            "activityType" to route.activityType,
+            "updatedAt" to route.updatedAt
+        ))
+    }
+
+    private suspend fun pushRestDay(restDay: RestDayEntity) {
+        api.upsertRestDay(mapOf(
+            "uuid" to restDay.syncUuid,
+            "userId" to restDay.userId,
+            "date" to restDay.date,
+            "type" to restDay.type,
+            "notes" to restDay.notes,
+            "activities" to restDay.activities,
+            "completed" to restDay.completed,
+            "updatedAt" to restDay.updatedAt
+        ))
+    }
+
+    private suspend fun pushPersonalRecord(pr: PersonalRecordEntity) {
+        api.upsertPersonalRecord(mapOf(
+            "uuid" to pr.syncUuid,
+            "userId" to pr.userId,
+            "exerciseName" to pr.exerciseName,
+            "exerciseId" to (pr.exerciseId.ifEmpty { exerciseIdFor(pr.exerciseName) }),
+            "weight" to pr.weight,
+            "reps" to pr.reps,
+            "volume" to pr.volume,
+            "date" to pr.date,
+            "updatedAt" to pr.updatedAt
+        ))
+    }
+
     private fun refreshStatusAfterSync() {
-        val pending = preferencesManager.getPendingSyncUuids().size
+        val pending = preferencesManager.totalPendingSyncCount()
         if (pending > 0) SyncStateStore.markPending(pending) else SyncStateStore.markSynced()
     }
 

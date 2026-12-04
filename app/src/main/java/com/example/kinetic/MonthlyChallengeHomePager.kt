@@ -37,7 +37,7 @@ fun MonthlyChallengeHomePager(
     val context = LocalContext.current
     val p = appPalette(isDark)
     val repo = remember { MonthlyChallengeRepository(AppDatabase.getDatabase(context)) }
-    val displayName = remember { runCatching { AuthManager(context).getDisplayName() }.getOrDefault("") }
+    val displayName = remember { UserProfileManager(context).getOwnDisplayName() }
     var challenges by remember { mutableStateOf<List<MonthlyChallengeEntity>>(emptyList()) }
 
     LaunchedEffect(userId) {

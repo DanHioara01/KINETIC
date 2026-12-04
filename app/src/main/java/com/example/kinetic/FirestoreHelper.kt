@@ -42,6 +42,36 @@ class FirestoreHelper {
         db.collection("users").document(userId).set(data, SetOptions.merge()).await()
     }
 
+    // ── Provocări: numele membrului salvat pe server ───────────────────
+
+    /**
+     * Salvează pe server numele (și poza) utilizatorului pentru o provocare la care s-a înscris,
+     * sub `users/{uid}.challengeMembers.<challengeId>`. Astfel numele apare în clasament pe orice
+     * telefon, nu doar pe cel care are profilul salvat local.
+     *
+     * Setarea e cu `merge`, deci înscrierile la alte provocări rămân intacte.
+     */
+    suspend fun saveChallengeMembership(
+        userId: String,
+        challengeId: String,
+        name: String,
+        avatarUrl: String = ""
+    ) {
+        if (userId.isBlank() || challengeId.isBlank() || name.isBlank()) return
+        val membership = mutableMapOf<String, Any>(
+            "name" to name,
+            "joinedAt" to System.currentTimeMillis()
+        )
+        if (avatarUrl.isNotBlank()) membership["avatarUrl"] = avatarUrl
+        val data = mutableMapOf<String, Any>(
+            "userId" to userId,
+            "name" to name,
+            "challengeMembers" to mapOf(challengeId to membership)
+        )
+        if (avatarUrl.isNotBlank()) data["photoUri"] = avatarUrl
+        db.collection("users").document(userId).set(data, SetOptions.merge()).await()
+    }
+
     suspend fun uploadProfilePhoto(context: Context, userId: String, imageUri: Uri): String {
         val bytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() } ?: return ""
         val photoDir = File(context.filesDir, "profile_photos")

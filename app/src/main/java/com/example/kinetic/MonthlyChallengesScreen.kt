@@ -43,7 +43,8 @@ fun MonthlyChallengesScreen(
     val scope = rememberCoroutineScope()
     val p = appPalette(isDark)
     val repo = remember { MonthlyChallengeRepository(AppDatabase.getDatabase(context)) }
-    val displayName = remember { runCatching { AuthManager(context).getDisplayName() }.getOrDefault("") }
+    val displayName = remember { UserProfileManager(context).getOwnDisplayName() }
+    val ownPhoto = remember { UserProfileManager(context).getOwnProfile()?.photoUri.orEmpty() }
 
     var challenges by remember { mutableStateOf<List<MonthlyChallengeEntity>>(emptyList()) }
     var progressMap by remember { mutableStateOf<Map<String, MonthlyChallengeProgressEntity>>(emptyMap()) }
@@ -66,7 +67,7 @@ fun MonthlyChallengesScreen(
 
     fun join(challenge: MonthlyChallengeEntity, split: String = "") {
         scope.launch {
-            repo.join(userId, challenge.id, split, displayName)
+            repo.join(userId, challenge.id, split, displayName, ownPhoto)
             refresh()
         }
     }
@@ -181,7 +182,8 @@ fun MonthlyChallengeDetailScreen(
     val scope = rememberCoroutineScope()
     val p = appPalette(isDark)
     val repo = remember { MonthlyChallengeRepository(AppDatabase.getDatabase(context)) }
-    val displayName = remember { runCatching { AuthManager(context).getDisplayName() }.getOrDefault("") }
+    val displayName = remember { UserProfileManager(context).getOwnDisplayName() }
+    val ownPhoto = remember { UserProfileManager(context).getOwnProfile()?.photoUri.orEmpty() }
 
     var challenge by remember { mutableStateOf<MonthlyChallengeEntity?>(null) }
     var progress by remember { mutableStateOf<MonthlyChallengeProgressEntity?>(null) }
@@ -378,7 +380,7 @@ fun MonthlyChallengeDetailScreen(
                     onClick = {
                         if (isStrength) showChoice = true
                         else scope.launch {
-                            repo.join(userId, ch.id, "", displayName)
+                            repo.join(userId, ch.id, "", displayName, ownPhoto)
                             refresh()
                         }
                     },
@@ -549,7 +551,7 @@ fun MonthlyChallengeDetailScreen(
                         Button(
                             onClick = {
                                 scope.launch {
-                                    repo.join(userId, ch.id, key, displayName)
+                                    repo.join(userId, ch.id, key, displayName, ownPhoto)
                                     refresh()
                                 }
                                 showChoice = false

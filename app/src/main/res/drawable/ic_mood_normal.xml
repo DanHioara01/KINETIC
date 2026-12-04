@@ -1,26 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Față zâmbitoare - vector curat, scalabil (înlocuiește PNG-ul neclar) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="100"
-    android:viewportHeight="100">
+    android:width="30dp"
+    android:height="30dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
 
-    <!-- Fundal -->
-    <path android:pathData="M50,6 A44,44 0 1,1 50,94 A44,44 0 1,1 50,6 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:startX="0" android:startY="0" android:endX="100" android:endY="100" android:type="linear">
-                <item android:offset="0" android:color="#FF4DD0E1"/>
-                <item android:offset="1" android:color="#FF0097A7"/>
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- Highlight -->
-    <path android:pathData="M40,20 A20,12 0 1,1 40,44 A20,12 0 1,1 40,20 Z" android:fillColor="#33FFFFFF"/>
+    <!-- Fața: cerc contur -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E0C29A"
+        android:strokeWidth="4"
+        android:pathData="M16,48 a32,32 0 1,0 64,0 a32,32 0 1,0 -64,0" />
 
-    <!-- Ochii (puncte ovale) -->
-    <path android:pathData="M36,37.5 A3.5,4.5 0 1,1 36,46.5 A3.5,4.5 0 1,1 36,37.5 Z" android:fillColor="#FF004D40"/>
-    <path android:pathData="M64,37.5 A3.5,4.5 0 1,1 64,46.5 A3.5,4.5 0 1,1 64,37.5 Z" android:fillColor="#FF004D40"/>
+    <!-- Ochi: puncte pline -->
+    <path
+        android:fillColor="#E0C29A"
+        android:pathData="M36,42 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#E0C29A"
+        android:pathData="M60,42 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
 
-    <!-- Zambet subtil -->
-    <path android:pathData="M36,62 Q50,70 64,62" android:strokeColor="#FF004D40" android:strokeWidth="2.5" android:strokeLineCap="round" android:fillColor="#00000000"/>
+    <!-- Zâmbet -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E0C29A"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M30,54 q18,18 36,0" />
 </vector>

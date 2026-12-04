@@ -4,6 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,7 +35,9 @@ import coil.compose.AsyncImage
 import com.example.kinetic.ui.components.AppGlassCard
 import com.example.kinetic.ui.components.AppSectionLabel
 import com.example.kinetic.ui.components.InPageTopActions
+import com.example.kinetic.ui.components.glassBottomNavOccupiedHeight
 import com.example.kinetic.AppConstants
+import com.example.kinetic.shared.MonthlyChallengeEntity
 import com.example.kinetic.ui.theme.AppPalette
 import com.example.kinetic.ui.theme.JetBrainsMono
 import com.example.kinetic.ui.theme.Volcanico
@@ -87,6 +91,11 @@ fun FriendProfileScreen(
     var input by remember { mutableStateOf("") }
     var confirmRemove by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
+
+    // Alegerea provocării pentru butonul „Provocă": listă de provocări + selecție, apoi trimitere.
+    var showChallengePicker by remember { mutableStateOf(false) }
+    var challengeOptions by remember { mutableStateOf<List<MonthlyChallengeEntity>>(emptyList()) }
+    var pickedChallengeId by remember { mutableStateOf<String?>(null) }
 
     val listState = rememberLazyListState()
 
@@ -168,22 +177,117 @@ fun FriendProfileScreen(
         }
     }
 
-    fun invite() {
+    fun loadChallengeOptions() {
         scope.launch {
+            // Provocările lunii pot să nu fie încă generate local dacă ecranul de provocări nu a fost deschis.
+            runCatching { challengeRepo.ensureCurrentMonth(me) }
             val list = runCatching { challengeRepo.currentChallenges() }.getOrNull().orEmpty()
-            val ch = list.firstOrNull { it.id == challengeId } ?: list.firstOrNull()
-            val title = challengeTitle.ifBlank {
-                ch?.let { MonthlyChallengeGenerator.localizedTitle(it.slug, strings) }.orEmpty()
-            }
+            challengeOptions = list
+            pickedChallengeId = challengeId?.takeIf { id -> list.any { it.id == id } } ?: list.firstOrNull()?.id
+            showChallengePicker = true
+        }
+    }
+
+    fun invite(target: MonthlyChallengeEntity?) {
+        if (target == null) return
+        scope.launch {
+            val title = MonthlyChallengeGenerator.localizedTitle(target.slug, strings)
             if (title.isBlank()) return@launch
-            val id = challengeId ?: ch?.id
             val msg = strings.inviteChallengeMessage.replace("{challenge}", title)
             runCatching { chatRepository.send(me, friendId, msg) }
             runCatching {
                 NetworkClient.api.chatNotify(mapOf("fromUserId" to me, "toUserId" to friendId, "text" to msg))
             }
-            id?.let(onOpenChallenge)
+            onOpenChallenge(target.id)
         }
+    }
+
+    // ── Alegere provocare: apare la tap pe „Provocă" ──
+    if (showChallengePicker) {
+        AlertDialog(
+            onDismissRequest = { showChallengePicker = false },
+            containerColor = p.sf,
+            titleContentColor = p.tp,
+            textContentColor = p.ts,
+            shape = RoundedCornerShape(16.dp),
+            title = {
+                Text(strings.monthlyChallengesTitle, color = p.tp, fontWeight = FontWeight.SemiBold)
+            },
+            text = {
+                if (challengeOptions.isEmpty()) {
+                    Text(strings.noChallengeRanking, color = p.ts, fontSize = 13.sp)
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        challengeOptions.forEach { ch ->
+                            val selected = ch.id == pickedChallengeId
+                            val rowShape = RoundedCornerShape(12.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(rowShape)
+                                    .background(if (selected) p.acs else p.cr)
+                                    .border(1.dp, if (selected) p.ac else p.bd, rowShape)
+                                    .clickable { pickedChallengeId = ch.id }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selected,
+                                    onClick = { pickedChallengeId = ch.id },
+                                    colors = RadioButtonDefaults.colors(
+                                        selectedColor = p.ac,
+                                        unselectedColor = p.tt
+                                    )
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        MonthlyChallengeGenerator.localizedTitle(ch.slug, strings),
+                                        color = p.tp,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        "${ch.targetValue} " +
+                                            MonthlyChallengeGenerator.localizedUnit(ch.unit, strings),
+                                        color = p.ts,
+                                        fontSize = 11.sp,
+                                        fontFamily = JetBrainsMono
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = pickedChallengeId != null,
+                    onClick = {
+                        val selected = challengeOptions.firstOrNull { it.id == pickedChallengeId }
+                        showChallengePicker = false
+                        invite(selected)
+                    }
+                ) {
+                    Text(
+                        strings.inviteToChallenge,
+                        color = if (pickedChallengeId != null) p.ac else p.tt,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showChallengePicker = false }) {
+                    Text(strings.cancel, color = p.ts)
+                }
+            }
+        )
     }
 
     if (confirmRemove) {
@@ -253,7 +357,7 @@ fun FriendProfileScreen(
                                 label = strings.inviteToChallenge,
                                 p = p,
                                 modifier = Modifier.weight(1f),
-                                onClick = { invite() }
+                                onClick = { loadChallengeOptions() }
                             )
                             ActionPill(
                                 icon = Icons.Default.PersonRemove,
@@ -601,6 +705,9 @@ private fun ChatBubble(msg: ChatMessage, isMine: Boolean, strings: Strings, p: A
     }
 }
 
+/** Spațiul de respirație dintre bara de chat și navbar-ul flotant. */
+private val ChatInputNavBarGap = 8.dp
+
 @Composable
 private fun ChatInputBar(
     value: String,
@@ -611,10 +718,12 @@ private fun ChatInputBar(
 ) {
     // Fereastra se redimensionează singură când apare tastatura (adjustResize), deci NU adăugăm
     // și imePadding — altfel bara urcă cu o înălțime de tastatură peste poziția corectă.
+    // Navbar-ul flotant e desenat peste conținut, deci bara are nevoie de spațiu dedesubt.
+    // Înălțimea pilulei crește cu fontScale-ul sistemului, așa că o luăm din aceeași sursă ca navbar-ul.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 8.dp),
+            .padding(top = 6.dp, bottom = glassBottomNavOccupiedHeight() + ChatInputNavBarGap),
         verticalAlignment = Alignment.CenterVertically
     ) {
         OutlinedTextField(
