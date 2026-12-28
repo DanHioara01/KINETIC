@@ -1718,19 +1718,10 @@ app.get('/posts/:postId/liked/:userId', enforceAuth, asyncRoute(async (req, res)
 // =============================================
 
 app.post('/leaderboard', enforceAuth, denyBots, asyncRoute(async (req, res) => {
-  const { userId, metric, value, periodStart, periodEnd } = req.body;
-  const uid = sanitizeId(userId);
-  const met = sanitizeString(metric);
-  if (!uid || !met) return res.status(400).json({ error: 'userId and metric required' });
-  if (requireOwnership(req, res, uid) !== true) return;
-  const now = Date.now();
-  await runQuery(
-    `INSERT INTO leaderboard_entries (userId, metric, value, periodStart, periodEnd)
-     VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (userId, metric, periodStart) DO UPDATE SET value=excluded.value`,
-    [uid, met, sanitizeFloat(value), sanitizeInt(periodStart, now), sanitizeInt(periodEnd, now)]
-  );
-  res.json({ success: true });
+  // Clasamentul e derivat pe server (din users.totalVolume / tabelele sync);
+  // valorile trimise de client nu sunt acceptate (orice utilizator s-ar putea
+  // pune singur pe locul 1). Aplicația nu mai apelează acest endpoint.
+  return res.status(403).json({ error: 'Leaderboard entries are server-derived' });
 }));
 
 app.get('/leaderboard', enforceAuth, asyncRoute(async (req, res) => {

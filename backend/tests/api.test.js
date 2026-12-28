@@ -211,6 +211,14 @@ describe('Securitate (rute publice + integritate)', () => {
     assert.equal(res.status, 404);
   });
 
+  test('POST /leaderboard cu valoare de la client → 403 (server-derived)', async () => {
+    const res = await request(server.baseUrl, 'POST', '/leaderboard', {
+      token: 'token-user-a',
+      body: { userId: 'userA', metric: 'volume', value: 999999999 },
+    });
+    assert.equal(res.status, 403);
+  });
+
   test('POST /badges/award cu challenge_winner → 403 (nu se auto-acordă)', async () => {
     const res = await request(server.baseUrl, 'POST', '/badges/award', {
       token: 'token-user-a',
