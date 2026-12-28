@@ -32,6 +32,7 @@ const userRows = new Map([
       fcmtoken: 'secret-push-token',
       totalvolume: 12000,
       workoutcount: 77,
+      isbot: 0,
       lastseen: 1700000000000,
       createdat: 1600000000000,
       isactive: 1,
@@ -49,6 +50,7 @@ const fakeAdmin = {
       if (!uid) throw new Error('invalid id token');
       return { uid };
     },
+    createCustomToken: async () => 'fake-custom-token',
   }),
   messaging: () => ({ send: async () => 'message-id' }),
 };
@@ -56,6 +58,8 @@ const fakeAdmin = {
 function rowKey(text, params) {
   return params && params[0];
 }
+
+const botTokens = new Map(); // tokenHash -> { botId, tokenHash, scopes, revokedAt }
 
 class FakePool {
   async query(text, params = []) {
@@ -74,6 +78,7 @@ class FakePool {
         totalvolume: totalVolume,
         workoutcount: workoutCount,
         isactive: 1,
+        isbot: /isBot/.test(sql) ? 1 : (existing.isbot || 0),
       });
       return { rows: [] };
     }
@@ -83,6 +88,41 @@ class FakePool {
       const row = userRows.get(rowKey(text, params));
       return { rows: row ? [{ ...row }] : [] };
     }
+
+    // Tokenuri de bot (hash -> rind)
+    if (/^INSERT INTO bot_tokens/i.test(sql)) {
+      const [botId, tokenHash, tokenPrefix, scopes, createdAt] = params;
+      botTokens.set(tokenHash, { botId, tokenHash, tokenPrefix, scopes, createdAt, revokedAt: 0 });
+      return { rows: [] };
+    }
+    if (/FROM bot_tokens WHERE tokenHash/i.test(sql)) {
+      const row = botTokens.get(params[0]);
+      return { rows: row && row.revokedAt === 0 ? [{ ...row }] : [] };
+    }
+    if (/^UPDATE bot_tokens SET revokedAt/i.test(sql)) {
+      for (const row of botTokens.values()) if (row.botId === params[1]) row.revokedAt = params[0];
+      return { rows: [] };
+    }
+    if (/^UPDATE bot_tokens/i.test(sql)) return { rows: [] };
+
+    // Verificarea că un user e bot (coloana isBot)
+    if (/FROM users WHERE id/i.test(sql) && /isBot/i.test(sql)) {
+      const row = userRows.get(params[0]);
+      return { rows: row && row.isbot ? [{ id: row.id }] : [] };
+    }
+
+    // Prietenie acceptată userA <-> userB (pentru areFriends / chat/notify)
+    if (/FROM friendships/i.test(sql)) {
+      const [a, b] = params;
+      const pair = new Set([a, b]);
+      if (pair.has('userA') && pair.has('userB') && pair.size === 2) {
+        return { rows: [{ userid: 'userA', friendid: 'userB', status: 'accepted' }] };
+      }
+      return { rows: [] };
+    }
+
+    // UPDATE users SET isActive (revocare bot)
+    if (/^UPDATE users/i.test(sql)) return { rows: [] };
 
     // Statistici din ruta "/"
     if (/^SELECT COUNT\(\*\)/i.test(sql)) return { rows: [{ c: 0 }] };

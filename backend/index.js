@@ -232,7 +232,7 @@ const CAMEL_MAP = {
   setindex: 'setIndex', greutatekg: 'greutateKg',
   groupname: 'groupName', isdefault: 'isDefault', isfavorite: 'isFavorite',
   usagecount: 'usageCount', updatedat: 'updatedAt',
-  periodstart: 'periodStart', periodend: 'periodEnd',
+  periodstart: 'periodStart', periodend: 'periodEnd', isbot: 'isBot',
 };
 function camelizeJson(v) {
   if (Array.isArray(v)) return v.map(camelizeJson);
@@ -277,20 +277,68 @@ async function waitForDb(retries = 30, delayMs = 3000) {
 // =============================================
 // AUTH MIDDLEWARE
 // =============================================
+function hashBotToken(token) {
+  return crypto.createHash('sha256').update(String(token), 'utf8').digest('hex');
+}
+
 async function verifyToken(req, res, next) {
   req.authUserId = null;
+  req.isBot = false;
+  req.botScopes = [];
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return next();
   }
-  const idToken = authHeader.split('Bearer ')[1];
+  const idToken = authHeader.split('Bearer ')[1].trim();
   try {
-    const decoded = await admin.auth().verifyIdToken(idToken);
-    req.authUserId = decoded.uid;
+    if (idToken.startsWith('bot_')) {
+      // Cont de bot: token opac emis de admin, stocat doar ca hash SHA-256.
+      const row = await getRow(
+        'SELECT botId, scopes FROM bot_tokens WHERE tokenHash = $1 AND revokedAt = 0',
+        [hashBotToken(idToken)]
+      );
+      if (row) {
+        req.authUserId = row.botId || row.botid;
+        req.isBot = true;
+        try { req.botScopes = JSON.parse(row.scopes || '[]'); } catch (_) { req.botScopes = []; }
+        runQuery('UPDATE bot_tokens SET lastUsedAt = $1 WHERE tokenHash = $2', [Date.now(), hashBotToken(idToken)]).catch(() => {});
+      }
+    } else {
+      // checkRevoked=true: un cont dezactivat/șters nu mai e autentificat imediat,
+      // nu doar la expirarea tokenului (~1h).
+      const decoded = await admin.auth().verifyIdToken(idToken, true);
+      req.authUserId = decoded.uid;
+      req.isBot = decoded.bot === true;
+    }
   } catch (e) {
     console.log('Token verification failed:', e.message);
   }
   next();
+}
+
+// Un bot poate face doar acțiunile din scope-urile tokenului său. Conturile
+// Firebase normale (inclusiv cele cu claim bot) nu sunt limitate aici.
+function requireBotScope(scope) {
+  return (req, res, next) => {
+    if (req.isBot && req.botScopes.length && !req.botScopes.includes(scope)) {
+      return res.status(403).json({ error: `Bot token missing scope: ${scope}` });
+    }
+    next();
+  };
+}
+
+// Boții nu consumă niciodată resursele scumpe (chei AI) și nu-și șterg singuri contul.
+function denyBots(req, res, next) {
+  if (req.isBot) return res.status(403).json({ error: 'Bots cannot use this endpoint' });
+  next();
+}
+
+async function areFriends(a, b) {
+  const row = await getRow(
+    "SELECT 1 FROM friendships WHERE ((userId = $1 AND friendId = $2) OR (userId = $2 AND friendId = $1)) AND status = 'accepted'",
+    [a, b]
+  );
+  return !!row;
 }
 
 function enforceAuth(req, res, next) {
@@ -338,7 +386,8 @@ app.use((req, res, next) => {
     return next();
   }
   bucket.count += 1;
-  if (bucket.count > USER_RATE_MAX) {
+  const limit = req.isBot ? 60 : USER_RATE_MAX;
+  if (bucket.count > limit) {
     return res.status(429).json({ error: 'Too many requests for this account, slow down' });
   }
   next();
@@ -1020,7 +1069,7 @@ async function analyzeFoodWithGemini(imageB64, lang) {
   throw new Error('gemini_http_' + lastCode);
 }
 
-app.post('/vision/food', enforceAuth, visionLimiter, enforceVisionQuota, asyncRoute(async (req, res) => {
+app.post('/vision/food', enforceAuth, denyBots, visionLimiter, enforceVisionQuota, asyncRoute(async (req, res) => {
   const rawImage = typeof req.body?.image === 'string' ? req.body.image : '';
   const image = rawImage.replace(/^data:image\/[a-z]+;base64,/, '');
   if (!image) return res.status(400).json({ error: 'image required' });
@@ -1084,7 +1133,7 @@ app.post('/vision/food', enforceAuth, visionLimiter, enforceVisionQuota, asyncRo
 
 // Corecțiile utilizatorului intră în cache: următoarea scanare a aceleiași poze
 // întoarce valorile corectate, nu estimarea inițială a providerului.
-app.post('/vision/feedback', enforceAuth, asyncRoute(async (req, res) => {
+app.post('/vision/feedback', enforceAuth, denyBots, asyncRoute(async (req, res) => {
   const hash = sanitizeId(req.body?.imageHash || '');
   const lang = (sanitizeString(req.body?.lang || 'ro').slice(0, 5) || 'ro');
   if (!hash) return res.status(400).json({ error: 'imageHash required' });
@@ -1143,6 +1192,102 @@ app.get('/vision/stats', asyncRoute(async (req, res) => {
 // USERS
 // =============================================
 
+// =============================================
+// POZE DE PROFIL — scriere doar prin server
+// =============================================
+// Cheia `anon` a Supabase ajunge în APK, deci dacă bucket-ul ar accepta scrieri
+// de la clienți, oricine ar putea suprascrie poza altui utilizator. Upload-ul
+// trece acum pe aici: identitatea vine din token-ul Firebase (req.authUserId),
+// nu din body, iar în Storage scrie cheia `service_role`, singura care ocolește
+// RLS. Citirea rămâne publică — URL-ul din răspuns e cel folosit de feed/clasament.
+const SUPABASE_URL = String(process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const SUPABASE_SERVICE_ROLE_KEY = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const PROFILE_PHOTO_BUCKET = String(process.env.SUPABASE_PHOTO_BUCKET || 'profile_photos').trim();
+const PROFILE_PHOTO_MAX_BYTES = 4 * 1024 * 1024;
+
+function profilePhotoObjectPath(userId) {
+  return `${SUPABASE_URL}/storage/v1/object/${PROFILE_PHOTO_BUCKET}/${encodeURIComponent(userId)}.jpg`;
+}
+
+function profilePhotoPublicPath(userId) {
+  return `${SUPABASE_URL}/storage/v1/object/public/${PROFILE_PHOTO_BUCKET}/${encodeURIComponent(userId)}.jpg`;
+}
+
+function supabaseStorageConfigured() {
+  return Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY && PROFILE_PHOTO_BUCKET);
+}
+
+const photoLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.authUserId || ipKeyGenerator(req.ip),
+  message: { error: 'Too many photo uploads, try again later' },
+});
+
+// Body = JPEG brut (image/*), deci express.json() de deasupra nu îl atinge.
+app.post('/profile/photo', enforceAuth, photoLimiter, express.raw({ type: 'image/*', limit: PROFILE_PHOTO_MAX_BYTES }), asyncRoute(async (req, res) => {
+  if (!supabaseStorageConfigured()) return res.status(503).json({ error: 'photo storage not configured' });
+  const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  if (bytes.length < 100) return res.status(400).json({ error: 'empty image' });
+  if (bytes.length > PROFILE_PHOTO_MAX_BYTES) return res.status(413).json({ error: 'image too large' });
+  // Conținutul trebuie să fie JPEG/PNG real (magic bytes), nu doar un Content-Type declarat.
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  if (!isJpeg && !isPng) {
+    return res.status(400).json({ error: 'only JPEG/PNG images are accepted' });
+  }
+  const detectedContentType = isPng ? 'image/png' : 'image/jpeg';
+
+  const userId = sanitizeId(req.authUserId);
+  if (!userId) return res.status(400).json({ error: 'invalid user' });
+
+  let upstream;
+  try {
+    upstream = await fetch(profilePhotoObjectPath(userId), {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        apikey: SUPABASE_SERVICE_ROLE_KEY,
+        'Content-Type': detectedContentType,
+        'x-upsert': 'true',
+      },
+      body: bytes,
+    });
+  } catch (e) {
+    console.log('profile photo upload failed:', e.message);
+    return res.status(502).json({ error: 'storage unreachable' });
+  }
+  if (!upstream.ok) {
+    const detail = await upstream.text().catch(() => '');
+    console.log('profile photo upload rejected:', upstream.status, detail.slice(0, 300));
+    return res.status(502).json({ error: 'upload failed' });
+  }
+  // Query string-ul forțează re-fetch (Coil ține cache pe URL).
+  res.json({ url: `${profilePhotoPublicPath(userId)}?v=${Date.now()}` });
+}));
+
+app.delete('/profile/photo', enforceAuth, asyncRoute(async (req, res) => {
+  if (!supabaseStorageConfigured()) return res.status(503).json({ error: 'photo storage not configured' });
+  const userId = sanitizeId(req.authUserId);
+  if (!userId) return res.status(400).json({ error: 'invalid user' });
+  try {
+    const upstream = await fetch(profilePhotoObjectPath(userId), {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        apikey: SUPABASE_SERVICE_ROLE_KEY,
+      },
+    });
+    // 404 = poza nu exista; scopul e atins.
+    res.json({ deleted: upstream.ok || upstream.status === 404 });
+  } catch (e) {
+    console.log('profile photo delete failed:', e.message);
+    return res.status(502).json({ error: 'storage unreachable' });
+  }
+}));
+
 app.post('/users', enforceAuth, asyncRoute(async (req, res) => {
   const { id, name, photoUri, fcmToken, totalVolume, workoutCount } = req.body;
   const userId = sanitizeId(id);
@@ -1192,6 +1337,7 @@ app.get('/users/search', enforceAuth, asyncRoute(async (req, res) => {
     photoUri: u.photouri || '',
     totalVolume: u.totalvolume || 0,
     workoutCount: u.workoutcount || 0,
+    isBot: !!(u.isbot || u.isBot),
   }));
   res.json(users);
 }));
@@ -1216,7 +1362,7 @@ app.get('/users/:id', enforceAuth, asyncRoute(async (req, res) => {
   res.json(user);
 }));
 
-app.delete('/users/:id', enforceAuth, asyncRoute(async (req, res) => {
+app.delete('/users/:id', enforceAuth, denyBots, asyncRoute(async (req, res) => {
   const targetId = sanitizeId(req.params.id);
   if (!targetId) return res.status(400).json({ error: 'invalid id' });
   if (req.authUserId !== targetId) {
@@ -1312,7 +1458,7 @@ app.get('/users/:id/export', enforceAuth, asyncRoute(async (req, res) => {
 // FRIENDSHIPS
 // =============================================
 
-app.post('/friends/request', enforceAuth, asyncRoute(async (req, res) => {
+app.post('/friends/request', enforceAuth, requireBotScope('social:write'), asyncRoute(async (req, res) => {
   const { fromUserId, toUserId } = req.body;
   const from = sanitizeId(fromUserId);
   const to = sanitizeId(toUserId);
@@ -1350,7 +1496,7 @@ app.get('/friends/incoming/:userId', enforceAuth, asyncRoute(async (req, res) =>
   res.json(rows);
 }));
 
-app.post('/friends/accept', enforceAuth, asyncRoute(async (req, res) => {
+app.post('/friends/accept', enforceAuth, requireBotScope('social:write'), asyncRoute(async (req, res) => {
   const { userId, friendId } = req.body;
   // userId = utilizatorul autentificat (acceptorul), friendId = expeditorul cererii.
   const uid = sanitizeId(userId);
@@ -1378,7 +1524,7 @@ app.post('/friends/accept', enforceAuth, asyncRoute(async (req, res) => {
   res.json({ success: true });
 }));
 
-app.post('/friends/reject', enforceAuth, asyncRoute(async (req, res) => {
+app.post('/friends/reject', enforceAuth, requireBotScope('social:write'), asyncRoute(async (req, res) => {
   const { userId, friendId } = req.body;
   const uid = sanitizeId(userId);
   const fid = sanitizeId(friendId);
@@ -1389,7 +1535,7 @@ app.post('/friends/reject', enforceAuth, asyncRoute(async (req, res) => {
   res.json({ success: true });
 }));
 
-app.post('/friends/remove', enforceAuth, asyncRoute(async (req, res) => {
+app.post('/friends/remove', enforceAuth, requireBotScope('social:write'), asyncRoute(async (req, res) => {
   const { userId, friendId } = req.body;
   const uid = sanitizeId(userId);
   const fid = sanitizeId(friendId);
@@ -1400,9 +1546,13 @@ app.post('/friends/remove', enforceAuth, asyncRoute(async (req, res) => {
   res.json({ success: true });
 }));
 
-app.get('/friends/:userId', asyncRoute(async (req, res) => {
+app.get('/friends/:userId', enforceAuth, asyncRoute(async (req, res) => {
   const userId = sanitizeId(req.params.userId);
   if (!userId) return res.status(400).json({ error: 'invalid userId' });
+  // Lista de prieteni e vizibilă doar pentru proprietar sau pentru un prieten acceptat.
+  if (req.authUserId !== userId && !(await areFriends(req.authUserId, userId))) {
+    return res.status(403).json({ error: 'Forbidden: not your data' });
+  }
   const rows = await allRows(
     "SELECT * FROM friendships WHERE (userId = $1 OR friendId = $1) AND status = 'accepted' ORDER BY createdAt DESC",
     [userId]
@@ -1410,21 +1560,26 @@ app.get('/friends/:userId', asyncRoute(async (req, res) => {
   res.json(rows);
 }));
 
-app.post('/chat/notify', enforceAuth, asyncRoute(async (req, res) => {
+app.post('/chat/notify', enforceAuth, requireBotScope('chat:notify'), asyncRoute(async (req, res) => {
   const { fromUserId, toUserId, text } = req.body;
   const from = sanitizeId(fromUserId);
   const to = sanitizeId(toUserId);
   if (!from || !to) return res.status(400).json({ error: 'fromUserId and toUserId required' });
   if (from === to) return res.status(400).json({ error: 'cannot notify yourself' });
   if (requireOwnership(req, res, from) !== true) return;
+  // Push doar între prieteni acceptați — altfel orice cont poate spama notificări.
+  if (!(await areFriends(from, to))) {
+    return res.status(403).json({ error: 'Forbidden: not friends' });
+  }
 
   const sender = await getRow('SELECT name FROM users WHERE id = $1', [from]);
   const recipient = await getRow('SELECT fcmToken FROM users WHERE id = $1', [to]);
   if (recipient && recipient.fcmtoken && admin.apps.length > 0) {
-    // Data-only: aplicația construiește notificarea localizată (MyFirebaseMessagingService).
+    // Data-only: aplicația construiește notificarea localizată. Textul mesajului
+    // NU mai pleacă prin FCM (confidențialitate), doar „ai un mesaj nou".
     admin.messaging().send({
       token: recipient.fcmtoken,
-      data: { type: 'chat_message', fromUserId: from, fromUserName: sender?.name || '', text: sanitizeString(text) || '' },
+      data: { type: 'chat_message', fromUserId: from, fromUserName: sender?.name || '' },
       android: { priority: 'high' },
     }).catch(e => console.log('FCM error:', e.message));
   }
@@ -1435,7 +1590,7 @@ app.post('/chat/notify', enforceAuth, asyncRoute(async (req, res) => {
 // FEED & POSTS (with pagination)
 // =============================================
 
-app.post('/posts', postLimiter, enforceAuth, asyncRoute(async (req, res) => {
+app.post('/posts', postLimiter, enforceAuth, requireBotScope('feed:write'), asyncRoute(async (req, res) => {
   const { authorId, content, activityType } = req.body;
   const author = sanitizeId(authorId);
   const text = sanitizeString(content);
@@ -1449,7 +1604,7 @@ app.post('/posts', postLimiter, enforceAuth, asyncRoute(async (req, res) => {
   res.json({ postId: result.rows[0].id });
 }));
 
-app.get('/feed', asyncRoute(async (req, res) => {
+app.get('/feed', enforceAuth, asyncRoute(async (req, res) => {
   const limit = sanitizeInt(req.query.limit, 50, 1, 100);
   const offset = sanitizeInt(req.query.offset, 0, 0, 10000);
   const rows = await allRows('SELECT * FROM feed_posts ORDER BY createdAt DESC LIMIT $1 OFFSET $2', [limit, offset]);
@@ -1458,7 +1613,7 @@ app.get('/feed', asyncRoute(async (req, res) => {
   res.json({ posts: rows, total, hasMore: offset + limit < total });
 }));
 
-app.get('/posts/author/:authorId', asyncRoute(async (req, res) => {
+app.get('/posts/author/:authorId', enforceAuth, asyncRoute(async (req, res) => {
   const authorId = sanitizeId(req.params.authorId);
   if (!authorId) return res.status(400).json({ error: 'invalid authorId' });
   const limit = sanitizeInt(req.query.limit, 50, 1, 100);
@@ -1476,7 +1631,7 @@ app.get('/posts/author/:authorId', asyncRoute(async (req, res) => {
 // COMMENTS & LIKES
 // =============================================
 
-app.post('/comments', postLimiter, enforceAuth, asyncRoute(async (req, res) => {
+app.post('/comments', postLimiter, enforceAuth, requireBotScope('feed:write'), asyncRoute(async (req, res) => {
   const { postId, authorId, content } = req.body;
   const pid = sanitizeInt(postId, 0, 1, 1e9);
   const author = sanitizeId(authorId);
@@ -1491,14 +1646,14 @@ app.post('/comments', postLimiter, enforceAuth, asyncRoute(async (req, res) => {
   res.json({ commentId: result.rows[0].id });
 }));
 
-app.get('/comments/:postId', asyncRoute(async (req, res) => {
+app.get('/comments/:postId', enforceAuth, asyncRoute(async (req, res) => {
   const postId = sanitizeInt(req.params.postId, 0, 1, 1e9);
   if (!postId) return res.status(400).json({ error: 'invalid postId' });
   const rows = await allRows('SELECT * FROM comments WHERE postId = $1 ORDER BY createdAt ASC', [postId]);
   res.json(rows);
 }));
 
-app.post('/posts/:postId/like', enforceAuth, asyncRoute(async (req, res) => {
+app.post('/posts/:postId/like', enforceAuth, requireBotScope('social:write'), asyncRoute(async (req, res) => {
   const postId = sanitizeInt(req.params.postId, 0, 1, 1e9);
   const { userId } = req.body;
   const uid = sanitizeId(userId);
@@ -1511,7 +1666,7 @@ app.post('/posts/:postId/like', enforceAuth, asyncRoute(async (req, res) => {
   res.json({ success: true });
 }));
 
-app.delete('/posts/:postId/like', enforceAuth, asyncRoute(async (req, res) => {
+app.delete('/posts/:postId/like', enforceAuth, requireBotScope('social:write'), asyncRoute(async (req, res) => {
   const postId = sanitizeInt(req.params.postId, 0, 1, 1e9);
   const userId = sanitizeId(req.query.userId);
   if (!userId) return res.status(400).json({ error: 'userId required' });
@@ -1520,13 +1675,13 @@ app.delete('/posts/:postId/like', enforceAuth, asyncRoute(async (req, res) => {
   res.json({ success: true });
 }));
 
-app.get('/posts/:postId/likes/count', asyncRoute(async (req, res) => {
+app.get('/posts/:postId/likes/count', enforceAuth, asyncRoute(async (req, res) => {
   const postId = sanitizeInt(req.params.postId, 0, 1, 1e9);
   const row = await getRow('SELECT COUNT(*)::int as count FROM likes WHERE postId = $1', [postId]);
   res.json({ count: row.count });
 }));
 
-app.get('/posts/:postId/liked/:userId', asyncRoute(async (req, res) => {
+app.get('/posts/:postId/liked/:userId', enforceAuth, asyncRoute(async (req, res) => {
   const postId = sanitizeInt(req.params.postId, 0, 1, 1e9);
   const userId = sanitizeId(req.params.userId);
   if (!userId) return res.status(400).json({ error: 'userId required' });
@@ -1538,7 +1693,7 @@ app.get('/posts/:postId/liked/:userId', asyncRoute(async (req, res) => {
 // LEADERBOARD (with pagination)
 // =============================================
 
-app.post('/leaderboard', enforceAuth, asyncRoute(async (req, res) => {
+app.post('/leaderboard', enforceAuth, denyBots, asyncRoute(async (req, res) => {
   const { userId, metric, value, periodStart, periodEnd } = req.body;
   const uid = sanitizeId(userId);
   const met = sanitizeString(metric);
@@ -1554,7 +1709,7 @@ app.post('/leaderboard', enforceAuth, asyncRoute(async (req, res) => {
   res.json({ success: true });
 }));
 
-app.get('/leaderboard', asyncRoute(async (req, res) => {
+app.get('/leaderboard', enforceAuth, asyncRoute(async (req, res) => {
   const metric = sanitizeString(req.query.metric) || 'workouts';
   const limit = sanitizeInt(req.query.limit, 50, 1, 100);
   const offset = sanitizeInt(req.query.offset, 0, 0, 10000);
@@ -1636,9 +1791,10 @@ async function ensureCurrentChallenge() {
   return ch;
 }
 
-app.get('/challenges/current', asyncRoute(async (req, res) => {
+app.get('/challenges/current', enforceAuth, asyncRoute(async (req, res) => {
   const ch = await ensureCurrentChallenge();
   const userId = sanitizeId(req.query.userId);
+  if (userId && req.authUserId !== userId) return res.status(403).json({ error: 'Forbidden: not your data' });
   let myReps = 0;
   if (userId) {
     const e = await getRow('SELECT totalReps FROM challenge_entries WHERE userId = $1 AND challengeId = $2', [userId, ch.id]);
@@ -1666,6 +1822,13 @@ app.post('/challenges/log', enforceAuth, asyncRoute(async (req, res) => {
   const n = sanitizeInt(reps, 0, 1, 100000);
   if (!uid || !cid || !n) return res.status(400).json({ error: 'userId, challengeId and reps required' });
   if (requireOwnership(req, res, uid) !== true) return;
+  // Provocarea trebuie să existe și să fie în fereastra ei activă.
+  const challenge = await getRow('SELECT weekStartMs, weekEndMs FROM challenges WHERE id = $1', [cid]);
+  if (!challenge) return res.status(404).json({ error: 'challenge not found' });
+  const nowMs = Date.now();
+  if (nowMs < (challenge.weekstartms || 0) || nowMs > (challenge.weekendms || 0)) {
+    return res.status(400).json({ error: 'challenge is not active' });
+  }
   await runQuery(
     'INSERT INTO challenge_entries (userId, challengeId, totalReps, updatedAt) VALUES ($1, $2, $3, $4) ON CONFLICT (userId, challengeId) DO UPDATE SET totalReps = challenge_entries.totalReps + excluded.totalReps, updatedAt = excluded.updatedAt',
     [uid, cid, n, Date.now()]
@@ -1684,7 +1847,7 @@ app.post('/challenges/reset', enforceAuth, asyncRoute(async (req, res) => {
   res.json({ success: true });
 }));
 
-app.get('/challenges/:id/leaderboard', asyncRoute(async (req, res) => {
+app.get('/challenges/:id/leaderboard', enforceAuth, asyncRoute(async (req, res) => {
   const cid = sanitizeString(req.params.id);
   const limit = sanitizeInt(req.query.limit, 50, 1, 200);
   const rows = await allRows(
@@ -1698,7 +1861,7 @@ app.get('/challenges/:id/leaderboard', asyncRoute(async (req, res) => {
 // WORKOUTS / STREAKS / BADGES
 // =============================================
 
-app.post('/workouts/log', enforceAuth, asyncRoute(async (req, res) => {
+app.post('/workouts/log', enforceAuth, requireBotScope('workouts:write'), asyncRoute(async (req, res) => {
   const { userId } = req.body;
   const uid = sanitizeId(userId);
   if (!uid) return res.status(400).json({ error: 'userId required' });
@@ -1765,31 +1928,37 @@ app.post('/workouts/log', enforceAuth, asyncRoute(async (req, res) => {
   });
 }));
 
-app.get('/streaks/:userId', asyncRoute(async (req, res) => {
+app.get('/streaks/:userId', enforceAuth, asyncRoute(async (req, res) => {
   const userId = sanitizeId(req.params.userId);
   if (!userId) return res.status(400).json({ error: 'invalid userId' });
   const streak = await getRow('SELECT * FROM streaks WHERE userId = $1', [userId]);
   res.json(streak || { userId, currentStreak: 0, bestStreak: 0, lastDate: 0 });
 }));
 
-app.get('/badges', asyncRoute(async (_req, res) => {
+app.get('/badges', enforceAuth, asyncRoute(async (_req, res) => {
   const rows = await allRows('SELECT * FROM badges');
   res.json(rows);
 }));
 
-app.get('/badges/user/:userId', asyncRoute(async (req, res) => {
+app.get('/badges/user/:userId', enforceAuth, asyncRoute(async (req, res) => {
   const userId = sanitizeId(req.params.userId);
   if (!userId) return res.status(400).json({ error: 'invalid userId' });
   const rows = await allRows('SELECT * FROM user_badges WHERE userId = $1 ORDER BY awardedAt DESC', [userId]);
   res.json(rows);
 }));
 
-app.post('/badges/award', enforceAuth, asyncRoute(async (req, res) => {
+app.post('/badges/award', enforceAuth, denyBots, asyncRoute(async (req, res) => {
   const { userId, badgeKey } = req.body;
   const uid = sanitizeId(userId);
   const key = sanitizeString(badgeKey);
   if (!uid || !key) return res.status(400).json({ error: 'userId and badgeKey required' });
   if (requireOwnership(req, res, uid) !== true) return;
+  // Doar badge-urile cu criterii verificabile pe server pot fi acordate prin acest
+  // endpoint; restul (challenge_winner, pr_machine, 1000kg_club) sunt acordate intern.
+  const AWARDABLE = ['first_workout', '7day_streak', '30day_streak', 'century_club', 'social_butterfly', 'helping_hand'];
+  if (!AWARDABLE.includes(key)) return res.status(403).json({ error: 'badge cannot be self-awarded' });
+  const badgeDef = await getRow('SELECT key FROM badges WHERE key = $1', [key]);
+  if (!badgeDef) return res.status(404).json({ error: 'badge not found' });
   const existing = await getRow('SELECT 1 FROM user_badges WHERE userId = $1 AND badgeKey = $2', [uid, key]);
   if (existing) return res.json({ success: false, alreadyAwarded: true });
   await runQuery('INSERT INTO user_badges (userId, badgeKey, awardedAt) VALUES ($1, $2, $3)', [uid, key, Date.now()]);
@@ -1870,6 +2039,21 @@ function mapSyncValue(tableName, col, val) {
   return val ?? '';
 }
 
+// Tabelele fără coloană de utilizator își moștenesc proprietarul din rândul părinte
+// (exercițiile din antrenament, exercițiile de template din template).
+const SYNC_PARENT = {
+  exercitii: ['sync_antrenamente', 'antrenamentUuid'],
+  template_exercises: ['sync_templates', 'templateUuid'],
+};
+
+async function syncParentOwner(table, parentUuid) {
+  const cfg = SYNC_PARENT[table];
+  if (!cfg || !parentUuid) return null;
+  const row = await getRow(`SELECT userId FROM ${cfg[0]} WHERE uuid = $1`, [parentUuid]);
+  if (!row) return null;
+  return sanitizeId(row.userid || row.userId || '');
+}
+
 Object.entries(SYNC_TABLES).forEach(([table, config]) => {
   const tableName = `sync_${table}`;
   const placeholders = config.upsertCols.map((_, i) => `$${i + 1}`).join(',');
@@ -1891,7 +2075,14 @@ Object.entries(SYNC_TABLES).forEach(([table, config]) => {
       rows = since > 0
         ? await allRows(`SELECT * FROM ${tableName} WHERE ${config.userCol} = $1 AND updatedAt > $2`, [userId, since])
         : await allRows(`SELECT * FROM ${tableName} WHERE ${config.userCol} = $1`, [userId]);
+    } else if (SYNC_PARENT[table]) {
+      // Doar rândurile al căror părinte aparține utilizatorului autentificat.
+      const [parentTable, parentCol] = SYNC_PARENT[table];
+      rows = since > 0
+        ? await allRows(`SELECT s.* FROM ${tableName} s JOIN ${parentTable} p ON p.uuid = s.${parentCol} WHERE p.userId = $1 AND s.updatedAt > $2`, [userId, since])
+        : await allRows(`SELECT s.* FROM ${tableName} s JOIN ${parentTable} p ON p.uuid = s.${parentCol} WHERE p.userId = $1`, [userId]);
     } else {
+      // Catalog global de exerciții (fără proprietar): citire doar pentru conturi autentificate.
       rows = since > 0
         ? await allRows(`SELECT * FROM ${tableName} WHERE updatedAt > $1`, [since])
         : await allRows(`SELECT * FROM ${tableName}`);
@@ -1899,7 +2090,7 @@ Object.entries(SYNC_TABLES).forEach(([table, config]) => {
     res.json(rows);
   }));
 
-  app.post(`/sync/${table}/upsert`, enforceAuth, asyncRoute(async (req, res) => {
+  app.post(`/sync/${table}/upsert`, enforceAuth, requireBotScope('sync:write'), asyncRoute(async (req, res) => {
     const item = req.body;
     if (!item || !item.uuid) return res.status(400).json({ error: 'uuid required' });
     // Tabelele cu coloană de user trebuie să aparțină utilizatorului autentificat.
@@ -1907,12 +2098,16 @@ Object.entries(SYNC_TABLES).forEach(([table, config]) => {
       const owner = sanitizeId(item[config.userCol]);
       if (requireOwnership(req, res, owner) !== true) return;
     }
+    if (SYNC_PARENT[table]) {
+      const owner = await syncParentOwner(table, sanitizeId(item[SYNC_PARENT[table][1]]));
+      if (!owner || owner !== req.authUserId) return res.status(403).json({ error: 'Forbidden: not your data' });
+    }
     const values = config.upsertCols.map((c) => mapSyncValue(tableName, c, item[c]));
     await runQuery(upsertSql, values);
     res.json({ success: true });
   }));
 
-  app.post(`/sync/${table}/bulk`, enforceAuth, asyncRoute(async (req, res) => {
+  app.post(`/sync/${table}/bulk`, enforceAuth, requireBotScope('sync:write'), asyncRoute(async (req, res) => {
     const items = req.body.items;
     if (!Array.isArray(items)) return res.status(400).json({ error: 'items array required' });
     // Fiecare element cu userCol trebuie să aparțină utilizatorului autentificat.
@@ -1921,6 +2116,13 @@ Object.entries(SYNC_TABLES).forEach(([table, config]) => {
         if (!item.uuid) continue;
         const owner = sanitizeId(item[config.userCol]);
         if (requireOwnership(req, res, owner) !== true) return;
+      }
+    }
+    if (SYNC_PARENT[table]) {
+      for (const item of items) {
+        if (!item.uuid) continue;
+        const owner = await syncParentOwner(table, sanitizeId(item[SYNC_PARENT[table][1]]));
+        if (!owner || owner !== req.authUserId) return res.status(403).json({ error: 'Forbidden: not your data' });
       }
     }
     const client = await pool.connect();
@@ -1941,7 +2143,7 @@ Object.entries(SYNC_TABLES).forEach(([table, config]) => {
     }
   }));
 
-  app.delete(`/sync/${table}/:uuid`, enforceAuth, asyncRoute(async (req, res) => {
+  app.delete(`/sync/${table}/:uuid`, enforceAuth, requireBotScope('sync:write'), asyncRoute(async (req, res) => {
     const uuid = sanitizeId(req.params.uuid);
     if (!uuid) return res.status(400).json({ error: 'invalid uuid' });
     // Doar proprietarul poate șterge un rând care are coloană de user.
@@ -1950,10 +2152,145 @@ Object.entries(SYNC_TABLES).forEach(([table, config]) => {
       if (!row) return res.status(404).json({ error: 'not found' });
       if (requireOwnership(req, res, sanitizeId(row[config.userCol])) !== true) return;
     }
+    if (SYNC_PARENT[table]) {
+      const row = await getRow(`SELECT ${SYNC_PARENT[table][1]} FROM ${tableName} WHERE uuid = $1`, [uuid]);
+      if (!row) return res.status(404).json({ error: 'not found' });
+      const parentUuid = row[SYNC_PARENT[table][1].toLowerCase()] || row[SYNC_PARENT[table][1]];
+      const owner = await syncParentOwner(table, sanitizeId(parentUuid));
+      if (!owner || owner !== req.authUserId) return res.status(403).json({ error: 'Forbidden: not your data' });
+    }
     await runQuery(`DELETE FROM ${tableName} WHERE uuid = $1`, [uuid]);
     res.json({ success: true });
   }));
 });
+
+// =============================================
+// BOȚI — conturi automate administrate de admin
+// =============================================
+// Tokenul e generat pe server, stocat doar ca hash SHA-256 și afișat o singură
+// dată la creare/rotație. Botul moștenește aceleași verificări de proprietate ca
+// orice cont, limitate suplimentar de scope-urile tokenului.
+const BOT_ALLOWED_SCOPES = ['feed:write', 'social:write', 'chat:notify', 'workouts:log', 'sync:write'];
+const BOT_DEFAULT_SCOPES = ['feed:write', 'social:write', 'chat:notify', 'workouts:log', 'sync:write'];
+
+async function ensureBotTables() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS bot_tokens (
+      botId TEXT NOT NULL,
+      tokenHash TEXT PRIMARY KEY,
+      tokenPrefix TEXT NOT NULL DEFAULT '',
+      scopes TEXT NOT NULL DEFAULT '[]',
+      createdAt BIGINT NOT NULL DEFAULT 0,
+      lastUsedAt BIGINT NOT NULL DEFAULT 0,
+      revokedAt BIGINT NOT NULL DEFAULT 0
+    );
+  `);
+  await ensureColumn('users', 'isBot', 'INTEGER NOT NULL DEFAULT 0');
+}
+
+function issueBotToken() {
+  return 'bot_' + crypto.randomBytes(32).toString('hex');
+}
+
+app.post('/admin/bots', asyncRoute(async (req, res) => {
+  if (requireAdminKey(req, res) !== true) return;
+  const name = sanitizeString(req.body?.name || '');
+  if (!name) return res.status(400).json({ error: 'name required' });
+  const photoUriRaw = sanitizeString(req.body?.photoUri || '');
+  const photoUri = photoUriRaw.startsWith('https://') ? photoUriRaw : '';
+  const requested = Array.isArray(req.body?.scopes) ? req.body.scopes.filter((s) => BOT_ALLOWED_SCOPES.includes(s)) : null;
+  const scopes = requested && requested.length ? requested : BOT_DEFAULT_SCOPES;
+  const botId = 'bot_' + crypto.randomBytes(6).toString('hex');
+  const token = issueBotToken();
+  const now = Date.now();
+  await runQuery(
+    `INSERT INTO users (id, name, photoUri, fcmToken, totalVolume, workoutCount, lastSeen, createdAt, isActive, isBot)
+     VALUES ($1, $2, $3, '', 0, 0, $4, $4, 1, 1)`,
+    [botId, name, photoUri, now]
+  );
+  await runQuery(
+    'INSERT INTO bot_tokens (botId, tokenHash, tokenPrefix, scopes, createdAt, lastUsedAt, revokedAt) VALUES ($1, $2, $3, $4, $5, 0, 0)',
+    [botId, hashBotToken(token), token.slice(0, 12), JSON.stringify(scopes), now]
+  );
+  // Tokenul în clar e întors o singură dată, aici.
+  res.json({ id: botId, name, photoUri, isBot: true, token, scopes });
+}));
+
+app.get('/admin/bots', asyncRoute(async (req, res) => {
+  if (requireAdminKey(req, res) !== true) return;
+  const rows = await allRows(
+    `SELECT u.id, u.name, u.photoUri, u.isActive, t.tokenPrefix, t.scopes, t.createdAt, t.lastUsedAt, t.revokedAt
+     FROM users u LEFT JOIN bot_tokens t ON t.botId = u.id
+     WHERE u.isBot = 1 ORDER BY t.createdAt DESC`
+  );
+  res.json(rows.map((r) => ({
+    id: r.id, name: r.name, photoUri: r.photouri || '', isActive: r.isactive ?? 1,
+    tokenPrefix: r.tokenprefix || '', scopes: r.scopes || '[]',
+    createdAt: r.createdat || 0, lastUsedAt: r.lastusedat || 0, revokedAt: r.revokedat || 0,
+  })));
+}));
+
+app.post('/admin/bots/:id/rotate-token', asyncRoute(async (req, res) => {
+  if (requireAdminKey(req, res) !== true) return;
+  const botId = sanitizeId(req.params.id);
+  const bot = botId ? await getRow('SELECT id FROM users WHERE id = $1 AND isBot = 1', [botId]) : null;
+  if (!bot) return res.status(404).json({ error: 'bot not found' });
+  const now = Date.now();
+  await runQuery('UPDATE bot_tokens SET revokedAt = $1 WHERE botId = $2 AND revokedAt = 0', [now, botId]);
+  const token = issueBotToken();
+  await runQuery(
+    'INSERT INTO bot_tokens (botId, tokenHash, tokenPrefix, scopes, createdAt, lastUsedAt, revokedAt) VALUES ($1, $2, $3, $4, $5, 0, 0)',
+    [botId, hashBotToken(token), token.slice(0, 12), JSON.stringify(BOT_DEFAULT_SCOPES), now]
+  );
+  res.json({ id: botId, token, scopes: BOT_DEFAULT_SCOPES });
+}));
+
+app.post('/admin/bots/:id/revoke', asyncRoute(async (req, res) => {
+  if (requireAdminKey(req, res) !== true) return;
+  const botId = sanitizeId(req.params.id);
+  const bot = botId ? await getRow('SELECT id FROM users WHERE id = $1 AND isBot = 1', [botId]) : null;
+  if (!bot) return res.status(404).json({ error: 'bot not found' });
+  await runQuery('UPDATE bot_tokens SET revokedAt = $1 WHERE botId = $2 AND revokedAt = 0', [Date.now(), botId]);
+  await runQuery('UPDATE users SET isActive = 0 WHERE id = $1', [botId]);
+  res.json({ id: botId, revoked: true });
+}));
+
+app.delete('/admin/bots/:id', asyncRoute(async (req, res) => {
+  if (requireAdminKey(req, res) !== true) return;
+  const botId = sanitizeId(req.params.id);
+  const bot = botId ? await getRow('SELECT id FROM users WHERE id = $1 AND isBot = 1', [botId]) : null;
+  if (!bot) return res.status(404).json({ error: 'bot not found' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM bot_tokens WHERE botId = $1', [botId]);
+    await client.query('DELETE FROM friendships WHERE userId = $1 OR friendId = $1', [botId]);
+    await client.query('DELETE FROM comments WHERE authorId = $1', [botId]);
+    await client.query('DELETE FROM likes WHERE userId = $1', [botId]);
+    await client.query('DELETE FROM feed_posts WHERE authorId = $1', [botId]);
+    await client.query('DELETE FROM leaderboard_entries WHERE userId = $1', [botId]);
+    await client.query('DELETE FROM user_badges WHERE userId = $1', [botId]);
+    await client.query('DELETE FROM streaks WHERE userId = $1', [botId]);
+    await client.query('DELETE FROM challenge_entries WHERE userId = $1', [botId]);
+    await client.query('DELETE FROM users WHERE id = $1', [botId]);
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+  res.json({ id: botId, deleted: true });
+}));
+
+// Botul schimbă tokenul opac pe un custom token Firebase (claim bot:true),
+// cu care se autentifică în Firestore pentru chat.
+app.post('/bots/me/firebase-token', enforceAuth, asyncRoute(async (req, res) => {
+  if (!req.isBot) return res.status(403).json({ error: 'Bots only' });
+  if (admin.apps.length === 0) return res.status(503).json({ error: 'firebase admin not configured' });
+  const customToken = await admin.auth().createCustomToken(req.authUserId, { bot: true });
+  res.json({ customToken });
+}));
 
 // =============================================
 // ADMIN: CLEANUP TEST USERS
@@ -2024,7 +2361,7 @@ app.use((err, req, res, _next) => {
 // =============================================
 // ROOT / START
 // =============================================
-app.get('/', asyncRoute(async (_req, res) => {
+app.get('/', enforceAuth, asyncRoute(async (_req, res) => {
   const userRow = await getRow('SELECT COUNT(*)::int as c FROM users');
   const postRow = await getRow('SELECT COUNT(*)::int as c FROM feed_posts');
   const friendRow = await getRow("SELECT COUNT(*)::int as c FROM friendships WHERE status = 'accepted'");
@@ -2052,6 +2389,7 @@ async function init() {
   await migrateSchema();
   // Tabelele de cost/cache pentru scanarea foto (create aditiv, NU prin SCHEMA_SQL).
   await ensureVisionTables();
+  await ensureBotTables();
   // Curăță estimările expirate (nu păstrăm imagini, doar rezultatul JSON).
   await pool.query('DELETE FROM vision_cache WHERE createdAt < $1', [Date.now() - VISION_CACHE_TTL_MS]);
   // Exercise ID + alias-uri — coloane noi pe tabele existente (aditiv, fără pierdere de date).
