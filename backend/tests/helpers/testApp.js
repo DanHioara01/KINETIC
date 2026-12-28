@@ -20,6 +20,7 @@ process.env.ADMIN_KEY = 'test-admin-key';
 const TOKENS = {
   'token-user-a': 'userA',
   'token-user-b': 'userB',
+  'token-admin': 'adminUser',
 };
 
 const userRows = new Map([
@@ -48,6 +49,9 @@ const fakeAdmin = {
     verifyIdToken: async (token) => {
       const uid = TOKENS[token];
       if (!uid) throw new Error('invalid id token');
+      if (token === 'token-admin') {
+        return { uid, email: 'dan.hioara@gmail.com', email_verified: true };
+      }
       return { uid };
     },
     createCustomToken: async () => 'fake-custom-token',

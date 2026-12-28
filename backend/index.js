@@ -144,6 +144,24 @@ function safeEquals(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+// Admini autentificați prin Firebase: email verificat din token sau claim admin:true.
+// Lista poate fi suprascrisă prin ADMIN_EMAILS (virgulă-separated); implicit fondatorul.
+const ADMIN_EMAILS = new Set(
+  String(process.env.ADMIN_EMAILS || 'dan.hioara@gmail.com')
+    .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+);
+
+function requireAdmin(req, res) {
+  const provided = req.headers['x-admin-key'];
+  if (typeof provided === 'string' && ADMIN_KEY && safeEquals(provided, ADMIN_KEY)) return true;
+  if (req.authUserId && (req.isAdminClaim === true ||
+      (req.authEmailVerified === true && req.authEmail && ADMIN_EMAILS.has(req.authEmail)))) {
+    return true;
+  }
+  res.status(401).json({ error: 'Admin authentication required' });
+  return false;
+}
+
 function requireAdminKey(req, res) {
   if (!ADMIN_KEY) {
     res.status(503).json({ error: 'admin endpoints disabled: ADMIN_KEY is not set' });
@@ -285,6 +303,9 @@ async function verifyToken(req, res, next) {
   req.authUserId = null;
   req.isBot = false;
   req.botScopes = [];
+  req.authEmail = null;
+  req.authEmailVerified = false;
+  req.isAdminClaim = false;
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return next();
@@ -309,6 +330,9 @@ async function verifyToken(req, res, next) {
       const decoded = await admin.auth().verifyIdToken(idToken, true);
       req.authUserId = decoded.uid;
       req.isBot = decoded.bot === true;
+      req.authEmail = typeof decoded.email === 'string' ? decoded.email.toLowerCase() : null;
+      req.authEmailVerified = decoded.email_verified === true;
+      req.isAdminClaim = decoded.admin === true;
     }
   } catch (e) {
     console.log('Token verification failed:', e.message);
@@ -1169,7 +1193,7 @@ app.post('/vision/feedback', enforceAuth, denyBots, asyncRoute(async (req, res) 
 
 // Vizibilitate operațională: câte scanări/cache hit-uri pe zi (protejat cu X-Admin-Key).
 app.get('/vision/stats', asyncRoute(async (req, res) => {
-  if (requireAdminKey(req, res) !== true) return;
+  if (requireAdmin(req, res) !== true) return;
   const day = visionDayKey();
   const [quota, cache] = await Promise.all([
     getRow('SELECT COALESCE(SUM(scans), 0)::int AS scans, COUNT(*)::int AS users FROM vision_quota WHERE day = $1', [day]),
@@ -2193,7 +2217,7 @@ function issueBotToken() {
 }
 
 app.post('/admin/bots', asyncRoute(async (req, res) => {
-  if (requireAdminKey(req, res) !== true) return;
+  if (requireAdmin(req, res) !== true) return;
   const name = sanitizeString(req.body?.name || '');
   if (!name) return res.status(400).json({ error: 'name required' });
   const photoUriRaw = sanitizeString(req.body?.photoUri || '');
@@ -2217,7 +2241,7 @@ app.post('/admin/bots', asyncRoute(async (req, res) => {
 }));
 
 app.get('/admin/bots', asyncRoute(async (req, res) => {
-  if (requireAdminKey(req, res) !== true) return;
+  if (requireAdmin(req, res) !== true) return;
   const rows = await allRows(
     `SELECT u.id, u.name, u.photoUri, u.isActive, t.tokenPrefix, t.scopes, t.createdAt, t.lastUsedAt, t.revokedAt
      FROM users u LEFT JOIN bot_tokens t ON t.botId = u.id
@@ -2231,7 +2255,7 @@ app.get('/admin/bots', asyncRoute(async (req, res) => {
 }));
 
 app.post('/admin/bots/:id/rotate-token', asyncRoute(async (req, res) => {
-  if (requireAdminKey(req, res) !== true) return;
+  if (requireAdmin(req, res) !== true) return;
   const botId = sanitizeId(req.params.id);
   const bot = botId ? await getRow('SELECT id FROM users WHERE id = $1 AND isBot = 1', [botId]) : null;
   if (!bot) return res.status(404).json({ error: 'bot not found' });
@@ -2246,7 +2270,7 @@ app.post('/admin/bots/:id/rotate-token', asyncRoute(async (req, res) => {
 }));
 
 app.post('/admin/bots/:id/revoke', asyncRoute(async (req, res) => {
-  if (requireAdminKey(req, res) !== true) return;
+  if (requireAdmin(req, res) !== true) return;
   const botId = sanitizeId(req.params.id);
   const bot = botId ? await getRow('SELECT id FROM users WHERE id = $1 AND isBot = 1', [botId]) : null;
   if (!bot) return res.status(404).json({ error: 'bot not found' });
@@ -2256,7 +2280,7 @@ app.post('/admin/bots/:id/revoke', asyncRoute(async (req, res) => {
 }));
 
 app.delete('/admin/bots/:id', asyncRoute(async (req, res) => {
-  if (requireAdminKey(req, res) !== true) return;
+  if (requireAdmin(req, res) !== true) return;
   const botId = sanitizeId(req.params.id);
   const bot = botId ? await getRow('SELECT id FROM users WHERE id = $1 AND isBot = 1', [botId]) : null;
   if (!bot) return res.status(404).json({ error: 'bot not found' });
@@ -2299,7 +2323,7 @@ app.post('/bots/me/firebase-token', enforceAuth, asyncRoute(async (req, res) => 
 // tabelele: users, friendships, leaderboard, streaks, badges, posts, comments, likes
 // și toate tabelele sync_*. Protejat cu header X-Admin-Key.
 app.post('/admin/cleanup-test-users', asyncRoute(async (req, res) => {
-  if (requireAdminKey(req, res) !== true) return;
+  if (requireAdmin(req, res) !== true) return;
 
   const targets = await allRows("SELECT id, name FROM users WHERE id LIKE 'TEST%' OR name LIKE '%Test%'");
   if (targets.length === 0) return res.json({ success: true, deleted: 0 });

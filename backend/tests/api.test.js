@@ -230,6 +230,16 @@ describe('Boți (tokeni hash-uiți, rotație, revocare, scope)', () => {
     assert.equal(res.status, 401);
   });
 
+  test('GET /admin/bots cu token Firebase de admin → 200', async () => {
+    const res = await request(server.baseUrl, 'GET', '/admin/bots', { token: 'token-admin' });
+    assert.equal(res.status, 200);
+  });
+
+  test('GET /admin/bots cu token de utilizator simplu → 401', async () => {
+    const res = await request(server.baseUrl, 'GET', '/admin/bots', { token: 'token-user-a' });
+    assert.equal(res.status, 401);
+  });
+
   test('POST /admin/bots cu cheie → token emis o singură dată', async () => {
     const res = await request(server.baseUrl, 'POST', '/admin/bots', {
       adminKey: 'test-admin-key',
